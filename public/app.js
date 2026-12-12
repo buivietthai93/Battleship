@@ -732,11 +732,13 @@
   const cellSize =
     parseFloat(styles.getPropertyValue('--cell-size')) || 34;
 
-  const gap =
-    parseFloat(styles.getPropertyValue('--cell-gap')) || 2;
+  // Lưu ý: không dùng `|| 2` ở đây — gap/padding bằng 0 là giá trị hợp lệ,
+  // dùng `||` sẽ biến 0 thành 2 và làm hình tàu lệch khỏi ô lưới.
+  const rawGap = parseFloat(styles.getPropertyValue('--cell-gap'));
+  const gap = Number.isFinite(rawGap) ? rawGap : 2;
 
-  const pad =
-    parseFloat(styles.paddingLeft) || 2;
+  const rawPad = parseFloat(styles.paddingLeft);
+  const pad = Number.isFinite(rawPad) ? rawPad : 2;
 
   /*
    * Kích thước vùng mà con tàu chiếm trên grid.
@@ -1128,11 +1130,12 @@
 
   function shipPalette(name) {
     const palettes = {
-      Carrier: { deck: '#aebbc0', hull: '#52616a', stripe: '#d4e0e4', window: '#e6f3f7', shadow: '#26333a' },
-      Battleship: { deck: '#6f7f5e', hull: '#38482d', stripe: '#a3bd68', window: '#d8e9a0', shadow: '#1b2814' },
-      Cruiser: { deck: '#47718f', hull: '#263f52', stripe: '#7ab0d4', window: '#b9e1f7', shadow: '#102231' },
-      Submarine: { deck: '#61727e', hull: '#34434d', stripe: '#98aab4', window: '#d3e2e9', shadow: '#1c272e' },
-      Destroyer: { deck: '#8b9499', hull: '#4b555a', stripe: '#c4cdd1', window: '#e7eef0', shadow: '#252c30' },
+      // Tông xám kim loại theo ảnh mẫu; mỗi tàu lệch sắc độ một chút để phân biệt
+      Carrier: { deck: '#9aa5ac', hull: '#3c474e', stripe: '#d2dbe0', window: '#eef4f7', shadow: '#1d262b' },
+      Battleship: { deck: '#8d969c', hull: '#39434a', stripe: '#c6cfd5', window: '#e8eff3', shadow: '#1b2329' },
+      Cruiser: { deck: '#84929b', hull: '#323e47', stripe: '#bcc7ce', window: '#e3ecf1', shadow: '#192228' },
+      Submarine: { deck: '#6f7a81', hull: '#2b353b', stripe: '#a8b3ba', window: '#dbe5ea', shadow: '#151c21' },
+      Destroyer: { deck: '#949da3', hull: '#3f4950', stripe: '#ccd4d9', window: '#edf2f5', shadow: '#1f272c' },
     };
     return palettes[name] || palettes.Destroyer;
   }
