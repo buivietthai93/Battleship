@@ -23,6 +23,12 @@
   --font-body: 'IBM Plex Sans', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
   --radius: 4px;
+  /* Kích thước ô bàn cờ dùng chung; từng bàn có thể ghi đè (bàn lớn / bàn mini) */
+  --cell-size: 34px;
+  --cell-gap: 0px;
+  --peg-size: 17px;     /* chốt trúng / trượt */
+  --label-size: 12px;
+  --fx-scale: 1;        /* cỡ hiệu ứng nổ / tóe nước theo cỡ bàn */
 }
 
 * { box-sizing: border-box; }
@@ -35,37 +41,14 @@ html, body {
   font-family: var(--font-body);
 }
 
-/* Cảnh biển dựng hoàn toàn bằng CSS: trời -> chân trời -> mặt biển có sóng */
+/* Cảnh biển là một bức vẽ (SVG) phủ kín màn hình, thay cho gradient 2 mảng màu */
 body {
   min-height: 100vh;
   background-color: #bcd9ec;
-  background-image:
-    /* 1. sóng lăn tăn (chỉ nửa dưới) */
-    repeating-linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.11) 0px,
-      rgba(255, 255, 255, 0.11) 1px,
-      transparent 1px,
-      transparent 9px
-    ),
-    /* 2. vệt nắng loang trên mặt nước */
-    radial-gradient(ellipse 55% 20% at 50% 60%, rgba(255, 241, 205, 0.5), transparent 70%),
-    /* 3. quầng mặt trời phía chân trời */
-    radial-gradient(circle at 50% 47%, rgba(255, 238, 192, 0.9), rgba(255, 238, 192, 0) 30%),
-    /* 4. trời và biển */
-    linear-gradient(
-      180deg,
-      #9fcbe8 0%,
-      #c6e2f3 26%,
-      #e9f5fb 44%,
-      #f7ead0 47%,
-      #a9d2ea 50%,
-      #74aed2 72%,
-      #4b89b4 100%
-    );
+  background-image: url("scene.svg");
   background-repeat: no-repeat;
-  background-position: 0 100%, 0 0, 0 0, 0 0;
-  background-size: 100% 50%, auto, auto, auto;
+  background-position: center bottom;
+  background-size: cover;
   background-attachment: fixed;
 }
 
@@ -411,22 +394,23 @@ main {
 .board-wrap { display: inline-block; }
 .board-labels-x {
   display: grid;
-  grid-template-columns: repeat(10, 34px);
-  margin-left: 24px;
+  grid-template-columns: repeat(10, var(--cell-size));
+  margin-left: calc(var(--label-size) * 1.8);
   margin-bottom: 4px;
 }
 .board-labels-x span, .board-labels-y span {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--label-size);
   font-weight: 600;
   color: #2a5f8f;
   text-align: center;
+  line-height: 1;
 }
 .board-with-y { display: flex; }
 .board-labels-y {
   display: grid;
-  grid-template-rows: repeat(10, 34px);
-  width: 18px;
+  grid-template-rows: repeat(10, var(--cell-size));
+  width: calc(var(--label-size) * 1.4);
   margin-right: 4px;
   padding-top: 2px;
 }
@@ -434,8 +418,6 @@ main {
 
 /* Bàn cờ: nền trắng trong suốt cho thấy mặt biển, kẻ xanh mảnh, viền ngoài dày */
 .grid {
-  --cell-size: 34px;
-  --cell-gap: 0px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(10, var(--cell-size));
@@ -506,6 +488,12 @@ main {
   filter: drop-shadow(0 0 9px rgba(224, 59, 44, 0.9)) drop-shadow(0 3px 6px rgba(21, 48, 63, 0.5));
 }
 .ship-visual svg { display: block; overflow: visible; }
+/* Bóng mờ của con tàu đang cầm trên tay */
+.ship-visual.ghost { opacity: 0.55; z-index: 5; }
+.ship-visual.ghost.invalid {
+  opacity: 0.45;
+  filter: drop-shadow(0 0 4px rgba(224, 59, 44, 0.9)) saturate(0.2) sepia(1) hue-rotate(-35deg);
+}
 @keyframes shipReveal {
   0% { opacity: 0; transform: scale(0.75); }
   55% { opacity: 1; transform: scale(1.06); }
@@ -535,8 +523,8 @@ main {
 /* Chốt đỏ nổi 3D, kiểu quân cờ bàn cờ thật */
 .cell.hit:not([data-sunk="true"])::after {
   content: '';
-  width: 17px;
-  height: 17px;
+  width: var(--peg-size);
+  height: var(--peg-size);
   border-radius: 50%;
   background: radial-gradient(circle at 34% 28%, #ff9183 0%, #ea3b2c 45%, #b01c11 100%);
   border: 1px solid #8e1409;
@@ -568,8 +556,8 @@ main {
 /* Chốt trắng nổi 3D */
 .cell.miss::after {
   content: '';
-  width: 17px;
-  height: 17px;
+  width: var(--peg-size);
+  height: var(--peg-size);
   border-radius: 50%;
   background: radial-gradient(circle at 34% 28%, #ffffff 0%, #eef1f3 42%, #c6d0d6 78%, #a0aeb6 100%);
   border: 1px solid var(--peg-edge);
@@ -592,7 +580,7 @@ main {
 }
 .cell.sunk::after {
   content: '☠';
-  font-size: 14px;
+  font-size: calc(var(--cell-size) * 0.42);
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   position: relative;
@@ -630,10 +618,16 @@ main {
 }
 .ship-tray-item.selected { border-color: var(--brass); background: rgba(217,164,65,0.1); }
 .ship-tray-item.placed { opacity: 0.4; cursor: default; }
-.ship-tray-item .ship-dots { display: flex; gap: 3px; }
-.ship-tray-item .ship-dots span {
-  width: 8px; height: 8px; border-radius: 2px; background: var(--splash);
+.ship-tray-item .ship-tray-name { white-space: nowrap; }
+.ship-tray-item .ship-tray-name em { color: var(--foam-dim); font-style: normal; }
+.ship-tray-item .ship-thumb {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 14px;
+  filter: drop-shadow(0 2px 3px rgba(21, 48, 63, 0.35));
 }
+.ship-tray-item .ship-thumb svg { display: block; overflow: visible; }
+.ship-tray-item.selected .ship-thumb { filter: drop-shadow(0 0 5px rgba(242, 137, 27, 0.75)); }
 
 .placement-actions {
   display: flex;
@@ -687,10 +681,46 @@ main {
 
 .battle-boards {
   display: flex;
-  gap: 48px;
+  gap: 40px;
   flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: center;
 }
+
+/* Bàn chính (vùng biển địch): to, là tâm điểm màn hình */
+.board-col-main {
+  --cell-size: 42px;
+  --peg-size: 21px;
+  --label-size: 13px;
+  --fx-scale: 1.2;
+}
+
+/* Hạm đội của ta: bàn mini ở bên phải, đúng như ảnh mẫu */
+.board-col-mini {
+  --cell-size: 18px;
+  --peg-size: 10px;
+  --label-size: 9px;
+  --fx-scale: 0.52;
+  padding-top: 2px;
+}
+.board-col-mini .board-title {
+  font-size: 13px;
+  letter-spacing: 0.8px;
+  padding: 5px 10px;
+  margin-bottom: 8px;
+}
+.board-col-mini .grid {
+  border-width: 1px;
+  border-color: #c0432f;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 3px 10px rgba(21, 48, 63, 0.2);
+}
+.board-col-mini .cell {
+  border-right-color: rgba(74, 130, 184, 0.3);
+  border-bottom-color: rgba(74, 130, 184, 0.3);
+}
+.board-col-mini .board-labels-x,
+.board-col-mini .board-labels-y { opacity: 0.75; }
 
 /* Thanh tiêu đề gradient cam như ảnh mẫu */
 .board-title {
@@ -767,9 +797,9 @@ main {
 
 /* ---------------- Responsive ---------------- */
 @media (max-width: 720px) {
-  .grid { --cell-size: 28px; --cell-gap: 2px; grid-template-columns: repeat(10, var(--cell-size)); grid-template-rows: repeat(10, var(--cell-size)); }
-  .board-labels-x { grid-template-columns: repeat(10, 28px); margin-left: 20px; }
-  .board-labels-y { grid-template-rows: repeat(10, 28px); }
+  :root { --cell-size: 28px; --peg-size: 14px; --label-size: 10px; }
+  .board-col-main { --cell-size: 30px; --peg-size: 15px; --label-size: 11px; --fx-scale: 0.9; }
+  .board-col-mini { --cell-size: 15px; --peg-size: 8px; --label-size: 8px; --fx-scale: 0.45; }
   .battle-boards { gap: 24px; }
   .headline { font-size: 26px; }
 }
@@ -789,6 +819,9 @@ main {
   height: 0;
   z-index: 50;
   pointer-events: none;
+  /* hiệu ứng co giãn theo cỡ ô: bàn mini thì nổ nhỏ, bàn chính thì nổ to */
+  transform: scale(var(--fx-scale));
+  transform-origin: 0 0;
 }
 
 /* ---------------- Explosion / HIT ---------------- */

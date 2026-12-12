@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#8fc3e6"/>
+      <stop offset="45%"  stop-color="#bedcf0"/>
+      <stop offset="78%"  stop-color="#e6f2fa"/>
+      <stop offset="100%" stop-color="#fbf0d8"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%"   stop-color="#fff8dd" stop-opacity="0.95"/>
+      <stop offset="45%"  stop-color="#ffeec0" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffeec0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#b9dcef"/>
+      <stop offset="18%"  stop-color="#8ec2e0"/>
+      <stop offset="55%"  stop-color="#6aa8cf"/>
+      <stop offset="100%" stop-color="#4b86b4"/>
+    </linearGradient>
+    <linearGradient id="farRock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#b7cfe0"/>
+      <stop offset="100%" stop-color="#93b4ca"/>
+    </linearGradient>
+    <linearGradient id="midRock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#c3d3dd"/>
+      <stop offset="55%"  stop-color="#8ea8bb"/>
+      <stop offset="100%" stop-color="#6d8ba2"/>
+    </linearGradient>
+    <linearGradient id="cliff" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%"   stop-color="#e8c189"/>
+      <stop offset="45%"  stop-color="#d2a362"/>
+      <stop offset="100%" stop-color="#a97c45"/>
+    </linearGradient>
+    <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#e9d1a2"/>
+      <stop offset="40%"  stop-color="#ddbd85"/>
+      <stop offset="100%" stop-color="#c79f63"/>
+    </linearGradient>
+    <linearGradient id="sunPath" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#fff4d2" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#fff4d2" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#fdf3e0" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+
+  <!-- ============ TRỜI ============ -->
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1120" cy="150" r="330" fill="url(#sunGlow)"/>
+  <circle cx="1120" cy="150" r="46" fill="#fffbe8" opacity="0.92"/>
+
+  <!-- mây mỏng -->
+  <g fill="#ffffff" opacity="0.5">
+    <ellipse cx="300" cy="120" rx="150" ry="22"/>
+    <ellipse cx="380" cy="140" rx="110" ry="16"/>
+    <ellipse cx="900" cy="90"  rx="120" ry="16"/>
+    <ellipse cx="1420" cy="190" rx="140" ry="18"/>
+    <ellipse cx="640" cy="230" rx="180" ry="14"/>
+  </g>
+
+  <!-- ============ NÚI XA ============ -->
+  <path fill="url(#farRock)" opacity="0.75"
+        d="M -20 470 L 120 330 L 210 395 L 320 250 L 430 380 L 520 310 L 640 450 L 760 360
+           L 860 440 L 980 330 L 1100 430 L 1230 350 L 1360 450 L 1480 390 L 1620 470 Z"/>
+
+  <!-- ============ NÚI ĐÁ CHÍNH (giữa) ============ -->
+  <g>
+    <path fill="url(#midRock)"
+          d="M 330 470 L 455 120 L 520 230 L 575 150 L 700 470 Z"/>
+    <path fill="#dfeaf1" opacity="0.35"
+          d="M 455 120 L 500 215 L 468 240 L 430 300 L 400 470 L 338 470 Z"/>
+    <path fill="#5d7b92" opacity="0.45"
+          d="M 575 150 L 700 470 L 600 470 L 548 250 Z"/>
+    <path fill="#ffffff" opacity="0.6" d="M 455 120 L 487 185 L 462 175 L 440 205 L 425 180 Z"/>
+  </g>
+
+  <!-- vách đá nhỏ bên trái -->
+  <path fill="url(#midRock)" opacity="0.9"
+        d="M -20 470 L 60 300 L 140 360 L 190 310 L 275 470 Z"/>
+
+  <!-- ============ BIỂN ============ -->
+  <rect x="0" y="468" width="1600" height="432" fill="url(#sea)"/>
+  <rect x="0" y="452" width="1600" height="40" fill="url(#haze)"/>
+
+  <!-- vệt nắng trên mặt biển -->
+  <path fill="url(#sunPath)" opacity="0.55"
+        d="M 1120 470 L 1290 900 L 950 900 Z"/>
+
+  <!-- sóng lăn tăn -->
+  <g stroke="#ffffff" fill="none" stroke-linecap="round" opacity="0.45">
+    <path stroke-width="2" d="M 60 520 q 25 -7 50 0 t 50 0"/>
+    <path stroke-width="2" d="M 380 505 q 22 -6 45 0 t 45 0"/>
+    <path stroke-width="2" d="M 760 540 q 28 -8 56 0 t 56 0"/>
+    <path stroke-width="2" d="M 1180 515 q 24 -7 48 0 t 48 0"/>
+    <path stroke-width="2.5" d="M 150 610 q 32 -10 64 0 t 64 0"/>
+    <path stroke-width="2.5" d="M 520 650 q 35 -11 70 0 t 70 0"/>
+    <path stroke-width="2.5" d="M 980 620 q 32 -10 64 0 t 64 0"/>
+    <path stroke-width="3" d="M 260 730 q 40 -12 80 0 t 80 0"/>
+    <path stroke-width="3" d="M 820 760 q 42 -13 84 0 t 84 0"/>
+    <path stroke-width="3" d="M 1300 700 q 38 -12 76 0 t 76 0"/>
+  </g>
+
+  <!-- ============ MŨI ĐẤT BÊN PHẢI + ĐỀN CỔ ============ -->
+  <g>
+    <path fill="url(#cliff)"
+          d="M 1180 640 L 1250 520 L 1330 470 L 1430 448 L 1520 470 L 1600 452 L 1600 900 L 1215 900 Z"/>
+    <path fill="#8f6736" opacity="0.35"
+          d="M 1180 640 L 1250 520 L 1300 560 L 1290 900 L 1215 900 Z"/>
+    <path fill="#f0d5a6" opacity="0.5"
+          d="M 1330 470 L 1430 448 L 1520 470 L 1470 500 L 1370 505 Z"/>
+
+    <!-- đền Hy Lạp -->
+    <g transform="translate(1358 392) scale(0.95)">
+      <rect x="0" y="58" width="190" height="10" fill="#d9c49a"/>
+      <rect x="6" y="50" width="178" height="9"  fill="#efe0bd"/>
+      <g fill="#f6ecd3">
+        <rect x="16" y="18" width="11" height="33"/>
+        <rect x="40" y="18" width="11" height="33"/>
+        <rect x="64" y="18" width="11" height="33"/>
+        <rect x="88" y="18" width="11" height="33"/>
+        <rect x="112" y="18" width="11" height="33"/>
+        <rect x="136" y="18" width="11" height="33"/>
+        <rect x="160" y="18" width="11" height="33"/>
+      </g>
+      <rect x="8" y="12" width="174" height="8" fill="#e9d7ad"/>
+      <path d="M 4 12 L 95 -12 L 186 12 Z" fill="#f3e4c1" stroke="#d9c49a" stroke-width="2"/>
+      <path d="M 24 10 L 95 -8 L 166 10 Z" fill="#e2cda0" opacity="0.6"/>
+    </g>
+
+    <!-- nhà nhỏ cạnh đền -->
+    <g transform="translate(1250 470)">
+      <rect x="0" y="12" width="52" height="30" fill="#f2e2c0"/>
+      <path d="M -6 12 L 26 -6 L 58 12 Z" fill="#cf8d5a"/>
+      <rect x="14" y="24" width="10" height="18" fill="#c7a06a"/>
+    </g>
+    <g transform="translate(1540 452)">
+      <rect x="0" y="10" width="44" height="26" fill="#efdfbd"/>
+      <path d="M -6 10 L 22 -6 L 50 10 Z" fill="#cf8d5a"/>
+    </g>
+
+    <!-- cây bụi trên vách -->
+    <g fill="#7f9a5d" opacity="0.85">
+      <ellipse cx="1310" cy="548" rx="26" ry="14"/>
+      <ellipse cx="1470" cy="560" rx="32" ry="15"/>
+      <ellipse cx="1560" cy="520" rx="24" ry="12"/>
+    </g>
+  </g>
+
+  <!-- ============ BÃI CÁT TRƯỚC MẶT ============ -->
+  <path fill="url(#sand)"
+        d="M -20 900 L -20 806 C 240 770 520 788 790 820 C 1060 852 1340 846 1620 812 L 1620 900 Z"/>
+  <!-- cát ướt -->
+  <path fill="#c9a470" opacity="0.5"
+        d="M -20 826 C 240 790 520 808 790 840 C 1060 872 1340 866 1620 832 L 1620 866
+           C 1340 900 1060 906 790 874 C 520 842 240 824 -20 860 Z"/>
+  <!-- bọt sóng -->
+  <path fill="#ffffff" opacity="0.72"
+        d="M -20 800 C 240 764 520 782 790 814 C 1060 846 1340 840 1620 806 L 1620 820
+           C 1340 854 1060 860 790 828 C 520 796 240 778 -20 814 Z"/>
+  <path fill="#ffffff" opacity="0.4"
+        d="M -20 780 C 260 748 540 764 800 794 C 1060 824 1340 820 1620 790 L 1620 798
+           C 1340 828 1060 832 800 802 C 540 772 260 756 -20 788 Z"/>
+  <!-- đá nhỏ trên cát -->
+  <g fill="#9a7c52" opacity="0.5">
+    <ellipse cx="190" cy="862" rx="26" ry="9"/>
+    <ellipse cx="620" cy="884" rx="18" ry="7"/>
+    <ellipse cx="1080" cy="872" rx="30" ry="10"/>
+  </g>
+
+  <!-- chim -->
+  <g stroke="#43657d" fill="none" stroke-width="2.4" opacity="0.55" stroke-linecap="round">
+    <path d="M 880 180 q 12 -10 24 0 q 12 -10 24 0"/>
+    <path d="M 960 230 q 9 -8 18 0 q 9 -8 18 0"/>
+    <path d="M 790 250 q 7 -6 14 0 q 7 -6 14 0"/>
+  </g>
+</svg>

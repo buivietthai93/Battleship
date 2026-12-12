@@ -1,0 +1,18 @@
+# Cấu hình deploy cho Render.com (Blueprint).
+# Trên Render: New +  ->  Blueprint  ->  chọn repo này  ->  Apply.
+services:
+  - type: web
+    name: hai-chien-io
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      # Render tự sinh một chuỗi ngẫu nhiên dài để ký token đăng nhập
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NODE_VERSION
+        value: "20"

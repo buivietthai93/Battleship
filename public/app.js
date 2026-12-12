@@ -16,6 +16,9 @@
     selectedShip: null,
     orientation: 'h', // 'h' | 'v'
     myTurn: false,
+    sunkOwn: new Set(),      // tàu của ta đã chìm
+    sunkEnemy: new Set(),    // tàu địch ta đã bắn chìm
+    revealedEnemyShips: [],  // hạm đội địch lộ ra khi kết thúc trận
   };
 
   // ---------------- Utility ----------------
@@ -364,8 +367,9 @@
       const item = document.createElement('div');
       item.className = 'ship-tray-item';
       item.dataset.name = ship.name;
-      const dots = Array.from({ length: ship.size }, () => '<span></span>').join('');
-      item.innerHTML = `<span>${shipLabel(ship.name)} (${ship.size})</span><span class="ship-dots">${dots}</span>`;
+      item.innerHTML =
+        `<span class="ship-tray-name">${shipLabel(ship.name)} <em>(${ship.size})</em></span>` +
+        shipThumb(ship.name, ship.size);
       item.addEventListener('click', () => selectShip(ship.name));
       tray.appendChild(item);
     });
@@ -449,12 +453,27 @@
       const cell = gridCell('grid-place', cx, cy);
       if (cell) cell.classList.add(valid ? 'ship-preview' : 'ship-preview-invalid');
     });
+
+    // Bóng mờ của con tàu đang cầm, chỉ vẽ khi cả thân tàu còn nằm trong bàn
+    const inside = cells.every(
+      ([cx, cy]) => cx >= 0 && cx < BOARD_SIZE && cy >= 0 && cy < BOARD_SIZE
+    );
+    if (!inside) return;
+    const grid = $('#grid-place');
+    if (!grid) return;
+    makeShipVisual(
+      grid,
+      state.selectedShip,
+      cells,
+      valid ? 'ghost' : 'ghost invalid'
+    );
   }
 
   function clearPreview() {
     $$('#grid-place .cell').forEach((c) => {
       c.classList.remove('ship-preview', 'ship-preview-invalid');
     });
+    clearShipVisuals('grid-place', '.ship-visual.ghost');
   }
 
   function attemptPlace(x, y) {
@@ -475,15 +494,20 @@
     else $$('.ship-tray-item').forEach((el) => el.classList.remove('selected'));
 
     $('#btn-confirm-place').disabled = Object.keys(state.placedShips).length !== state.shipsToPlace.length;
+    if (state.selectedShip) previewPlacement(x, y);
   }
 
   function renderPlacedShips() {
     $$('#grid-place .cell').forEach((c) => clearShipClasses(c));
+    clearPreview();
+    clearShipVisuals('grid-place');
     Object.entries(state.placedShips).forEach(([name, ship]) => {
       ship.cells.forEach(([x, y]) => {
         const cell = gridCell('grid-place', x, y);
         if (cell) applyShipClasses(cell, name, ship.cells, x, y);
       });
+      // Hình vẽ con tàu nằm đè lên các ô đã chọn
+      addShipVisual('grid-place', name, ship.cells, false);
     });
   }
 
@@ -565,6 +589,9 @@
 
   // ---------------- Battle screen ----------------
   function buildBattleScreen() {
+    state.sunkOwn = new Set();
+    state.sunkEnemy = new Set();
+    state.revealedEnemyShips = [];
     buildAxisLabels('enemy-labels-x', 'enemy-labels-y');
     buildAxisLabels('own-labels-x', 'own-labels-y');
     buildAxisLabels('gameover-labels-x-enemy', 'gameover-labels-y-enemy');
@@ -610,6 +637,24 @@
     });
   }
 
+  // Bàn "xem lại trận đấu" có cỡ ô riêng, nên không thể copy nguyên innerHTML
+  // (hình tàu được đặt bằng pixel theo cỡ ô của bàn gốc sẽ lệch). Ở đây chỉ
+  // chép lại các ô rồi vẽ lại hình tàu theo đúng cỡ ô của bàn đích.
+  function buildReviewBoard(destId, srcId, ships, sunkNames) {
+    const src = $(`#${srcId}`);
+    const dest = $(`#${destId}`);
+    if (!src || !dest) return;
+    dest.innerHTML = '';
+    src.querySelectorAll(':scope > .cell').forEach((cell) => {
+      const copy = cell.cloneNode(true);
+      copy.classList.add('disabled');
+      dest.appendChild(copy);
+    });
+    ships.forEach((ship) => {
+      addShipVisual(destId, ship.name, ship.cells, sunkNames && sunkNames.has(ship.name));
+    });
+  }
+
   function fireAt(x, y) {
     if (!state.myTurn) return;
     const cell = gridCell('grid-enemy', x, y);
@@ -646,6 +691,8 @@
       if (cells) {
         clearHitMarkers(gridId, cells);
         addShipVisual(gridId, sunkShip, cells, true);
+        if (firedBy === 'you') state.sunkEnemy.add(sunkShip);
+        else state.sunkOwn.add(sunkShip);
       }
     }
 
@@ -674,6 +721,7 @@
       // Fully reveal what this player's opponent had — every ship, even
       // the ones never fired at — regardless of whether this player won.
       if (Array.isArray(revealShips)) {
+        state.revealedEnemyShips = revealShips;
         revealShips.forEach((ship) => {
           // Only show a ship as "sunk" if this player actually hit every
           // one of its cells — otherwise it's simply being revealed intact.
@@ -696,446 +744,218 @@
         if (youWon) state.wins++; else state.losses++;
         updateTopbar();
       }
-      $('#gameover-grid-enemy').innerHTML = $('#grid-enemy').innerHTML;
-      $('#gameover-grid-own').innerHTML = $('#grid-own').innerHTML;
+      buildReviewBoard(
+        'gameover-grid-enemy',
+        'grid-enemy',
+        (state.revealedEnemyShips || []).map((sp) => ({ name: sp.name, cells: sp.cells })),
+        state.sunkEnemy
+      );
+      buildReviewBoard(
+        'gameover-grid-own',
+        'grid-own',
+        Object.entries(state.placedShips).map(([name, sp]) => ({ name, cells: sp.cells })),
+        state.sunkOwn
+      );
       setTimeout(() => showGameOver(youWon), 900);
     }
   }
 
-  // Draws a top-down ship similar to the Figma Make design. The SVG is an
-  // overlay spanning the occupied cells, so the grid remains interactive.
-  function addShipVisual(gridId, shipName, cells, sunk) {
-  if (!Array.isArray(cells) || !cells.length) return;
+  // ================================================================
+  //  HÌNH VẼ TÀU (dùng chung cho: khay chọn tàu, bàn bố trí, bàn trận)
+  // ================================================================
+  // Vẽ một chiến hạm nhìn từ trên xuống bên trong khung ngang w x h
+  // (mũi tàu hướng sang phải). Mọi kích thước đều tính theo w/h nên
+  // cùng một hàm dùng được cho hình nhỏ xíu trong khay lẫn hình lớn
+  // trên bàn cờ.
+  function shipSvgMarkup(shipName, len, w, h, opts = {}) {
+    const p = shipPalette(shipName);
+    const uid = `sh${Math.random().toString(36).slice(2, 8)}`;
+    const k = h / 34;                       // hệ số nét vẽ theo cỡ ô
+    const sw = (n) => Math.max(0.3, n * k).toFixed(2);
+    const midY = h / 2;
+    const half = h * 0.29;                  // nửa bề ngang thân tàu
+    const stern = w * 0.03;
+    const bow = w * 0.985;                  // mũi nhọn
+    const taper = Math.min(h * 0.85, w * 0.42);
+    const shoulder = bow - taper;           // nơi thân bắt đầu vuốt nhọn
 
-  const grid = $(`#${gridId}`);
-  if (!grid) return;
+    // ---------- thân tàu: đuôi bo tròn, mũi nhọn ----------
+    const hull = `
+      M ${stern} ${midY - half * 0.74}
+      L ${shoulder} ${midY - half}
+      Q ${bow - taper * 0.3} ${midY - half * 0.52} ${bow} ${midY}
+      Q ${bow - taper * 0.3} ${midY + half * 0.52} ${shoulder} ${midY + half}
+      L ${stern} ${midY + half * 0.74}
+      Q ${stern - h * 0.075} ${midY} ${stern} ${midY - half * 0.74}
+      Z`;
 
-  // Xóa hình tàu cũ của cùng con tàu
-  const old = grid.querySelector(
-    `.ship-visual[data-ship-name="${shipName}"]`
-  );
+    // ---------- mặt boong sáng bên trong ----------
+    const dIn = half * 0.58;
+    const deck = `
+      M ${stern + w * 0.015} ${midY - dIn * 0.8}
+      L ${shoulder} ${midY - dIn}
+      Q ${bow - taper * 0.45} ${midY - dIn * 0.5} ${bow - taper * 0.18} ${midY}
+      Q ${bow - taper * 0.45} ${midY + dIn * 0.5} ${shoulder} ${midY + dIn}
+      L ${stern + w * 0.015} ${midY + dIn * 0.8}
+      Z`;
 
-  if (old) old.remove();
-
-  // Xác định hướng tàu
-  const horizontal = cells.every(
-    ([x, y]) => y === cells[0][1]
-  );
-
-  const minX = Math.min(...cells.map(([x]) => x));
-  const minY = Math.min(...cells.map(([, y]) => y));
-
-  const len = cells.length;
-
-  const styles = getComputedStyle(grid);
-
-  const cellSize =
-    parseFloat(styles.getPropertyValue('--cell-size')) || 34;
-
-  // Lưu ý: không dùng `|| 2` ở đây — gap/padding bằng 0 là giá trị hợp lệ,
-  // dùng `||` sẽ biến 0 thành 2 và làm hình tàu lệch khỏi ô lưới.
-  const rawGap = parseFloat(styles.getPropertyValue('--cell-gap'));
-  const gap = Number.isFinite(rawGap) ? rawGap : 2;
-
-  const rawPad = parseFloat(styles.paddingLeft);
-  const pad = Number.isFinite(rawPad) ? rawPad : 2;
-
-  /*
-   * Kích thước vùng mà con tàu chiếm trên grid.
-   *
-   * QUAN TRỌNG:
-   * - horizontal: width = chiều dài tàu
-   * - vertical:   height = chiều dài tàu
-   *
-   * SVG bên trong luôn được vẽ theo hướng ngang.
-   * Nếu là tàu dọc thì chỉ xoay SVG 90 độ.
-   */
-
-  const shipWidth = horizontal
-    ? len * cellSize + (len - 1) * gap
-    : cellSize;
-
-  const shipHeight = horizontal
-    ? cellSize
-    : len * cellSize + (len - 1) * gap;
-
-  /*
-   * SVG luôn có hình dạng ngang.
-   *
-   * Khi tàu dọc:
-   *
-   * SVG:
-   * ─────────────
-   *
-   * sẽ được CSS:
-   *
-   *      │
-   *      │
-   *      │
-   *
-   * xoay 90 độ.
-   */
-
-  const svgWidth = horizontal ? shipWidth : shipHeight;
-  const svgHeight = horizontal ? shipHeight : shipWidth;
-
-  const shipLen = svgWidth;
-  const shipH = svgHeight;
-
-  const midY = shipH / 2;
-
-  const palette = shipPalette(shipName);
-
-  const id =
-    `ship-${gridId}-${shipName}-${Date.now()}-` +
-    Math.random().toString(36).slice(2, 7);
-
-  // ---------------- HULL ----------------
-
-  const halfW = shipH * 0.36;
-
-  const bowX = shipLen;
-
-  const bodyStart = shipLen * 0.18;
-
-  const hullPath = `
-    M ${bowX} ${midY}
-
-    L ${bodyStart} ${midY - halfW}
-
-    L 0 ${midY - halfW * 0.65}
-
-    L 0 ${midY + halfW * 0.65}
-
-    L ${bodyStart} ${midY + halfW}
-
-    Z
-  `;
-
-  // ---------------- SUPERSTRUCTURE ----------------
-
-  const supStart = shipLen * 0.22;
-  const supEnd = shipLen * 0.70;
-
-  const supW = shipH * 0.42;
-
-  const supPath = `
-    M ${supStart + supW * 0.4} ${midY - supW / 2}
-
-    L ${supEnd} ${midY - supW / 2.5}
-
-    L ${supEnd} ${midY + supW / 2.5}
-
-    L ${supStart + supW * 0.4} ${midY + supW / 2}
-
-    L ${supStart} ${midY + supW / 2.2}
-
-    L ${supStart} ${midY - supW / 2.2}
-
-    Z
-  `;
-
-  // ---------------- BRIDGE ----------------
-
-  const brX = shipLen * 0.55;
-
-  const brW = shipH * 0.12;
-  const brH = shipH * 0.28;
-
-  // ---------------- TURRETS ----------------
-
-  const turrets =
-    len >= 3
-      ? `
-        <circle
-          cx="${shipLen * 0.78}"
-          cy="${midY}"
-          r="${shipH * 0.12}"
-          fill="${palette.deck}"
-          stroke="${palette.stripe}"
-          stroke-width="0.8"
-        />
-
-        <rect
-          x="${shipLen * 0.78}"
-          y="${midY - 1}"
-          width="${shipH * 0.18}"
-          height="2"
-          fill="${palette.stripe}"
-          rx="1"
-        />
-      `
-      : '';
-
-  const turret2 =
-    len >= 4
-      ? `
-        <circle
-          cx="${shipLen * 0.88}"
-          cy="${midY}"
-          r="${shipH * 0.10}"
-          fill="${palette.deck}"
-          stroke="${palette.stripe}"
-          stroke-width="0.7"
-        />
-
-        <rect
-          x="${shipLen * 0.88}"
-          y="${midY - 1}"
-          width="${shipH * 0.14}"
-          height="2"
-          fill="${palette.stripe}"
-          rx="1"
-        />
-      `
-      : '';
-
-  // ---------------- PORTHOLES ----------------
-
-  const portholes = Array.from(
-    { length: Math.max(0, len - 1) },
-    (_, i) => {
-
-      const px =
-        bodyStart +
-        (i + 0.7) *
-        (shipLen * 0.70 - bodyStart) /
-        len;
-
-      return `
-        <circle
-          cx="${px}"
-          cy="${midY - shipH * 0.15}"
-          r="2.3"
-          fill="${palette.hull}"
-        />
-
-        <circle
-          cx="${px}"
-          cy="${midY - shipH * 0.15}"
-          r="1.3"
-          fill="${palette.window}"
-        />
-
-        <circle
-          cx="${px}"
-          cy="${midY + shipH * 0.15}"
-          r="2.3"
-          fill="${palette.hull}"
-        />
-
-        <circle
-          cx="${px}"
-          cy="${midY + shipH * 0.15}"
-          r="1.3"
-          fill="${palette.window}"
-        />
-      `;
+    // ---------- lan can: vạch nhỏ dọc hai mạn ----------
+    const rails = [];
+    const railN = Math.max(4, Math.round(len * 3.2));
+    const railFrom = stern + w * 0.06;
+    const railTo = shoulder;
+    for (let i = 0; i < railN; i++) {
+      const rx = railFrom + (i * (railTo - railFrom)) / railN;
+      rails.push(
+        `<line x1="${rx}" y1="${midY - half * 0.9}" x2="${rx}" y2="${midY - half * 1.16}" stroke="${p.stripe}" stroke-width="${sw(0.9)}" opacity="0.85"/>` +
+        `<line x1="${rx}" y1="${midY + half * 0.9}" x2="${rx}" y2="${midY + half * 1.16}" stroke="${p.stripe}" stroke-width="${sw(0.9)}" opacity="0.85"/>`
+      );
     }
-  ).join('');
 
-  // ---------------- CONTAINER ----------------
+    // ---------- thượng tầng + ống khói + cột ----------
+    const supX = w * 0.44;
+    const supW = Math.min(w * 0.22, h * 0.9);
+    const supH = h * 0.44;
+    const funX = supX + supW * 0.72;
 
-  const visual = document.createElement('div');
+    const superstructure = `
+      <rect x="${supX - supW / 2}" y="${midY - supH / 2}" width="${supW}" height="${supH}"
+            rx="${h * 0.05}" fill="${p.deck}" stroke="${p.hull}" stroke-width="${sw(0.8)}"/>
+      <rect x="${supX - supW / 2 + supW * 0.16}" y="${midY - supH / 2 + supH * 0.2}"
+            width="${supW * 0.68}" height="${supH * 0.24}" rx="${h * 0.02}"
+            fill="${p.window}" opacity="0.9"/>
+      <rect x="${funX - h * 0.07}" y="${midY - h * 0.115}" width="${h * 0.14}" height="${h * 0.23}"
+            rx="${h * 0.04}" fill="${p.hull}"/>
+      <line x1="${supX - supW * 0.1}" y1="${midY - supH / 2}" x2="${supX - supW * 0.1}" y2="${midY - h * 0.44}"
+            stroke="${p.hull}" stroke-width="${sw(1)}"/>
+      <line x1="${supX - supW * 0.1 - h * 0.1}" y1="${midY - h * 0.33}"
+            x2="${supX - supW * 0.1 + h * 0.1}" y2="${midY - h * 0.33}"
+            stroke="${p.hull}" stroke-width="${sw(0.8)}"/>`;
 
-  visual.className = 'ship-visual';
+    // ---------- tháp pháo: 1 khẩu phía đuôi, 1-2 khẩu phía mũi ----------
+    const tr = h * 0.14;
+    const gun = (tx, dir) => `
+      <g>
+        <rect x="${dir > 0 ? tx : tx - h * 0.3}" y="${midY - h * 0.03}"
+              width="${h * 0.3}" height="${h * 0.06}" rx="${h * 0.03}" fill="${p.hull}"/>
+        <circle cx="${tx}" cy="${midY}" r="${tr}" fill="${p.deck}" stroke="${p.hull}" stroke-width="${sw(0.9)}"/>
+        <circle cx="${tx}" cy="${midY}" r="${tr * 0.42}" fill="${p.shadow}" opacity="0.55"/>
+      </g>`;
 
-  visual.dataset.shipName = shipName;
+    const guns = [gun(stern + Math.max(h * 0.3, w * 0.13), -1)];
+    if (len >= 3) guns.push(gun(shoulder - h * 0.22, 1));
+    if (len >= 5) guns.push(gun(shoulder - h * 0.75, 1));
 
-  visual.style.left =
-    `${pad + minX * (cellSize + gap)}px`;
+    const showDetail = h >= 13;
 
-  visual.style.top =
-    `${pad + minY * (cellSize + gap)}px`;
+    return `
+<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"
+     preserveAspectRatio="none"${opts.style ? ` style="${opts.style}"` : ''}>
+  <defs>
+    <linearGradient id="${uid}-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="${p.stripe}"/>
+      <stop offset="22%"  stop-color="${p.deck}"/>
+      <stop offset="100%" stop-color="${p.shadow}"/>
+    </linearGradient>
+    <linearGradient id="${uid}-d" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="${p.deck}"/>
+      <stop offset="100%" stop-color="${p.hull}"/>
+    </linearGradient>
+  </defs>
 
-  visual.style.width =
-    `${shipWidth}px`;
+  <path d="${hull}" fill="${p.shadow}" opacity="0.4" transform="translate(${1.2 * k},${2 * k})"/>
+  <path d="${hull}" fill="url(#${uid}-h)" stroke="${p.hull}" stroke-width="${sw(1.1)}" stroke-linejoin="round"/>
+  <path d="${deck}" fill="url(#${uid}-d)" opacity="0.9"/>
+  ${showDetail ? rails.join('') : ''}
+  ${showDetail ? guns.join('') : ''}
+  ${showDetail ? superstructure : ''}
+  <path d="${hull}" fill="none" stroke="${p.stripe}" stroke-width="${sw(0.7)}" opacity="0.45"/>
+</svg>`;
+  }
 
-  visual.style.height =
-    `${shipHeight}px`;
+  // Hình tàu dùng trong khay chọn tàu (nhỏ, nằm ngang)
+  function shipThumb(shipName, len) {
+    const w = 14 + len * 18;
+    const h = 22;
+    return `<span class="ship-thumb">${shipSvgMarkup(shipName, len, w, h)}</span>`;
+  }
 
-  /*
-   * Tàu ngang:
-   *     SVG không xoay.
-   *
-   * Tàu dọc:
-   *     Toàn bộ thẻ <svg> được xoay 90 độ bằng CSS, quanh
-   *     đúng tâm của chính nó, rồi được canh giữa vào ô chứa
-   *     (.ship-visual) bằng kỹ thuật top/left 50% + translate(-50%,-50%).
-   *
-   *     LƯU Ý: trước đây phép xoay được gắn vào thẻ <g> bên
-   *     trong SVG (xoay nội dung vẽ), trong khi khung <svg>
-   *     bên ngoài vẫn giữ kích thước "nằm ngang" (svgWidth x
-   *     svgHeight) thay vì kích thước thật sau khi xoay. Vì
-   *     khung SVG không được canh giữa vào div cha (.ship-visual
-   *     có kích thước dọc: shipWidth x shipHeight), toàn bộ
-   *     hình tàu bị lệch khỏi các ô lưới — đây chính là lỗi
-   *     lệch hình ảnh. Xoay cả <svg> (không phải <g>) và canh
-   *     giữa nó vào div cha sẽ luôn cho kết quả đúng, bất kể
-   *     kích thước khung trước khi xoay.
-   */
+  // Đo kích thước ô/khe/padding thật của một grid để đặt hình tàu cho khớp lưới
+  function gridMetrics(grid) {
+    const styles = getComputedStyle(grid);
+    const cellSize = parseFloat(styles.getPropertyValue('--cell-size')) || 34;
+    const rawGap = parseFloat(styles.getPropertyValue('--cell-gap'));
+    const gap = Number.isFinite(rawGap) ? rawGap : 0;
+    const rawPad = parseFloat(styles.paddingLeft);
+    const pad = Number.isFinite(rawPad) ? rawPad : 0;
+    return { cellSize, gap, pad };
+  }
 
-  const svgCssTransform =
-    horizontal
+  // Tạo lớp phủ chứa hình tàu, trải đúng trên các ô mà tàu chiếm giữ.
+  // Lớp phủ không nhận chuột nên bàn cờ vẫn bấm được bình thường.
+  function makeShipVisual(grid, shipName, cells, extraClass) {
+    const horizontal = cells.every(([, y]) => y === cells[0][1]);
+    const minX = Math.min(...cells.map(([x]) => x));
+    const minY = Math.min(...cells.map(([, y]) => y));
+    const len = cells.length;
+    const { cellSize, gap, pad } = gridMetrics(grid);
+
+    const along = len * cellSize + (len - 1) * gap;
+    const across = cellSize;
+
+    const boxW = horizontal ? along : across;
+    const boxH = horizontal ? across : along;
+
+    // SVG luôn vẽ nằm ngang rồi xoay 90° nếu tàu đặt dọc
+    const svgW = along;
+    const svgH = across;
+
+    const visual = document.createElement('div');
+    visual.className = `ship-visual${extraClass ? ` ${extraClass}` : ''}`;
+    visual.dataset.shipName = shipName;
+    visual.style.left = `${pad + minX * (cellSize + gap)}px`;
+    visual.style.top = `${pad + minY * (cellSize + gap)}px`;
+    visual.style.width = `${boxW}px`;
+    visual.style.height = `${boxH}px`;
+
+    const transform = horizontal
       ? 'translate(-50%, -50%)'
       : 'translate(-50%, -50%) rotate(90deg)';
 
-  visual.innerHTML = `
-    <svg
-      width="${svgWidth}"
-      height="${svgHeight}"
-      viewBox="0 0 ${svgWidth} ${svgHeight}"
-      aria-hidden="true"
-      preserveAspectRatio="none"
-      style="position:absolute; top:50%; left:50%; transform-origin:center center; transform:${svgCssTransform};"
-    >
+    visual.innerHTML = shipSvgMarkup(shipName, len, svgW, svgH, {
+      style: `position:absolute; top:50%; left:50%; transform-origin:center center; transform:${transform};`,
+    });
 
-      <defs>
-
-        <linearGradient
-          id="${id}-hull"
-          x1="0"
-          y1="0"
-          x2="0"
-          y2="1"
-        >
-          <stop
-            offset="0%"
-            stop-color="${palette.stripe}"
-          />
-
-          <stop
-            offset="35%"
-            stop-color="${palette.deck}"
-          />
-
-          <stop
-            offset="100%"
-            stop-color="${palette.shadow}"
-          />
-        </linearGradient>
-
-        <linearGradient
-          id="${id}-sup"
-          x1="0"
-          y1="0"
-          x2="0"
-          y2="1"
-        >
-          <stop
-            offset="0%"
-            stop-color="${palette.window}"
-            stop-opacity="0.6"
-          />
-
-          <stop
-            offset="100%"
-            stop-color="${palette.deck}"
-          />
-        </linearGradient>
-
-      </defs>
-
-      <g>
-
-        <!-- shadow -->
-        <path
-          d="${hullPath}"
-          fill="${palette.shadow}"
-          transform="translate(2,3)"
-          opacity="0.55"
-        />
-
-        <!-- hull -->
-        <path
-          d="${hullPath}"
-          fill="url(#${id}-hull)"
-          stroke="${palette.hull}"
-          stroke-width="1"
-        />
-
-        <!-- hull highlight -->
-        <path
-          d="${hullPath}"
-          fill="none"
-          stroke="${palette.stripe}"
-          stroke-width="1"
-          opacity="0.45"
-        />
-
-        <!-- superstructure -->
-        <path
-          d="${supPath}"
-          fill="url(#${id}-sup)"
-          stroke="${palette.hull}"
-          stroke-width="0.8"
-          opacity="0.95"
-        />
-
-        <!-- bridge -->
-        <rect
-          x="${brX - brW / 2}"
-          y="${midY - brH / 2}"
-          width="${brW}"
-          height="${brH}"
-          rx="2"
-          fill="${palette.deck}"
-          stroke="${palette.stripe}"
-          stroke-width="0.7"
-        />
-
-        <rect
-          x="${brX - brW / 2 + 2}"
-          y="${midY - brH / 2 + 2}"
-          width="${Math.max(1, brW - 4)}"
-          height="${brH * 0.45}"
-          rx="1"
-          fill="${palette.window}"
-          opacity="0.85"
-        />
-
-        ${turrets}
-        ${turret2}
-        ${portholes}
-
-        <!-- antenna -->
-        <line
-          x1="${brX}"
-          y1="${midY - brH / 2}"
-          x2="${brX}"
-          y2="${midY - brH / 2 - shipH * 0.3}"
-          stroke="${palette.stripe}"
-          stroke-width="1.2"
-          opacity="0.75"
-        />
-
-        <circle
-          cx="${brX}"
-          cy="${midY - brH / 2 - shipH * 0.3}"
-          r="1.5"
-          fill="${palette.window}"
-        />
-
-      </g>
-
-    </svg>
-  `;
-
-  grid.appendChild(visual);
-
-  if (sunk) {
-    visual.classList.add('sunk');
+    grid.appendChild(visual);
+    return visual;
   }
-}
+
+  function addShipVisual(gridId, shipName, cells, sunk) {
+    if (!Array.isArray(cells) || !cells.length) return;
+    const grid = $(`#${gridId}`);
+    if (!grid) return;
+
+    const old = grid.querySelector(`.ship-visual[data-ship-name="${shipName}"]`);
+    if (old) old.remove();
+
+    const visual = makeShipVisual(grid, shipName, cells, null);
+    if (sunk) visual.classList.add('sunk');
+  }
+
+  function clearShipVisuals(gridId, selector = '.ship-visual') {
+    const grid = $(`#${gridId}`);
+    if (!grid) return;
+    grid.querySelectorAll(selector).forEach((el) => el.remove());
+  }
 
   function shipPalette(name) {
     const palettes = {
-      // Tông xám kim loại theo ảnh mẫu; mỗi tàu lệch sắc độ một chút để phân biệt
-      Carrier: { deck: '#9aa5ac', hull: '#3c474e', stripe: '#d2dbe0', window: '#eef4f7', shadow: '#1d262b' },
-      Battleship: { deck: '#8d969c', hull: '#39434a', stripe: '#c6cfd5', window: '#e8eff3', shadow: '#1b2329' },
-      Cruiser: { deck: '#84929b', hull: '#323e47', stripe: '#bcc7ce', window: '#e3ecf1', shadow: '#192228' },
-      Submarine: { deck: '#6f7a81', hull: '#2b353b', stripe: '#a8b3ba', window: '#dbe5ea', shadow: '#151c21' },
-      Destroyer: { deck: '#949da3', hull: '#3f4950', stripe: '#ccd4d9', window: '#edf2f5', shadow: '#1f272c' },
+      // Xám chì như ảnh mẫu; mỗi tàu lệch sắc độ một chút để phân biệt
+      Carrier:    { deck: '#78848c', hull: '#2b343a', stripe: '#cdd7dd', window: '#eef4f7', shadow: '#232c32' },
+      Battleship: { deck: '#6f7a82', hull: '#283137', stripe: '#c5cfd6', window: '#e8eff3', shadow: '#1f272d' },
+      Cruiser:    { deck: '#69767f', hull: '#242e35', stripe: '#bcc7cf', window: '#e3ecf1', shadow: '#1b242a' },
+      Submarine:  { deck: '#5c6971', hull: '#1e272c', stripe: '#aab6bd', window: '#dbe5ea', shadow: '#151c21' },
+      Destroyer:  { deck: '#737e86', hull: '#2d363c', stripe: '#c9d2d8', window: '#edf2f5', shadow: '#212a2f' },
     };
     return palettes[name] || palettes.Destroyer;
   }
