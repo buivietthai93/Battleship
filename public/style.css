@@ -98,6 +98,29 @@ button, input {
 
 .brand-io { color: var(--brass); }
 
+.brand-by {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: var(--foam);
+  opacity: 0.6;
+  align-self: flex-end;
+  padding-bottom: 4px;
+}
+
+.credit-line {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--foam);
+  opacity: 0.55;
+  text-align: center;
+  margin: 14px 0 0;
+}
+
+/* khi nằm ngay dưới subhead ở màn đăng nhập: kéo sát lại cho gọn */
+.subhead + .credit-line { margin: -18px 0 22px; }
+
 .topbar-user {
   display: flex;
   align-items: center;
