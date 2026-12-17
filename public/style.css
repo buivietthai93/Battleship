@@ -467,6 +467,13 @@ main {
 .cell:nth-child(10n) { border-right: 0; }
 .cell:nth-child(n+91) { border-bottom: 0; }
 
+.grid-place {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .grid-place .cell, .grid-enemy .cell {
   cursor: pointer;
   transition: background 0.12s;
@@ -512,7 +519,7 @@ main {
 }
 .ship-visual svg { display: block; overflow: visible; }
 /* Bóng mờ của con tàu đang cầm trên tay */
-.ship-visual.ghost { opacity: 0.55; z-index: 5; }
+.ship-visual.ghost { opacity: 0.55; z-index: 5; transition: none; }
 .ship-visual.ghost.invalid {
   opacity: 0.45;
   filter: drop-shadow(0 0 4px rgba(224, 59, 44, 0.9)) saturate(0.2) sepia(1) hue-rotate(-35deg);

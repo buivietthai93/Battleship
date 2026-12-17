@@ -13,6 +13,7 @@
     pendingRoomCode: null,
     shipsToPlace: [],
     placedShips: {}, // name -> { cells: [[x,y]...] }
+    placementHistory: [], // thứ tự tên các tàu vừa đặt để hoàn tác từng chiếc
     selectedShip: null,
     orientation: 'h', // 'h' | 'v'
     myTurn: false,
@@ -269,6 +270,7 @@
       $('#lobby-room-waiting').hidden = true;
       state.shipsToPlace = ships;
       state.placedShips = {};
+      state.placementHistory = [];
       state.selectedShip = null;
       $('#placement-opponent-name').textContent = opponent;
       $('#placement-waiting').hidden = true;
@@ -359,7 +361,146 @@
   }
 
   // ---------------- Placement screen ----------------
+  const touchDrag = {
+    active: false,
+    identifier: null,
+    x: null,
+    y: null,
+    rawX: null,
+    rawY: null,
+    lastTouchTime: 0,
+  };
+
+  function resetTouchDrag() {
+    touchDrag.active = false;
+    touchDrag.identifier = null;
+    touchDrag.x = null;
+    touchDrag.y = null;
+    touchDrag.rawX = null;
+    touchDrag.rawY = null;
+  }
+
+  function isSyntheticAfterTouch() {
+    return Date.now() - touchDrag.lastTouchTime < 500;
+  }
+
+  function gridCoordFromPoint(grid, clientX, clientY) {
+    const rect = grid.getBoundingClientRect();
+    const styles = getComputedStyle(grid);
+    const borderLeft = parseFloat(styles.borderLeftWidth) || 0;
+    const borderRight = parseFloat(styles.borderRightWidth) || 0;
+    const borderTop = parseFloat(styles.borderTopWidth) || 0;
+    const borderBottom = parseFloat(styles.borderBottomWidth) || 0;
+    const padLeft = parseFloat(styles.paddingLeft) || 0;
+    const padRight = parseFloat(styles.paddingRight) || 0;
+    const padTop = parseFloat(styles.paddingTop) || 0;
+    const padBottom = parseFloat(styles.paddingBottom) || 0;
+
+    const innerW = rect.width - borderLeft - borderRight - padLeft - padRight;
+    const innerH = rect.height - borderTop - borderBottom - padTop - padBottom;
+    if (innerW <= 0 || innerH <= 0) return null;
+
+    const relX = clientX - rect.left - borderLeft - padLeft;
+    const relY = clientY - rect.top - borderTop - padTop;
+    if (relX < 0 || relY < 0 || relX >= innerW || relY >= innerH) return null;
+
+    return {
+      x: Math.min(BOARD_SIZE - 1, Math.floor((relX / innerW) * BOARD_SIZE)),
+      y: Math.min(BOARD_SIZE - 1, Math.floor((relY / innerH) * BOARD_SIZE)),
+    };
+  }
+
+  function clampShipOrigin(x, y, size, orientation) {
+    const maxX = orientation === 'h' ? BOARD_SIZE - size : BOARD_SIZE - 1;
+    const maxY = orientation === 'v' ? BOARD_SIZE - size : BOARD_SIZE - 1;
+    return {
+      x: Math.max(0, Math.min(x, maxX)),
+      y: Math.max(0, Math.min(y, maxY)),
+    };
+  }
+
+  function updateTouchPreview(grid, clientX, clientY, force = false) {
+    if (!state.selectedShip) return;
+    const raw = gridCoordFromPoint(grid, clientX, clientY);
+    if (!raw) {
+      if (touchDrag.x !== null || touchDrag.y !== null) {
+        touchDrag.x = null;
+        touchDrag.y = null;
+        touchDrag.rawX = null;
+        touchDrag.rawY = null;
+        clearPreview();
+      }
+      return;
+    }
+
+    const pos = clampShipOrigin(raw.x, raw.y, shipSize(state.selectedShip), state.orientation);
+    touchDrag.rawX = raw.x;
+    touchDrag.rawY = raw.y;
+    if (force || pos.x !== touchDrag.x || pos.y !== touchDrag.y) {
+      touchDrag.x = pos.x;
+      touchDrag.y = pos.y;
+      previewPlacement(pos.x, pos.y);
+    }
+  }
+
+  function initPlacementTouchEvents() {
+    const grid = $('#grid-place');
+    if (!grid || grid.dataset.touchBound) return;
+    grid.dataset.touchBound = 'true';
+
+    grid.addEventListener('touchstart', (e) => {
+      if (!state.selectedShip) return;
+      if (touchDrag.active) return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      e.preventDefault();
+      touchDrag.lastTouchTime = Date.now();
+      touchDrag.active = true;
+      touchDrag.identifier = touch.identifier;
+      touchDrag.x = null;
+      touchDrag.y = null;
+      touchDrag.rawX = null;
+      touchDrag.rawY = null;
+      updateTouchPreview(grid, touch.clientX, touch.clientY, true);
+    }, { passive: false });
+
+    grid.addEventListener('touchmove', (e) => {
+      if (!touchDrag.active || !state.selectedShip) return;
+      const touch = Array.from(e.touches).find((t) => t.identifier === touchDrag.identifier);
+      if (!touch) return;
+      e.preventDefault();
+      touchDrag.lastTouchTime = Date.now();
+      updateTouchPreview(grid, touch.clientX, touch.clientY);
+    }, { passive: false });
+
+    grid.addEventListener('touchend', (e) => {
+      if (!touchDrag.active) return;
+      const touch = Array.from(e.changedTouches).find((t) => t.identifier === touchDrag.identifier);
+      if (!touch) return;
+      e.preventDefault();
+      touchDrag.lastTouchTime = Date.now();
+      const { x, y } = touchDrag;
+      resetTouchDrag();
+      if (x !== null && y !== null) {
+        const placed = attemptPlace(x, y, { skipPreview: true });
+        if (!placed) clearPreview();
+      } else {
+        clearPreview();
+      }
+    }, { passive: false });
+
+    grid.addEventListener('touchcancel', () => {
+      if (!touchDrag.active) return;
+      touchDrag.lastTouchTime = Date.now();
+      resetTouchDrag();
+      clearPreview();
+    });
+  }
+
   function buildPlacementScreen() {
+    resetTouchDrag();
+    initPlacementTouchEvents();
+
     // Ship tray
     const tray = $('#ship-tray');
     tray.innerHTML = '';
@@ -386,9 +527,18 @@
         cell.className = 'cell';
         cell.dataset.x = x;
         cell.dataset.y = y;
-        cell.addEventListener('mouseenter', () => previewPlacement(x, y));
-        cell.addEventListener('mouseleave', clearPreview);
-        cell.addEventListener('click', () => attemptPlace(x, y));
+        cell.addEventListener('mouseenter', () => {
+          if (isSyntheticAfterTouch()) return;
+          previewPlacement(x, y);
+        });
+        cell.addEventListener('mouseleave', () => {
+          if (isSyntheticAfterTouch()) return;
+          clearPreview();
+        });
+        cell.addEventListener('click', () => {
+          if (isSyntheticAfterTouch()) return;
+          attemptPlace(x, y);
+        });
         grid.appendChild(cell);
       }
     }
@@ -476,16 +626,18 @@
     clearShipVisuals('grid-place', '.ship-visual.ghost');
   }
 
-  function attemptPlace(x, y) {
-    if (!state.selectedShip) return;
+  function attemptPlace(x, y, { skipPreview = false } = {}) {
+    if (!state.selectedShip) return false;
     const size = shipSize(state.selectedShip);
     const cells = computeCells(x, y, size, state.orientation);
-    if (!cellsValid(cells, state.selectedShip)) return;
+    if (!cellsValid(cells, state.selectedShip)) return false;
 
-    state.placedShips[state.selectedShip] = { cells };
+    const placedName = state.selectedShip;
+    state.placedShips[placedName] = { cells };
+    state.placementHistory.push(placedName);
     renderPlacedShips();
 
-    const trayItem = document.querySelector(`.ship-tray-item[data-name="${state.selectedShip}"]`);
+    const trayItem = document.querySelector(`.ship-tray-item[data-name="${placedName}"]`);
     if (trayItem) trayItem.classList.add('placed');
 
     const next = state.shipsToPlace.find((s) => !state.placedShips[s.name]);
@@ -494,7 +646,8 @@
     else $$('.ship-tray-item').forEach((el) => el.classList.remove('selected'));
 
     $('#btn-confirm-place').disabled = Object.keys(state.placedShips).length !== state.shipsToPlace.length;
-    if (state.selectedShip) previewPlacement(x, y);
+    if (!skipPreview && state.selectedShip) previewPlacement(x, y);
+    return true;
   }
 
   function renderPlacedShips() {
@@ -538,6 +691,12 @@
 
   $('#btn-rotate').addEventListener('click', () => {
     state.orientation = state.orientation === 'h' ? 'v' : 'h';
+    if (touchDrag.active && touchDrag.rawX !== null && state.selectedShip) {
+      const pos = clampShipOrigin(touchDrag.rawX, touchDrag.rawY, shipSize(state.selectedShip), state.orientation);
+      touchDrag.x = pos.x;
+      touchDrag.y = pos.y;
+      previewPlacement(pos.x, pos.y);
+    }
   });
 
   document.addEventListener('keydown', (e) => {
@@ -550,16 +709,21 @@
   });
 
   $('#btn-reset-place').addEventListener('click', () => {
-    state.placedShips = {};
+    resetTouchDrag();
+    const lastShipName = state.placementHistory.pop();
+    if (!lastShipName) return;
+    delete state.placedShips[lastShipName];
     renderPlacedShips();
-    $$('.ship-tray-item').forEach((el) => el.classList.remove('placed', 'selected'));
-    state.selectedShip = state.shipsToPlace[0].name;
-    selectShip(state.selectedShip);
-    $('#btn-confirm-place').disabled = true;
+    const trayItem = document.querySelector(`.ship-tray-item[data-name="${lastShipName}"]`);
+    if (trayItem) trayItem.classList.remove('placed');
+    selectShip(lastShipName);
+    $('#btn-confirm-place').disabled = Object.keys(state.placedShips).length !== state.shipsToPlace.length;
   });
 
   $('#btn-random-place').addEventListener('click', () => {
+    resetTouchDrag();
     state.placedShips = {};
+    state.placementHistory = [];
     for (const ship of state.shipsToPlace) {
       let placed = false;
       let attempts = 0;
@@ -571,6 +735,7 @@
         const cells = computeCells(x, y, ship.size, orientation);
         if (cellsValid(cells, ship.name)) {
           state.placedShips[ship.name] = { cells };
+          state.placementHistory.push(ship.name);
           placed = true;
         }
       }
