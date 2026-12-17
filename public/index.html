@@ -98,18 +98,6 @@
         </div>
       </div>
 
-      <div id="lobby-room-waiting" hidden>
-        <div class="sonar-hero small" aria-hidden="true">
-          <div class="sonar-sweep"></div>
-          <div class="sonar-ring r1"></div>
-          <div class="sonar-ring r2"></div>
-        </div>
-        <p class="searching-text">Mã phòng của bạn:</p>
-        <div class="room-code-display" id="room-code-display">—</div>
-        <p class="searching-text">Gửi mã này cho bạn bè để họ vào phòng.</p>
-        <button class="btn-ghost" id="btn-cancel-room">Hủy phòng</button>
-      </div>
-
       <div id="lobby-searching" hidden>
         <div class="sonar-hero small" aria-hidden="true">
           <div class="sonar-sweep"></div>
@@ -118,6 +106,55 @@
         </div>
         <p class="searching-text">Đang dò tìm đối thủ trên radar…</p>
         <button class="btn-ghost" id="btn-cancel-queue">Hủy tìm trận</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PRIVATE ROOM SCREEN ===================== -->
+  <section id="screen-room" class="screen">
+    <div class="panel room-panel">
+      <div class="room-code-badge" id="room-code-badge" title="Bấm để sao chép mã phòng">
+        <span class="room-code-label">MÃ PHÒNG</span>
+        <strong class="room-code-value" id="room-code-display">-----</strong>
+        <button type="button" class="room-code-copy" id="btn-copy-room-code" title="Sao chép mã phòng">📋</button>
+      </div>
+
+      <h2 class="section-title room-title">Phòng đấu riêng</h2>
+      <p class="lobby-sub room-subtitle" id="room-subtitle">Mời bạn bè hoặc gửi mã phòng ở trên để bắt đầu.</p>
+
+      <div class="room-duel">
+        <!-- Bên trái: Bản thân -->
+        <div class="room-slot slot-self">
+          <span class="slot-role-tag" id="room-self-role">CHỦ PHÒNG</span>
+          <div class="slot-avatar" id="room-self-avatar">⚓</div>
+          <div class="slot-name" id="room-self-name">—</div>
+          <div class="slot-stats" id="room-self-stats">0T - 0B</div>
+          <div class="slot-status ready">● Đã sẵn sàng</div>
+        </div>
+
+        <div class="room-vs-badge" aria-hidden="true">VS</div>
+
+        <!-- Bên phải: Ô vuông xanh có dấu + khi chưa có đối thủ -->
+        <button type="button" class="room-slot slot-invite-btn" id="btn-slot-invite" title="Mời bạn bè vào phòng">
+          <span class="slot-plus-icon" aria-hidden="true">+</span>
+          <span class="slot-invite-label">Mời bạn bè</span>
+        </button>
+
+        <!-- Bên phải: Thẻ đối phương khi đã có người vào phòng -->
+        <div class="room-slot slot-opponent" id="room-opponent-card" hidden>
+          <button type="button" class="slot-kick-btn" id="btn-kick-guest" title="Mời đối thủ ra khỏi phòng" hidden>×</button>
+          <span class="slot-role-tag opponent" id="room-opp-role">ĐỐI THỦ</span>
+          <div class="slot-avatar opponent" id="room-opp-avatar">⚓</div>
+          <div class="slot-name" id="room-opp-name">—</div>
+          <div class="slot-stats" id="room-opp-stats">0T - 0B</div>
+          <div class="slot-status ready">● Đã vào phòng</div>
+        </div>
+      </div>
+
+      <div class="room-footer-actions">
+        <button type="button" class="btn-primary btn-lg" id="btn-start-room" disabled>Bắt đầu trận đấu</button>
+        <p class="room-guest-wait" id="room-guest-wait" hidden>Đang chờ chủ phòng bắt đầu trận đấu…</p>
+        <button type="button" class="btn-ghost" id="btn-cancel-room">Hủy phòng</button>
       </div>
     </div>
   </section>
@@ -245,6 +282,80 @@
     <div class="turn-banner-line turn-banner-line-bottom"></div>
   </div>
 </div>
+
+<!-- ===================== FRIENDS DOCK (TOP-RIGHT) ===================== -->
+<aside class="friends-dock" id="friends-dock" hidden>
+  <button type="button" class="friends-toggle" id="btn-friends-toggle" aria-expanded="false">
+    <span class="friends-toggle-icon" aria-hidden="true">👥</span>
+    <span class="friends-toggle-title">Bạn bè</span>
+    <span class="friends-online-pill" id="friends-online-count">
+      <i class="presence-dot online"></i><span id="friends-online-num">0</span>
+    </span>
+    <span class="friends-req-badge" id="friends-req-badge" hidden>0</span>
+    <span class="friends-caret" aria-hidden="true">▾</span>
+  </button>
+
+  <div class="friends-panel" id="friends-panel" hidden>
+    <div id="friends-guest-note" class="friends-guest-note" hidden>
+      Đăng nhập bằng tài khoản để kết bạn, xem bạn bè online và mời vào phòng.
+    </div>
+
+    <div id="friends-auth-body">
+      <form id="form-add-friend" class="add-friend-form">
+        <input type="text" id="friend-username-input" placeholder="Nhập tên đăng nhập..." maxlength="16" autocomplete="off" />
+        <button type="submit" class="btn-friend-add">+ Kết bạn</button>
+      </form>
+      <p class="friend-feedback" id="friend-feedback"></p>
+
+      <div class="friends-section" id="friends-incoming-section" hidden>
+        <div class="friends-section-title">Lời mời kết bạn (<span id="friends-incoming-count">0</span>)</div>
+        <div class="friends-list" id="friends-incoming-list"></div>
+      </div>
+
+      <div class="friends-section">
+        <div class="friends-section-title">Danh sách bạn bè (<span id="friends-total-count">0</span>)</div>
+        <div class="friends-list" id="friends-list"></div>
+        <p class="friends-empty" id="friends-empty">Chưa có bạn bè nào. Hãy nhập tên ở trên để kết bạn!</p>
+      </div>
+
+      <div class="friends-section" id="friends-outgoing-section" hidden>
+        <div class="friends-section-title">Đã gửi lời mời (<span id="friends-outgoing-count">0</span>)</div>
+        <div class="friends-list" id="friends-outgoing-list"></div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ===================== INVITE FRIENDS MODAL ===================== -->
+<div class="modal-backdrop" id="invite-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="invite-modal-title">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title" id="invite-modal-title">Mời bạn bè vào phòng</h3>
+        <p class="modal-sub">Mã phòng: <strong id="invite-modal-code">-----</strong></p>
+      </div>
+      <button type="button" class="modal-close" id="btn-close-invite-modal" aria-label="Đóng">×</button>
+    </div>
+
+    <div class="modal-body">
+      <div id="invite-guest-warning" class="friends-guest-note" hidden>
+        Bạn đang chơi với tư cách khách. Đăng nhập tài khoản để mời bạn bè trực tiếp, hoặc sao chép mã phòng gửi cho bạn bè.
+      </div>
+      <div class="invite-friends-list" id="invite-friends-list"></div>
+      <p class="friends-empty" id="invite-friends-empty" hidden>
+        Chưa có bạn bè nào đang online. Hãy kết bạn hoặc gửi mã phòng cho bạn bè nhé!
+      </p>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-ghost" id="btn-invite-open-add">+ Thêm bạn bè</button>
+      <button type="button" class="btn-ghost" id="btn-invite-copy-code">📋 Sao chép mã phòng</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== INCOMING ROOM INVITES ===================== -->
+<div class="room-invite-stack" id="room-invite-stack"></div>
 
 <div class="toast" id="toast" hidden></div>
 

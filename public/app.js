@@ -5,12 +5,19 @@
 
   const state = {
     token: localStorage.getItem('bs_token') || null,
+    userId: null,
     username: localStorage.getItem('bs_username') || null,
+    isGuest: false,
     wins: 0,
     losses: 0,
     socket: null,
     roomId: null,
     pendingRoomCode: null,
+    privateRoom: null, // { code, isHost, self, opponent }
+    friends: [],
+    incomingRequests: [],
+    outgoingRequests: [],
+    invitedFriendIds: new Set(),
     shipsToPlace: [],
     placedShips: {}, // name -> { cells: [[x,y]...] }
     placementHistory: [], // thứ tự tên các tàu vừa đặt để hoàn tác từng chiếc
@@ -205,7 +212,15 @@
 
   $('#btn-guest').addEventListener('click', () => {
     state.token = null;
+    state.userId = null;
     state.username = null;
+    state.isGuest = true;
+    state.wins = 0;
+    state.losses = 0;
+    state.friends = [];
+    state.incomingRequests = [];
+    state.outgoingRequests = [];
+    syncFriendsDockVisibility();
     connectSocket();
     showScreen('screen-lobby');
   });
@@ -215,19 +230,34 @@
     localStorage.removeItem('bs_username');
     if (state.socket) state.socket.disconnect();
     state.token = null;
+    state.userId = null;
     state.username = null;
+    state.isGuest = false;
+    state.privateRoom = null;
+    state.pendingRoomCode = null;
+    state.friends = [];
+    state.incomingRequests = [];
+    state.outgoingRequests = [];
+    state.invitedFriendIds.clear();
     $('#topbar-user').hidden = true;
+    $('#friends-dock').hidden = true;
+    setFriendsPanelOpen(false);
+    closeInviteModal();
+    $('#room-invite-stack').innerHTML = '';
     showScreen('screen-auth');
   });
 
   function onAuthSuccess(data) {
     state.token = data.token;
     state.username = data.username;
+    state.isGuest = false;
     state.wins = data.wins || 0;
     state.losses = data.losses || 0;
     localStorage.setItem('bs_token', data.token);
     localStorage.setItem('bs_username', data.username);
     updateTopbar();
+    syncFriendsDockVisibility();
+    fetchFriends();
     connectSocket();
     showScreen('screen-lobby');
   }
@@ -239,17 +269,590 @@
     $('#user-stats-display').textContent = `${state.wins}T - ${state.losses}B`;
   }
 
+  async function refreshMyStats() {
+    if (!state.token) return;
+    try {
+      const res = await fetch(`${apiBase()}/api/me`, {
+        headers: { Authorization: `Bearer ${state.token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      state.wins = data.wins || 0;
+      state.losses = data.losses || 0;
+      updateTopbar();
+    } catch {}
+  }
+
+  // ---------------- Friends & Social UI ----------------
+  const PRESENCE_TEXT = {
+    online: 'Trực tuyến',
+    in_room: 'Đang trong phòng',
+    in_game: 'Đang trong trận',
+    offline: 'Ngoại tuyến',
+  };
+
+  function syncFriendsDockVisibility() {
+    const dock = $('#friends-dock');
+    const guestNote = $('#friends-guest-note');
+    const authBody = $('#friends-auth-body');
+    const onlinePill = $('#friends-online-count');
+
+    dock.hidden = false;
+    if (state.isGuest || !state.token) {
+      guestNote.hidden = false;
+      authBody.hidden = true;
+      onlinePill.hidden = true;
+      $('#friends-req-badge').hidden = true;
+    } else {
+      guestNote.hidden = true;
+      authBody.hidden = false;
+      onlinePill.hidden = false;
+      renderFriendsPanel();
+    }
+  }
+
+  function setFriendsPanelOpen(open) {
+    const panel = $('#friends-panel');
+    const toggle = $('#btn-friends-toggle');
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open && state.token) {
+      fetchFriends();
+    }
+  }
+
+  $('#btn-friends-toggle').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = !$('#friends-panel').hidden;
+    setFriendsPanelOpen(!isOpen);
+  });
+
+  document.addEventListener('click', (e) => {
+    const dock = $('#friends-dock');
+    const panel = $('#friends-panel');
+    if (!panel.hidden && dock && !dock.contains(e.target)) {
+      setFriendsPanelOpen(false);
+    }
+  });
+
+  function setFriendFeedback(msg, tone = '') {
+    const el = $('#friend-feedback');
+    el.textContent = msg || '';
+    el.className = 'friend-feedback' + (tone ? ` ${tone}` : '');
+  }
+
+  async function fetchFriends() {
+    if (!state.token) return;
+    try {
+      const res = await fetch(`${apiBase()}/api/friends`, {
+        headers: { Authorization: `Bearer ${state.token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      state.friends = Array.isArray(data.friends) ? data.friends : [];
+      state.incomingRequests = Array.isArray(data.incoming) ? data.incoming : [];
+      state.outgoingRequests = Array.isArray(data.outgoing) ? data.outgoing : [];
+      renderFriendsPanel();
+      if (!$('#invite-modal').hidden) {
+        renderInviteModal();
+      }
+    } catch {}
+  }
+
+  function sortFriendsInPlace() {
+    const rank = { online: 0, in_room: 1, in_game: 2, offline: 3 };
+    state.friends.sort((a, b) => {
+      const diff = (rank[a.presence] ?? 3) - (rank[b.presence] ?? 3);
+      if (diff !== 0) return diff;
+      return a.username.localeCompare(b.username);
+    });
+  }
+
+  function canInviteNow() {
+    return Boolean(
+      state.token &&
+      state.privateRoom &&
+      state.privateRoom.isHost &&
+      !state.privateRoom.opponent
+    );
+  }
+
+  function sendRoomInvite(friendId) {
+    if (!canInviteNow()) {
+      toast('Hãy tạo phòng riêng trước khi mời bạn bè.');
+      return;
+    }
+    state.socket.emit('invite_friend', {
+      friendId,
+      code: state.privateRoom.code,
+    });
+  }
+
+  function renderFriendsPanel() {
+    const onlineCount = state.friends.filter((f) => f.online).length;
+    $('#friends-online-num').textContent = String(onlineCount);
+    $('#friends-total-count').textContent = String(state.friends.length);
+
+    const incomingCount = state.incomingRequests.length;
+    const reqBadge = $('#friends-req-badge');
+    reqBadge.textContent = String(incomingCount);
+    reqBadge.hidden = incomingCount === 0;
+
+    // Incoming friend requests
+    const incSec = $('#friends-incoming-section');
+    const incList = $('#friends-incoming-list');
+    $('#friends-incoming-count').textContent = String(incomingCount);
+    incSec.hidden = incomingCount === 0;
+    incList.innerHTML = '';
+
+    for (const req of state.incomingRequests) {
+      const row = document.createElement('div');
+      row.className = 'friend-row';
+
+      const info = document.createElement('div');
+      info.className = 'friend-info';
+      const meta = document.createElement('div');
+      meta.className = 'friend-meta';
+      const name = document.createElement('span');
+      name.className = 'friend-name';
+      name.textContent = req.username;
+      const sub = document.createElement('span');
+      sub.className = 'friend-sub';
+      sub.textContent = `${req.wins}T - ${req.losses}B`;
+      meta.append(name, sub);
+      info.append(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'friend-actions';
+
+      const btnAccept = document.createElement('button');
+      btnAccept.type = 'button';
+      btnAccept.className = 'btn-mini accept';
+      btnAccept.textContent = 'Đồng ý';
+      btnAccept.addEventListener('click', () => respondFriendRequest(req.friendshipId, true));
+
+      const btnDecline = document.createElement('button');
+      btnDecline.type = 'button';
+      btnDecline.className = 'btn-mini';
+      btnDecline.textContent = 'Từ chối';
+      btnDecline.addEventListener('click', () => respondFriendRequest(req.friendshipId, false));
+
+      actions.append(btnAccept, btnDecline);
+      row.append(info, actions);
+      incList.append(row);
+    }
+
+    // Accepted friends
+    const list = $('#friends-list');
+    const empty = $('#friends-empty');
+    list.innerHTML = '';
+    empty.hidden = state.friends.length > 0;
+
+    const showInviteBtn = canInviteNow();
+
+    for (const f of state.friends) {
+      const row = document.createElement('div');
+      row.className = 'friend-row';
+
+      const info = document.createElement('div');
+      info.className = 'friend-info';
+
+      const dot = document.createElement('i');
+      dot.className = `presence-dot ${f.presence || 'offline'}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'friend-meta';
+      const name = document.createElement('span');
+      name.className = 'friend-name';
+      name.textContent = f.username;
+      const sub = document.createElement('span');
+      sub.className = 'friend-sub';
+      sub.textContent = `${PRESENCE_TEXT[f.presence] || 'Ngoại tuyến'} · ${f.wins}T-${f.losses}B`;
+      meta.append(name, sub);
+      info.append(dot, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'friend-actions';
+
+      if (showInviteBtn && f.online && f.presence !== 'in_game') {
+        const invited = state.invitedFriendIds.has(f.id);
+        const btnInvite = document.createElement('button');
+        btnInvite.type = 'button';
+        btnInvite.className = 'btn-mini invite';
+        btnInvite.textContent = invited ? 'Đã mời' : 'Mời';
+        btnInvite.disabled = invited;
+        btnInvite.addEventListener('click', () => sendRoomInvite(f.id));
+        actions.append(btnInvite);
+      }
+
+      const btnRemove = document.createElement('button');
+      btnRemove.type = 'button';
+      btnRemove.className = 'btn-mini danger';
+      btnRemove.title = 'Xóa bạn bè';
+      btnRemove.textContent = '×';
+      btnRemove.addEventListener('click', () => removeFriend(f.id, f.username));
+      actions.append(btnRemove);
+
+      row.append(info, actions);
+      list.append(row);
+    }
+
+    // Outgoing friend requests
+    const outSec = $('#friends-outgoing-section');
+    const outList = $('#friends-outgoing-list');
+    $('#friends-outgoing-count').textContent = String(state.outgoingRequests.length);
+    outSec.hidden = state.outgoingRequests.length === 0;
+    outList.innerHTML = '';
+
+    for (const req of state.outgoingRequests) {
+      const row = document.createElement('div');
+      row.className = 'friend-row';
+
+      const info = document.createElement('div');
+      info.className = 'friend-info';
+      const meta = document.createElement('div');
+      meta.className = 'friend-meta';
+      const name = document.createElement('span');
+      name.className = 'friend-name';
+      name.textContent = req.username;
+      const sub = document.createElement('span');
+      sub.className = 'friend-sub';
+      sub.textContent = 'Đang chờ xác nhận…';
+      meta.append(name, sub);
+      info.append(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'friend-actions';
+      const btnCancel = document.createElement('button');
+      btnCancel.type = 'button';
+      btnCancel.className = 'btn-mini';
+      btnCancel.textContent = 'Hủy';
+      btnCancel.addEventListener('click', () => removeFriend(req.id, req.username, true));
+      actions.append(btnCancel);
+
+      row.append(info, actions);
+      outList.append(row);
+    }
+  }
+
+  $('#form-add-friend').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.token) return;
+    const input = $('#friend-username-input');
+    const username = input.value.trim();
+    if (!username) {
+      setFriendFeedback('Nhập tên đăng nhập để gửi lời mời.', 'error');
+      return;
+    }
+    setFriendFeedback('Đang gửi lời mời...');
+    try {
+      const res = await fetch(`${apiBase()}/api/friends/request`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.token}`,
+        },
+        body: JSON.stringify({ username }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFriendFeedback(data.error || 'Không thể gửi lời mời.', 'error');
+        return;
+      }
+      input.value = '';
+      setFriendFeedback(data.message || 'Đã gửi lời mời kết bạn!', 'success');
+      fetchFriends();
+    } catch {
+      setFriendFeedback('Không kết nối được máy chủ.', 'error');
+    }
+  });
+
+  async function respondFriendRequest(friendshipId, accept) {
+    if (!state.token) return;
+    try {
+      const res = await fetch(`${apiBase()}/api/friends/respond`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.token}`,
+        },
+        body: JSON.stringify({ friendshipId, accept }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast(data.error || 'Không xử lý được lời mời.');
+        return;
+      }
+      toast(data.message || (accept ? 'Đã kết bạn!' : 'Đã từ chối lời mời.'));
+      fetchFriends();
+    } catch {
+      toast('Không kết nối được máy chủ.');
+    }
+  }
+
+  async function removeFriend(friendId, username, isCancel = false) {
+    if (!state.token) return;
+    try {
+      const res = await fetch(`${apiBase()}/api/friends/${friendId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${state.token}` },
+      });
+      if (!res.ok) {
+        toast('Không thể thực hiện lúc này.');
+        return;
+      }
+      toast(isCancel ? `Đã hủy lời mời gửi tới ${username}.` : `Đã xóa ${username} khỏi danh sách bạn bè.`);
+      fetchFriends();
+    } catch {
+      toast('Không kết nối được máy chủ.');
+    }
+  }
+
+  // ---------------- Private Room UI & Invite Modal ----------------
+  function avatarInitial(name) {
+    const clean = String(name || '').trim();
+    return clean ? clean[0].toUpperCase() : '⚓';
+  }
+
+  function renderPrivateRoom() {
+    const room = state.privateRoom;
+    if (!room) return;
+
+    $('#room-code-display').textContent = room.code;
+    $('#room-self-name').textContent = room.self.username;
+    $('#room-self-avatar').textContent = avatarInitial(room.self.username);
+    $('#room-self-stats').textContent = room.self.isGuest
+      ? 'Khách'
+      : `${room.self.wins}T - ${room.self.losses}B`;
+    $('#room-self-role').textContent = room.isHost ? 'CHỦ PHÒNG (BẠN)' : 'BẠN';
+
+    const inviteSlot = $('#btn-slot-invite');
+    const oppCard = $('#room-opponent-card');
+    const btnStart = $('#btn-start-room');
+    const guestWait = $('#room-guest-wait');
+    const btnCancel = $('#btn-cancel-room');
+    const btnKick = $('#btn-kick-guest');
+
+    if (room.opponent) {
+      inviteSlot.hidden = true;
+      oppCard.hidden = false;
+      $('#room-opp-name').textContent = room.opponent.username;
+      $('#room-opp-avatar').textContent = avatarInitial(room.opponent.username);
+      $('#room-opp-stats').textContent = room.opponent.isGuest
+        ? 'Khách'
+        : `${room.opponent.wins}T - ${room.opponent.losses}B`;
+      $('#room-opp-role').textContent = room.isHost ? 'ĐỐI THỦ' : 'CHỦ PHÒNG';
+      btnKick.hidden = !room.isHost;
+      $('#room-subtitle').textContent = room.isHost
+        ? 'Đối thủ đã sẵn sàng! Bấm "Bắt đầu trận đấu" để vào dàn trận.'
+        : 'Bạn đã vào phòng. Hãy chờ chủ phòng bắt đầu trận đấu.';
+    } else {
+      inviteSlot.hidden = false;
+      oppCard.hidden = true;
+      btnKick.hidden = true;
+      $('#room-subtitle').textContent = 'Bấm vào ô màu xanh dấu + để mời bạn bè hoặc gửi mã phòng ở trên.';
+    }
+
+    if (room.isHost) {
+      btnStart.hidden = false;
+      btnStart.disabled = !room.opponent;
+      guestWait.hidden = true;
+      btnCancel.textContent = 'Hủy phòng';
+    } else {
+      btnStart.hidden = true;
+      guestWait.hidden = false;
+      btnCancel.textContent = 'Rời phòng';
+    }
+  }
+
+  function copyCurrentRoomCode() {
+    const code = state.privateRoom && state.privateRoom.code;
+    if (!code) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(
+        () => toast(`Đã sao chép mã phòng: ${code}`),
+        () => toast(`Mã phòng của bạn: ${code}`)
+      );
+    } else {
+      toast(`Mã phòng của bạn: ${code}`);
+    }
+  }
+
+  $('#room-code-badge').addEventListener('click', copyCurrentRoomCode);
+  $('#btn-invite-copy-code').addEventListener('click', copyCurrentRoomCode);
+
+  function openInviteModal() {
+    if (!state.privateRoom) return;
+    $('#invite-modal-code').textContent = state.privateRoom.code;
+    $('#invite-modal').hidden = false;
+    if (state.token) {
+      fetchFriends();
+    }
+    renderInviteModal();
+  }
+
+  function closeInviteModal() {
+    $('#invite-modal').hidden = true;
+  }
+
+  function renderInviteModal() {
+    const guestWarn = $('#invite-guest-warning');
+    const list = $('#invite-friends-list');
+    const empty = $('#invite-friends-empty');
+    list.innerHTML = '';
+
+    if (state.isGuest || !state.token) {
+      guestWarn.hidden = false;
+      empty.hidden = true;
+      return;
+    }
+
+    guestWarn.hidden = true;
+    const onlineFriends = state.friends.filter((f) => f.online);
+    const offlineFriends = state.friends.filter((f) => !f.online);
+
+    if (state.friends.length === 0) {
+      empty.textContent = 'Bạn chưa có bạn bè nào. Bấm "+ Thêm bạn bè" bên dưới để kết bạn ngay!';
+      empty.hidden = false;
+      return;
+    }
+
+    if (onlineFriends.length === 0) {
+      empty.textContent = 'Hiện chưa có bạn bè nào online. Bạn có thể sao chép mã phòng gửi cho họ!';
+      empty.hidden = false;
+    } else {
+      empty.hidden = true;
+    }
+
+    for (const f of [...onlineFriends, ...offlineFriends]) {
+      const row = document.createElement('div');
+      row.className = 'friend-row';
+
+      const info = document.createElement('div');
+      info.className = 'friend-info';
+
+      const dot = document.createElement('i');
+      dot.className = `presence-dot ${f.presence || 'offline'}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'friend-meta';
+      const name = document.createElement('span');
+      name.className = 'friend-name';
+      name.textContent = f.username;
+      const sub = document.createElement('span');
+      sub.className = 'friend-sub';
+      sub.textContent = `${PRESENCE_TEXT[f.presence] || 'Ngoại tuyến'} · ${f.wins}T-${f.losses}B`;
+      meta.append(name, sub);
+      info.append(dot, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'friend-actions';
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      if (!f.online) {
+        btn.className = 'btn-mini';
+        btn.textContent = 'Ngoại tuyến';
+        btn.disabled = true;
+      } else if (f.presence === 'in_game') {
+        btn.className = 'btn-mini';
+        btn.textContent = 'Đang đấu';
+        btn.disabled = true;
+      } else if (state.invitedFriendIds.has(f.id)) {
+        btn.className = 'btn-mini invite';
+        btn.textContent = 'Đã mời ✓';
+        btn.disabled = true;
+      } else {
+        btn.className = 'btn-mini invite';
+        btn.textContent = 'Mời vào phòng';
+        btn.addEventListener('click', () => sendRoomInvite(f.id));
+      }
+
+      actions.append(btn);
+      row.append(info, actions);
+      list.append(row);
+    }
+  }
+
+  $('#btn-slot-invite').addEventListener('click', openInviteModal);
+  $('#btn-close-invite-modal').addEventListener('click', closeInviteModal);
+  $('#invite-modal').addEventListener('click', (e) => {
+    if (e.target === $('#invite-modal')) closeInviteModal();
+  });
+  $('#btn-invite-open-add').addEventListener('click', () => {
+    closeInviteModal();
+    setFriendsPanelOpen(true);
+    if (state.token) {
+      setTimeout(() => $('#friend-username-input').focus(), 40);
+    }
+  });
+
+  function showIncomingRoomInvite({ code, fromId, fromUsername }) {
+    const stack = $('#room-invite-stack');
+    const cardId = `invite-${code}-${fromId}`;
+    const existing = document.getElementById(cardId);
+    if (existing) existing.remove();
+
+    const card = document.createElement('div');
+    card.className = 'room-invite-card';
+    card.id = cardId;
+
+    const text = document.createElement('div');
+    text.className = 'room-invite-text';
+    const strongName = document.createElement('strong');
+    strongName.textContent = fromUsername;
+    const strongCode = document.createElement('strong');
+    strongCode.textContent = code;
+    text.append('⚓ ', strongName, ' mời bạn vào phòng ', strongCode);
+
+    const actions = document.createElement('div');
+    actions.className = 'room-invite-actions';
+
+    const btnJoin = document.createElement('button');
+    btnJoin.type = 'button';
+    btnJoin.className = 'btn-mini accept';
+    btnJoin.textContent = 'Vào phòng';
+    btnJoin.addEventListener('click', () => {
+      card.remove();
+      state.socket.emit('join_room', { code });
+    });
+
+    const btnDecline = document.createElement('button');
+    btnDecline.type = 'button';
+    btnDecline.className = 'btn-mini';
+    btnDecline.textContent = 'Từ chối';
+    btnDecline.addEventListener('click', () => {
+      card.remove();
+      state.socket.emit('decline_room_invite', { code, fromId });
+    });
+
+    actions.append(btnJoin, btnDecline);
+    card.append(text, actions);
+    stack.append(card);
+
+    setTimeout(() => {
+      if (card.parentNode) card.remove();
+    }, 45000);
+  }
+
   // ---------------- Socket connection ----------------
   function connectSocket() {
     if (state.socket) state.socket.disconnect();
     state.socket = io({ auth: { token: state.token || undefined } });
     const s = state.socket;
 
-    s.on('welcome', ({ username, isGuest }) => {
+    s.on('welcome', ({ id, username, wins, losses, isGuest }) => {
+      state.userId = id || null;
+      state.isGuest = Boolean(isGuest);
       if (isGuest) {
         state.username = username;
-        updateTopbar();
+      } else {
+        state.wins = wins || 0;
+        state.losses = losses || 0;
       }
+      updateTopbar();
+      syncFriendsDockVisibility();
+      if (!isGuest) fetchFriends();
     });
 
     s.on('queue_joined', () => {
@@ -259,15 +862,80 @@
 
     s.on('room_created', ({ code }) => {
       state.pendingRoomCode = code;
-      $('#lobby-idle').hidden = true;
-      $('#lobby-room-waiting').hidden = false;
-      $('#room-code-display').textContent = code;
+      state.invitedFriendIds.clear();
+    });
+
+    s.on('room_state', (roomData) => {
+      state.privateRoom = roomData;
+      state.pendingRoomCode = roomData.code;
+      if (roomData.opponent) {
+        closeInviteModal();
+        state.invitedFriendIds.clear();
+      }
+      $('#lobby-idle').hidden = false;
+      $('#lobby-searching').hidden = true;
+      renderPrivateRoom();
+      renderFriendsPanel();
+      showScreen('screen-room');
+    });
+
+    s.on('room_closed', ({ message }) => {
+      state.privateRoom = null;
+      state.pendingRoomCode = null;
+      state.invitedFriendIds.clear();
+      closeInviteModal();
+      renderFriendsPanel();
+      toast(message || 'Phòng đã được đóng.');
+      resetToLobby();
+    });
+
+    s.on('room_notice', ({ message }) => {
+      if (message) toast(message);
+    });
+
+    s.on('invite_sent', ({ friendId }) => {
+      state.invitedFriendIds.add(friendId);
+      toast('Đã gửi lời mời vào phòng!');
+      renderFriendsPanel();
+      if (!$('#invite-modal').hidden) renderInviteModal();
+    });
+
+    s.on('room_invite_received', (invite) => {
+      showIncomingRoomInvite(invite);
+    });
+
+    s.on('friends_updated', () => {
+      fetchFriends();
+    });
+
+    s.on('friend_request_received', ({ fromUsername }) => {
+      toast(`${fromUsername} vừa gửi lời mời kết bạn!`);
+      fetchFriends();
+    });
+
+    s.on('friend_accepted', ({ username }) => {
+      toast(`${username} đã chấp nhận lời mời kết bạn!`);
+      fetchFriends();
+    });
+
+    s.on('friend_presence', ({ userId, presence, online }) => {
+      const friend = state.friends.find((f) => f.id === userId);
+      if (friend) {
+        friend.presence = presence;
+        friend.online = online;
+        sortFriendsInPlace();
+        renderFriendsPanel();
+        if (!$('#invite-modal').hidden) renderInviteModal();
+      }
     });
 
     s.on('matched', ({ roomId, ships, opponent }) => {
       state.roomId = roomId;
       state.pendingRoomCode = null;
-      $('#lobby-room-waiting').hidden = true;
+      state.privateRoom = null;
+      state.invitedFriendIds.clear();
+      closeInviteModal();
+      renderFriendsPanel();
       state.shipsToPlace = ships;
       state.placedShips = {};
       state.placementHistory = [];
@@ -314,7 +982,7 @@
     });
   }
 
-  // ---------------- Lobby ----------------
+  // ---------------- Lobby & Private Room ----------------
   $('#btn-find-match').addEventListener('click', () => {
     state.socket.emit('join_queue');
   });
@@ -333,11 +1001,26 @@
     state.socket.emit('create_room');
   });
 
+  $('#btn-start-room').addEventListener('click', () => {
+    state.socket.emit('start_private_room');
+  });
+
+  $('#btn-kick-guest').addEventListener('click', () => {
+    state.socket.emit('kick_guest');
+  });
+
   $('#btn-cancel-room').addEventListener('click', () => {
-    state.socket.emit('cancel_room');
+    if (state.privateRoom && !state.privateRoom.isHost) {
+      state.socket.emit('leave_private_room');
+    } else {
+      state.socket.emit('cancel_room');
+    }
+    state.privateRoom = null;
     state.pendingRoomCode = null;
-    $('#lobby-idle').hidden = false;
-    $('#lobby-room-waiting').hidden = true;
+    state.invitedFriendIds.clear();
+    closeInviteModal();
+    renderFriendsPanel();
+    resetToLobby();
   });
 
   $('#btn-join-room').addEventListener('click', () => {
@@ -353,10 +1036,14 @@
   function resetToLobby() {
     state.roomId = null;
     state.pendingRoomCode = null;
+    state.privateRoom = null;
+    state.invitedFriendIds.clear();
+    closeInviteModal();
     $('#lobby-idle').hidden = false;
     $('#lobby-searching').hidden = true;
-    $('#lobby-room-waiting').hidden = true;
     $('#join-room-code').value = '';
+    renderFriendsPanel();
+    refreshMyStats();
     showScreen('screen-lobby');
   }
 
@@ -1184,9 +1871,12 @@
       fetch(`${apiBase()}/api/me`, { headers: { Authorization: `Bearer ${state.token}` } })
         .then((res) => (res.ok ? res.json() : Promise.reject()))
         .then((data) => {
+          state.isGuest = false;
           state.wins = data.wins;
           state.losses = data.losses;
           updateTopbar();
+          syncFriendsDockVisibility();
+          fetchFriends();
           connectSocket();
           showScreen('screen-lobby');
         })

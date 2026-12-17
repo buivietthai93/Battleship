@@ -8,12 +8,125 @@ const { Server } = require('socket.io');
 
 const db = require('./db');
 const { router: authRouter, JWT_SECRET } = require('./auth');
+const { createFriendsRouter } = require('./friends');
 const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = require('./game');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: '*' } });
+
+// ---- In-memory matchmaking, private lobbies, presence & game state ----
+// (Fine for a single server instance. For multiple instances you'd move
+// this to Redis or similar.)
+let queue = []; // sockets waiting for an opponent
+const rooms = new Map(); // roomId -> active battle room state
+const codeRooms = new Map(); // roomCode -> { code, host: socket, guest: socket | null }
+const onlineUsers = new Map(); // userId -> Set<socket>
+
+function emitToUser(userId, event, payload) {
+  const uid = Number(userId);
+  const sockets = onlineUsers.get(uid);
+  if (!sockets) return;
+  for (const s of sockets) {
+    if (s.connected) s.emit(event, payload);
+  }
+}
+
+function getUserPresence(userId) {
+  const uid = Number(userId);
+  const sockets = onlineUsers.get(uid);
+  if (!sockets || sockets.size === 0) return 'offline';
+
+  let inRoom = false;
+  for (const s of sockets) {
+    if (!s.connected) continue;
+    if (s.roomId && rooms.has(s.roomId)) return 'in_game';
+    if (s.lobbyCode && codeRooms.has(s.lobbyCode)) inRoom = true;
+  }
+  return inRoom ? 'in_room' : 'online';
+}
+
+async function notifyFriendsPresence(userId) {
+  const uid = Number(userId);
+  if (!Number.isInteger(uid) || uid <= 0) return;
+  try {
+    const friendIds = await db.getAcceptedFriendIds(uid);
+    const presence = getUserPresence(uid);
+    const payload = { userId: uid, presence, online: presence !== 'offline' };
+    for (const fid of friendIds) {
+      emitToUser(fid, 'friend_presence', payload);
+    }
+  } catch (err) {
+    console.error('[PRESENCE] Lỗi cập nhật trạng thái bạn bè:', err.message);
+  }
+}
+
+function publicPlayerInfo(socket) {
+  return {
+    id: socket.user.id,
+    username: socket.user.username,
+    wins: socket.user.wins || 0,
+    losses: socket.user.losses || 0,
+    isGuest: !socket.user.id,
+  };
+}
+
+function emitRoomState(lobby) {
+  if (lobby.host && lobby.host.connected) {
+    lobby.host.emit('room_state', {
+      code: lobby.code,
+      isHost: true,
+      self: publicPlayerInfo(lobby.host),
+      opponent: lobby.guest ? publicPlayerInfo(lobby.guest) : null,
+    });
+  }
+  if (lobby.guest && lobby.guest.connected) {
+    lobby.guest.emit('room_state', {
+      code: lobby.code,
+      isHost: false,
+      self: publicPlayerInfo(lobby.guest),
+      opponent: publicPlayerInfo(lobby.host),
+    });
+  }
+}
+
+function leaveAnyPrivateLobby(socket, { notifyOther = true } = {}) {
+  const code = socket.lobbyCode;
+  if (!code) return;
+
+  const lobby = codeRooms.get(code);
+  socket.lobbyCode = null;
+  if (!lobby) return;
+
+  if (lobby.host === socket) {
+    codeRooms.delete(code);
+    const guest = lobby.guest;
+    lobby.guest = null;
+    if (guest) {
+      guest.lobbyCode = null;
+      if (notifyOther && guest.connected) {
+        guest.emit('room_closed', { message: 'Chủ phòng đã hủy phòng.' });
+      }
+      notifyFriendsPresence(guest.user.id);
+    }
+    notifyFriendsPresence(socket.user.id);
+    return;
+  }
+
+  if (lobby.guest === socket) {
+    lobby.guest = null;
+    emitRoomState(lobby);
+    if (notifyOther && lobby.host && lobby.host.connected) {
+      lobby.host.emit('room_notice', { message: `${socket.user.username} đã rời phòng.` });
+    }
+    notifyFriendsPresence(socket.user.id);
+  }
+}
+
+// ---- HTTP Routes ----
 app.get('/api/health', async (req, res) => {
   try {
     await db.healthCheck();
@@ -25,18 +138,10 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api', authRouter);
+app.use('/api/friends', createFriendsRouter({ getUserPresence, emitToUser }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
-
-// ---- In-memory matchmaking + game state -----------------------------
-// (Fine for a single server instance. For multiple instances you'd move
-// this to Redis or similar.)
-let queue = []; // sockets waiting for an opponent
-const rooms = new Map(); // roomId -> room state
-const codeRooms = new Map(); // roomCode -> host socket (waiting for a second player)
-
+// ---- Matchmaking & game helpers ----
 function makeRoomId() {
   return 'room_' + Math.random().toString(36).slice(2, 10);
 }
@@ -63,6 +168,9 @@ function startGameBetween(p1, p2) {
 
   p1.emit('matched', { roomId, ships: SHIPS, opponent: p2.user.username });
   p2.emit('matched', { roomId, ships: SHIPS, opponent: p1.user.username });
+
+  notifyFriendsPresence(p1.user.id);
+  notifyFriendsPresence(p2.user.id);
 }
 
 function tryMatch() {
@@ -75,26 +183,15 @@ function tryMatch() {
 }
 
 // ---- AI opponent ("play vs computer") --------------------------------
-// A lightweight stand-in that behaves like a socket (has .emit/.connected)
-// so it can sit in room.players alongside a real player without any of the
-// existing room/turn/disconnect logic needing to special-case it.
 function createBotPlayer() {
   return {
     id: 'bot-' + Math.random().toString(36).slice(2, 8),
-    user: { id: null, username: 'Máy (AI)' },
+    user: { id: null, username: 'Máy (AI)', wins: 0, losses: 0 },
     connected: true,
     emit: () => {},
   };
 }
 
-// Classic "hunt and target" Battleship AI:
-// - Hunt mode: fire at a random cell nobody has fired at yet.
-// - On a hit, switch to target mode and probe the four neighbours.
-// - Once a second hit confirms an axis (row or column), keep firing along
-//   that line in the same direction until it misses or the ship sinks.
-// - On a miss while chasing a confirmed direction, jump to the opposite
-//   side of the original hit and continue from there.
-// - Once the ship sinks, forget everything and go back to hunting randomly.
 function createBotAI() {
   return {
     mode: 'hunt',
@@ -171,15 +268,20 @@ function scheduleBotShot(roomId) {
     room.botAI.reportResult(x, y, result.isHit, !!result.sunkShip);
 
     if (!result.gameOver && rooms.get(roomId) && rooms.get(roomId).turn === 1) {
-      // The bot hit something and earns another shot.
       scheduleBotShot(roomId);
     }
   }, delay);
 }
 
-// Resolves a single shot against whichever board the shooter is targeting,
-// broadcasts the result, and updates turn/DB/room bookkeeping. Shared by
-// both the real 'fire' socket handler and the AI's own moves.
+function cleanupFinishedRoom(roomId, room) {
+  rooms.delete(roomId);
+  if (!room) return;
+  for (const p of room.players) {
+    if (p.roomId === roomId) p.roomId = null;
+    if (p.user && p.user.id) notifyFriendsPresence(p.user.id);
+  }
+}
+
 function resolveShot(room, roomId, shooterIdx, x, y) {
   const oppIdx = 1 - shooterIdx;
   const oppBoard = room.boards[oppIdx];
@@ -205,10 +307,6 @@ function resolveShot(room, roomId, shooterIdx, x, y) {
   const gameOver = oppBoard.cellsRemaining.size === 0;
 
   room.players.forEach((p, i) => {
-    // At game over, tell each player the full layout of THEIR opponent —
-    // not just whichever side happened to lose. The winner already got
-    // this via the old logic; now the loser gets to see the winner's
-    // fleet too, including ships/cells they never even fired at.
     const revealShips = gameOver
       ? (i === shooterIdx ? oppBoard.ships : room.boards[shooterIdx].ships)
       : null;
@@ -229,16 +327,18 @@ function resolveShot(room, roomId, shooterIdx, x, y) {
     const winner = room.players[shooterIdx].user;
     const loser = room.players[oppIdx].user;
     if (winner.id) {
+      winner.wins = (winner.wins || 0) + 1;
       db.incrementWins(winner.id).catch((err) => {
         console.error('[DB] Không cập nhật được trận thắng:', err);
       });
     }
     if (loser.id) {
+      loser.losses = (loser.losses || 0) + 1;
       db.incrementLosses(loser.id).catch((err) => {
         console.error('[DB] Không cập nhật được trận thua:', err);
       });
     }
-    rooms.delete(roomId);
+    cleanupFinishedRoom(roomId, room);
   } else if (!isHit) {
     room.turn = oppIdx;
   }
@@ -246,25 +346,56 @@ function resolveShot(room, roomId, shooterIdx, x, y) {
   return { isHit, sunkShip, gameOver };
 }
 
-io.use((socket, next) => {
+// ---- Socket.IO auth middleware ----
+io.use(async (socket, next) => {
   const token = socket.handshake.auth && socket.handshake.auth.token;
   let user = null;
   if (token) {
     try {
       const payload = jwt.verify(token, JWT_SECRET);
-      user = { id: payload.id, username: payload.username };
+      const dbUser = await db.getUserById(payload.id);
+      if (dbUser) {
+        user = {
+          id: dbUser.id,
+          username: dbUser.username,
+          wins: dbUser.wins || 0,
+          losses: dbUser.losses || 0,
+        };
+      }
     } catch (e) {
       // invalid/expired token -> fall through to guest
     }
   }
-  socket.user = user || { id: null, username: 'Khách' + Math.floor(Math.random() * 10000) };
+  socket.user = user || {
+    id: null,
+    username: 'Khách' + Math.floor(Math.random() * 10000),
+    wins: 0,
+    losses: 0,
+  };
   next();
 });
 
 io.on('connection', (socket) => {
-  socket.emit('welcome', { username: socket.user.username, isGuest: !socket.user.id });
+  if (socket.user.id) {
+    let set = onlineUsers.get(socket.user.id);
+    if (!set) {
+      set = new Set();
+      onlineUsers.set(socket.user.id, set);
+    }
+    set.add(socket);
+    notifyFriendsPresence(socket.user.id);
+  }
+
+  socket.emit('welcome', {
+    id: socket.user.id,
+    username: socket.user.username,
+    wins: socket.user.wins,
+    losses: socket.user.losses,
+    isGuest: !socket.user.id,
+  });
 
   socket.on('join_queue', () => {
+    leaveAnyPrivateLobby(socket, { notifyOther: true });
     if (queue.includes(socket)) return;
     queue.push(socket);
     socket.emit('queue_joined');
@@ -277,6 +408,9 @@ io.on('connection', (socket) => {
 
   // ---- Play vs computer ----
   socket.on('play_vs_ai', () => {
+    leaveAnyPrivateLobby(socket, { notifyOther: true });
+    queue = queue.filter((s) => s !== socket);
+
     const roomId = makeRoomId();
     const botPlayer = createBotPlayer();
     const botShips = randomShipPlacement();
@@ -292,47 +426,166 @@ io.on('connection', (socket) => {
     socket.roomId = roomId;
 
     socket.emit('matched', { roomId, ships: SHIPS, opponent: 'Máy (AI)' });
+    notifyFriendsPresence(socket.user.id);
   });
 
-  // ---- Play-with-a-friend via room code ----
+  // ---- Play-with-a-friend private lobby ----
   socket.on('create_room', () => {
-    // Clean up any code this socket was already hosting.
-    for (const [code, host] of codeRooms.entries()) {
-      if (host === socket) codeRooms.delete(code);
-    }
+    queue = queue.filter((s) => s !== socket);
+    leaveAnyPrivateLobby(socket, { notifyOther: true });
+
     const code = makeRoomCode();
-    codeRooms.set(code, socket);
+    const lobby = { code, host: socket, guest: null };
+    codeRooms.set(code, lobby);
+    socket.lobbyCode = code;
+
     socket.emit('room_created', { code });
+    emitRoomState(lobby);
+    notifyFriendsPresence(socket.user.id);
   });
 
   socket.on('cancel_room', () => {
-    for (const [code, host] of codeRooms.entries()) {
-      if (host === socket) codeRooms.delete(code);
-    }
+    leaveAnyPrivateLobby(socket, { notifyOther: true });
   });
 
-  socket.on('join_room', ({ code }) => {
-    const normalized = String(code || '').trim().toUpperCase();
-    const host = codeRooms.get(normalized);
+  socket.on('leave_private_room', () => {
+    leaveAnyPrivateLobby(socket, { notifyOther: true });
+  });
 
-    if (!host) {
+  socket.on('join_room', ({ code } = {}) => {
+    const normalized = String(code || '').trim().toUpperCase();
+    const lobby = codeRooms.get(normalized);
+
+    if (!lobby) {
       socket.emit('error_msg', { message: 'Không tìm thấy phòng với mã này.' });
       return;
     }
-    if (host === socket) {
-      socket.emit('error_msg', { message: 'Bạn không thể tự vào phòng của chính mình.' });
+    if (lobby.host === socket) {
+      socket.emit('error_msg', { message: 'Bạn đang là chủ phòng này rồi.' });
       return;
     }
-    if (!host.connected) {
+    if (!lobby.host.connected) {
       codeRooms.delete(normalized);
       socket.emit('error_msg', { message: 'Chủ phòng đã rời đi. Thử tạo hoặc vào phòng khác.' });
       return;
     }
+    if (lobby.guest && lobby.guest !== socket) {
+      socket.emit('error_msg', { message: 'Phòng này đã đủ 2 người chơi.' });
+      return;
+    }
+    if (socket.roomId && rooms.has(socket.roomId)) {
+      socket.emit('error_msg', { message: 'Bạn đang ở trong một trận đấu khác.' });
+      return;
+    }
 
-    codeRooms.delete(normalized);
-    startGameBetween(host, socket);
+    queue = queue.filter((s) => s !== socket);
+    leaveAnyPrivateLobby(socket, { notifyOther: true });
+
+    lobby.guest = socket;
+    socket.lobbyCode = normalized;
+
+    emitRoomState(lobby);
+    lobby.host.emit('room_notice', { message: `${socket.user.username} đã vào phòng!` });
+    notifyFriendsPresence(socket.user.id);
   });
 
+  socket.on('start_private_room', () => {
+    const code = socket.lobbyCode;
+    if (!code) return;
+    const lobby = codeRooms.get(code);
+    if (!lobby || lobby.host !== socket) {
+      socket.emit('error_msg', { message: 'Chỉ chủ phòng mới có thể bắt đầu trận đấu.' });
+      return;
+    }
+    if (!lobby.guest || !lobby.guest.connected) {
+      socket.emit('error_msg', { message: 'Cần có đối thủ trong phòng để bắt đầu.' });
+      return;
+    }
+
+    codeRooms.delete(code);
+    const host = lobby.host;
+    const guest = lobby.guest;
+    host.lobbyCode = null;
+    guest.lobbyCode = null;
+
+    startGameBetween(host, guest);
+  });
+
+  socket.on('kick_guest', () => {
+    const code = socket.lobbyCode;
+    if (!code) return;
+    const lobby = codeRooms.get(code);
+    if (!lobby || lobby.host !== socket || !lobby.guest) return;
+
+    const guest = lobby.guest;
+    lobby.guest = null;
+    guest.lobbyCode = null;
+    if (guest.connected) {
+      guest.emit('room_closed', { message: 'Chủ phòng đã mời bạn ra khỏi phòng.' });
+    }
+    emitRoomState(lobby);
+    notifyFriendsPresence(guest.user.id);
+  });
+
+  socket.on('invite_friend', async ({ friendId, code } = {}) => {
+    if (!socket.user.id) {
+      socket.emit('error_msg', { message: 'Vui lòng đăng nhập tài khoản để mời bạn bè.' });
+      return;
+    }
+
+    const normalized = String(code || socket.lobbyCode || '').trim().toUpperCase();
+    const lobby = codeRooms.get(normalized);
+    if (!lobby || lobby.host !== socket) {
+      socket.emit('error_msg', { message: 'Bạn cần tạo phòng riêng trước khi mời bạn bè.' });
+      return;
+    }
+    if (lobby.guest) {
+      socket.emit('error_msg', { message: 'Phòng của bạn đã có đối thủ rồi.' });
+      return;
+    }
+
+    const targetId = Number(friendId);
+    if (!Number.isInteger(targetId) || targetId <= 0) return;
+
+    try {
+      const okFriend = await db.areFriends(socket.user.id, targetId);
+      if (!okFriend) {
+        socket.emit('error_msg', { message: 'Chỉ có thể mời những người đã kết bạn.' });
+        return;
+      }
+    } catch (err) {
+      console.error('[INVITE] Lỗi kiểm tra bạn bè:', err);
+      socket.emit('error_msg', { message: 'Không thể gửi lời mời lúc này.' });
+      return;
+    }
+
+    const presence = getUserPresence(targetId);
+    if (presence === 'offline') {
+      socket.emit('error_msg', { message: 'Người bạn này hiện đang ngoại tuyến.' });
+      return;
+    }
+    if (presence === 'in_game') {
+      socket.emit('error_msg', { message: 'Người bạn này đang trong một trận đấu.' });
+      return;
+    }
+
+    emitToUser(targetId, 'room_invite_received', {
+      code: lobby.code,
+      fromId: socket.user.id,
+      fromUsername: socket.user.username,
+    });
+    socket.emit('invite_sent', { friendId: targetId, code: lobby.code });
+  });
+
+  socket.on('decline_room_invite', ({ fromId } = {}) => {
+    const hostId = Number(fromId);
+    if (!Number.isInteger(hostId) || hostId <= 0) return;
+    emitToUser(hostId, 'room_notice', {
+      message: `${socket.user.username} đã từ chối lời mời vào phòng.`,
+    });
+  });
+
+  // ---- Ship placement & battle ----
   socket.on('place_ships', ({ roomId, ships }) => {
     const room = rooms.get(roomId);
     if (!room) return;
@@ -385,23 +638,32 @@ io.on('connection', (socket) => {
     const idx = room.players.indexOf(socket);
     if (idx === -1) return;
     room.players[1 - idx].emit('opponent_left');
-    rooms.delete(roomId);
+    cleanupFinishedRoom(roomId, room);
   });
 
   socket.on('disconnect', () => {
     queue = queue.filter((s) => s !== socket);
-    for (const [code, host] of codeRooms.entries()) {
-      if (host === socket) codeRooms.delete(code);
-    }
+    leaveAnyPrivateLobby(socket, { notifyOther: true });
+
     if (socket.roomId) {
-      const room = rooms.get(socket.roomId);
+      const rid = socket.roomId;
+      const room = rooms.get(rid);
       if (room) {
         const idx = room.players.indexOf(socket);
         if (idx !== -1) {
           room.players[1 - idx].emit('opponent_left');
         }
-        rooms.delete(socket.roomId);
+        cleanupFinishedRoom(rid, room);
       }
+    }
+
+    if (socket.user.id) {
+      const set = onlineUsers.get(socket.user.id);
+      if (set) {
+        set.delete(socket);
+        if (set.size === 0) onlineUsers.delete(socket.user.id);
+      }
+      notifyFriendsPresence(socket.user.id);
     }
   });
 });
