@@ -320,13 +320,16 @@
   function updateTopbar() {
     if (!state.username) { $('#topbar-user').hidden = true; return; }
     $('#topbar-user').hidden = false;
-    $('#user-name-display').textContent = state.username;
+    const nameEl = $('#user-name-display');
+    nameEl.textContent = state.username;
+    nameEl.title = state.isGuest || !state.token ? state.username : `${state.username} — Bấm để đổi tên hoặc ảnh đại diện`;
     $('#user-stats-display').textContent = `${state.wins}T - ${state.losses}B`;
     renderAvatarElement($('#topbar-avatar'), state.avatar, state.username);
     const avatarBtn = $('#btn-open-avatar');
     const isGuest = state.isGuest || !state.token;
     avatarBtn.classList.toggle('is-guest', isGuest);
-    avatarBtn.title = isGuest ? 'Đăng nhập để đổi ảnh đại diện' : 'Đổi ảnh đại diện';
+    nameEl.classList.toggle('editable', !isGuest);
+    avatarBtn.title = isGuest ? 'Đăng nhập để đổi ảnh đại diện' : 'Đổi tên & ảnh đại diện';
   }
 
   async function refreshMyStats() {
@@ -444,11 +447,13 @@
 
   function openAvatarModal() {
     if (state.isGuest || !state.token) {
-      toast('Vui lòng đăng nhập tài khoản để đổi ảnh đại diện.');
+      toast('Vui lòng đăng nhập tài khoản để đổi tên hoặc ảnh đại diện.');
       return;
     }
     buildAvatarPresetGrid();
     state.draftAvatar = state.avatar || null;
+    const nameInput = $('#profile-username-input');
+    if (nameInput) nameInput.value = state.username || '';
     $('#avatar-modal-error').textContent = '';
     $('#avatar-file-input').value = '';
     renderAvatarModalPreview();
@@ -522,42 +527,89 @@
     if (!state.token) return;
     const btn = $('#btn-save-avatar');
     const errEl = $('#avatar-modal-error');
+    const nameInput = $('#profile-username-input');
+    const nextUsername = nameInput ? nameInput.value.trim() : state.username;
+    const usernameChanged = Boolean(nameInput && nextUsername !== state.username);
+    const avatarChanged = (state.draftAvatar || null) !== (state.avatar || null);
+
     errEl.textContent = '';
+    if (usernameChanged && !/^[a-zA-Z0-9_]{3,32}$/.test(nextUsername)) {
+      errEl.textContent = 'Tên người chơi phải dài 3–32 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới (_).';
+      return;
+    }
+    if (!usernameChanged && !avatarChanged) {
+      closeAvatarModal();
+      return;
+    }
+
     btn.disabled = true;
     btn.textContent = 'Đang lưu...';
 
     try {
-      const res = await fetch(`${apiBase()}/api/me/avatar`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${state.token}`,
-        },
-        body: JSON.stringify({ avatar: state.draftAvatar }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        errEl.textContent = data.error || 'Không thể lưu ảnh đại diện.';
-        return;
+      if (usernameChanged) {
+        const nameRes = await fetch(`${apiBase()}/api/me/username`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${state.token}`,
+          },
+          body: JSON.stringify({ username: nextUsername }),
+        });
+        const nameData = await nameRes.json();
+        if (!nameRes.ok) {
+          errEl.textContent = nameData.error || 'Không thể đổi tên người chơi.';
+          return;
+        }
+        state.username = nameData.username;
+        if (nameData.token) {
+          state.token = nameData.token;
+          localStorage.setItem('bs_token', nameData.token);
+        }
+        localStorage.setItem('bs_username', state.username);
+        if (state.privateRoom && state.privateRoom.self) {
+          state.privateRoom.self.username = state.username;
+        }
       }
-      state.avatar = data.avatar || null;
+
+      if (avatarChanged) {
+        const res = await fetch(`${apiBase()}/api/me/avatar`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${state.token}`,
+          },
+          body: JSON.stringify({ avatar: state.draftAvatar }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || 'Không thể lưu ảnh đại diện.';
+          return;
+        }
+        state.avatar = data.avatar || null;
+        if (state.privateRoom && state.privateRoom.self) {
+          state.privateRoom.self.avatar = state.avatar;
+        }
+      }
+
       updateTopbar();
       if (state.privateRoom && state.privateRoom.self) {
-        state.privateRoom.self.avatar = state.avatar;
         renderPrivateRoom();
       }
       renderAvatarElement($('#battle-self-avatar'), state.avatar, state.username);
       closeAvatarModal();
-      toast('Đã cập nhật ảnh đại diện!');
+      toast(usernameChanged && avatarChanged ? 'Đã cập nhật hồ sơ!' : usernameChanged ? 'Đã đổi tên người chơi!' : 'Đã cập nhật ảnh đại diện!');
     } catch {
       errEl.textContent = 'Không kết nối được máy chủ.';
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Lưu ảnh đại diện';
+      btn.textContent = 'Lưu thay đổi';
     }
   }
 
   $('#btn-open-avatar').addEventListener('click', openAvatarModal);
+  $('#user-name-display').addEventListener('click', () => {
+    if (!state.isGuest && state.token) openAvatarModal();
+  });
   $('#room-self-avatar').addEventListener('click', () => {
     if (!state.isGuest && state.token) openAvatarModal();
   });
@@ -1222,6 +1274,10 @@
         state.username = username;
         state.avatar = null;
       } else {
+        if (username) {
+          state.username = username;
+          localStorage.setItem('bs_username', username);
+        }
         state.avatar = avatar || null;
         state.wins = wins || 0;
         state.losses = losses || 0;
@@ -1235,6 +1291,17 @@
       state.avatar = avatar || null;
       updateTopbar();
       renderAvatarElement($('#battle-self-avatar'), state.avatar, state.username);
+    });
+
+    s.on('username_updated', ({ username }) => {
+      if (!username) return;
+      state.username = username;
+      localStorage.setItem('bs_username', username);
+      updateTopbar();
+      if (state.privateRoom && state.privateRoom.self) {
+        state.privateRoom.self.username = username;
+        renderPrivateRoom();
+      }
     });
 
     s.on('queue_joined', () => {

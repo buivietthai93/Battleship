@@ -167,6 +167,8 @@ function normalizeUserRecord(u) {
   };
 }
 
+const MAX_USERNAME_LENGTH = 32;
+
 function makeBaseUsername(displayName, email, provider) {
   let raw = (displayName || '').trim();
   if (!raw && email) {
@@ -181,7 +183,7 @@ function makeBaseUsername(displayName, email, provider) {
     .replace(/^_+|_+$/g, '')
     .replace(/_+/g, '_');
 
-  let base = ascii.slice(0, 12);
+  let base = ascii.slice(0, MAX_USERNAME_LENGTH).replace(/_+$/, '');
   if (base.length < 3) {
     base = provider === 'facebook' ? 'fb_player' : 'gg_player';
   }
@@ -351,7 +353,8 @@ async function findOrCreateOAuthUser({
   if (usePostgres) {
     for (let attempt = 0; attempt < 20; attempt++) {
       const suffix = attempt === 0 ? '' : String(Math.floor(100 + Math.random() * 9000));
-      const candidate = (base.slice(0, 16 - suffix.length) + suffix).slice(0, 16);
+      const trimmedBase = base.slice(0, MAX_USERNAME_LENGTH - suffix.length).replace(/_+$/, '');
+      const candidate = (trimmedBase + suffix).slice(0, MAX_USERNAME_LENGTH);
       try {
         const { rows } = await pool.query(
           `INSERT INTO users (username, password_hash, avatar, google_id, facebook_id, email, facebook_access_token)
@@ -387,7 +390,8 @@ async function findOrCreateOAuthUser({
   while (data.users.some((u) => u.username === candidate)) {
     attempt++;
     const suffix = String(Math.floor(100 + Math.random() * 9000));
-    candidate = (base.slice(0, 16 - suffix.length) + suffix).slice(0, 16);
+    const trimmedBase = base.slice(0, MAX_USERNAME_LENGTH - suffix.length).replace(/_+$/, '');
+    candidate = (trimmedBase + suffix).slice(0, MAX_USERNAME_LENGTH);
     if (attempt > 30) throw new Error('Could not generate unique username');
   }
 
@@ -603,6 +607,45 @@ async function updateUserAvatar(id, avatar) {
   user.avatar = normalized;
   saveJson(data);
   return { ...user };
+}
+
+async function updateUsername(id, newUsername) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return null;
+  const username = String(newUsername || '').trim();
+  if (!username) return null;
+
+  if (usePostgres) {
+    try {
+      const { rows } = await pool.query(
+        `UPDATE users
+         SET username = $2
+         WHERE id = $1
+         RETURNING ${USER_SELECT_COLS}`,
+        [numericId, username]
+      );
+      return normalizeUserRecord(rows[0] || null);
+    } catch (err) {
+      if (err && err.code === '23505') {
+        const dupErr = new Error('Username already exists');
+        dupErr.code = 'USER_EXISTS';
+        throw dupErr;
+      }
+      throw err;
+    }
+  }
+
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (!user) return null;
+  if (data.users.some((u) => u.id !== numericId && u.username === username)) {
+    const dupErr = new Error('Username already exists');
+    dupErr.code = 'USER_EXISTS';
+    throw dupErr;
+  }
+  user.username = username;
+  saveJson(data);
+  return normalizeUserRecord(user);
 }
 
 async function incrementWins(id) {
@@ -930,6 +973,7 @@ module.exports = {
   ensureAcceptedFriendship,
   syncFacebookFriendsForUser,
   updateUserAvatar,
+  updateUsername,
   incrementWins,
   incrementLosses,
   getFriendshipBetween,

@@ -58,7 +58,7 @@
 
       <form id="form-login" class="auth-form">
         <label>Tên đăng nhập
-          <input type="text" id="login-username" autocomplete="username" required />
+          <input type="text" id="login-username" autocomplete="username" maxlength="32" required />
         </label>
         <label>Mật khẩu
           <input type="password" id="login-password" autocomplete="current-password" required />
@@ -69,7 +69,7 @@
 
       <form id="form-register" class="auth-form" hidden>
         <label>Tên đăng nhập
-          <input type="text" id="register-username" autocomplete="username" minlength="3" maxlength="16" required />
+          <input type="text" id="register-username" autocomplete="username" minlength="3" maxlength="32" required />
         </label>
         <label>Mật khẩu
           <input type="password" id="register-password" autocomplete="new-password" minlength="4" required />
@@ -347,7 +347,7 @@
 
     <div id="friends-auth-body">
       <form id="form-add-friend" class="add-friend-form">
-        <input type="text" id="friend-username-input" placeholder="Nhập tên đăng nhập..." maxlength="16" autocomplete="off" />
+        <input type="text" id="friend-username-input" placeholder="Nhập tên đăng nhập..." maxlength="32" autocomplete="off" />
         <button type="submit" class="btn-friend-add">+ Kết bạn</button>
       </form>
       <p class="friend-feedback" id="friend-feedback"></p>
@@ -413,13 +413,19 @@
   <div class="modal-card avatar-modal-card" role="dialog" aria-modal="true" aria-labelledby="avatar-modal-title">
     <div class="modal-header">
       <div>
-        <h3 class="modal-title" id="avatar-modal-title">Đổi ảnh đại diện</h3>
-        <p class="modal-sub">Tải ảnh từ máy hoặc chọn biểu tượng hạm đội</p>
+        <h3 class="modal-title" id="avatar-modal-title">Hồ sơ &amp; Ảnh đại diện</h3>
+        <p class="modal-sub">Đổi tên người chơi, tải ảnh từ máy hoặc chọn biểu tượng hạm đội</p>
       </div>
       <button type="button" class="modal-close" id="btn-close-avatar-modal" aria-label="Đóng">×</button>
     </div>
 
     <div class="modal-body avatar-modal-body">
+      <div class="profile-name-section">
+        <label class="profile-name-label" for="profile-username-input">Tên người chơi (3–32 ký tự)</label>
+        <input type="text" id="profile-username-input" class="profile-name-input" minlength="3" maxlength="32" autocomplete="off" placeholder="Nhập tên người chơi..." />
+        <p class="avatar-upload-hint">Chỉ gồm chữ cái không dấu, số và dấu gạch dưới (_).</p>
+      </div>
+
       <div class="avatar-preview-wrap">
         <div class="avatar-circle avatar-lg" id="avatar-modal-preview">⚓</div>
         <div class="avatar-preview-actions">
@@ -441,7 +447,7 @@
 
     <div class="modal-footer">
       <button type="button" class="btn-ghost" id="btn-cancel-avatar">Hủy</button>
-      <button type="button" class="btn-primary" id="btn-save-avatar">Lưu ảnh đại diện</button>
+      <button type="button" class="btn-primary" id="btn-save-avatar">Lưu thay đổi</button>
     </div>
   </div>
 </div>

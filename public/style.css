@@ -252,7 +252,20 @@ button, input {
   gap: 8px;
 }
 
-.user-name { color: var(--brass); font-weight: 600; }
+.user-name {
+  color: var(--brass);
+  font-weight: 600;
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-name.editable {
+  cursor: pointer;
+}
+.user-name.editable:hover {
+  text-decoration: underline;
+}
 .user-stats { color: var(--foam-dim); }
 
 /* ---------------- Layout ---------------- */
@@ -2104,6 +2117,42 @@ main {
   gap: 16px;
 }
 
+.profile-name-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1px solid rgba(156, 189, 214, 0.55);
+}
+
+.profile-name-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--foam-dim);
+}
+
+.profile-name-input {
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 11px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foam);
+}
+
+.profile-name-input:focus {
+  outline: none;
+  border-color: var(--brass);
+  box-shadow: 0 0 0 2px rgba(242, 137, 27, 0.18);
+}
+
 .avatar-preview-wrap {
   display: flex;
   flex-direction: column;
@@ -2184,6 +2233,9 @@ main {
     flex-direction: column;
     align-items: flex-start;
     gap: 1px;
+  }
+  .user-name {
+    max-width: 150px;
   }
   .avatar-preset-grid {
     grid-template-columns: repeat(4, 1fr);

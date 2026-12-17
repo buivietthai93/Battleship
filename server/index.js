@@ -109,6 +109,38 @@ async function handleAvatarUpdated(userId, avatar) {
   }
 }
 
+async function handleUsernameUpdated(userId, username) {
+  const uid = Number(userId);
+  if (!Number.isInteger(uid) || uid <= 0) return;
+
+  const sockets = onlineUsers.get(uid);
+  const refreshedLobbies = new Set();
+  if (sockets) {
+    for (const s of sockets) {
+      if (s.user) s.user.username = username;
+      if (s.connected) {
+        s.emit('username_updated', { username });
+      }
+      if (s.lobbyCode && !refreshedLobbies.has(s.lobbyCode)) {
+        const lobby = codeRooms.get(s.lobbyCode);
+        if (lobby) {
+          refreshedLobbies.add(s.lobbyCode);
+          emitRoomState(lobby);
+        }
+      }
+    }
+  }
+
+  try {
+    const friendIds = await db.getAcceptedFriendIds(uid);
+    for (const fid of friendIds) {
+      emitToUser(fid, 'friends_updated');
+    }
+  } catch (err) {
+    console.error('[USER] Lỗi đồng bộ tên người dùng tới bạn bè:', err.message);
+  }
+}
+
 function emitRoomState(lobby) {
   if (lobby.host && lobby.host.connected) {
     lobby.host.emit('room_state', {
@@ -161,7 +193,214 @@ function leaveAnyPrivateLobby(socket, { notifyOther = true } = {}) {
   }
 }
 
+// ---- Legal pages (/privacy, /terms) for Google & Facebook OAuth ----
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderLegalPage({ title, heading, updatedAt, activePath, bodyHtml }) {
+  return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${escapeHtml(title)} — HẢI CHIẾN.io</title>
+<style>
+  :root {
+    --bg-top: #e6f1f8;
+    --bg-bot: #c3dcee;
+    --card: #ffffff;
+    --line: #9cbdd6;
+    --ink: #15303f;
+    --dim: #5c7a8d;
+    --accent: #f2891b;
+    --accent-2: #e8690f;
+    --link: #2f74b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+    line-height: 1.65;
+  }
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 32px 18px 48px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .brand {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .brand span { color: var(--accent-2); }
+  .nav {
+    display: flex;
+    gap: 14px;
+    font-size: 14px;
+  }
+  .nav a {
+    color: var(--link);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .nav a.active {
+    color: var(--accent-2);
+    text-decoration: underline;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 28px 26px;
+    box-shadow: 0 8px 24px rgba(15, 38, 52, 0.08);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    color: var(--ink);
+  }
+  .updated {
+    margin: 0 0 22px;
+    font-size: 13px;
+    color: var(--dim);
+  }
+  h2 {
+    margin: 22px 0 8px;
+    font-size: 17px;
+    color: var(--ink);
+  }
+  p, li { font-size: 15px; }
+  ul { padding-left: 20px; margin: 6px 0 12px; }
+  li { margin-bottom: 6px; }
+  a { color: var(--link); }
+  .back-btn {
+    display: inline-block;
+    margin-top: 24px;
+    padding: 10px 18px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="/">⚓ HẢI CHIẾN<span>.io</span></a>
+      <nav class="nav">
+        <a href="/">Trang chủ</a>
+        <a href="/privacy" class="${activePath === '/privacy' ? 'active' : ''}">Chính sách bảo mật</a>
+        <a href="/terms" class="${activePath === '/terms' ? 'active' : ''}">Điều khoản sử dụng</a>
+      </nav>
+    </div>
+    <article class="card">
+      <h1>${escapeHtml(heading)}</h1>
+      <p class="updated">Cập nhật lần cuối: ${escapeHtml(updatedAt)}</p>
+      ${bodyHtml}
+      <a class="back-btn" href="/">← Quay lại trò chơi</a>
+    </article>
+  </div>
+</body>
+</html>`;
+}
+
 // ---- HTTP Routes ----
+app.get('/privacy', (req, res) => {
+  const contactEmail = (process.env.CONTACT_EMAIL || '').trim();
+  const contactLine = contactEmail
+    ? `email <a href="mailto:${escapeHtml(contactEmail)}">${escapeHtml(contactEmail)}</a>`
+    : 'quản trị viên ứng dụng HẢI CHIẾN.io qua thông tin liên hệ nhà phát triển';
+
+  res.type('html').send(
+    renderLegalPage({
+      title: 'Chính sách bảo mật (Privacy Policy)',
+      heading: 'Chính sách bảo mật — HẢI CHIẾN.io',
+      updatedAt: '2026',
+      activePath: '/privacy',
+      bodyHtml: `
+        <p><strong>HẢI CHIẾN.io</strong> tôn trọng quyền riêng tư của người chơi. Tài liệu này mô tả những dữ liệu chúng tôi thu thập, mục đích sử dụng và cách bạn yêu cầu xóa dữ liệu khi sử dụng trò chơi.</p>
+
+        <h2>1. Dữ liệu chúng tôi thu thập</h2>
+        <ul>
+          <li><strong>Tài khoản đăng ký trực tiếp:</strong> tên đăng nhập, mật khẩu (được mã hóa một chiều bằng bcrypt), ảnh đại diện bạn tự chọn và số trận thắng/thua.</li>
+          <li><strong>Đăng nhập bằng Google:</strong> mã định danh Google (Google ID), tên hiển thị, địa chỉ email và ảnh đại diện cơ bản (phạm vi <code>openid email profile</code>).</li>
+          <li><strong>Đăng nhập bằng Facebook:</strong> mã định danh Facebook (Facebook ID), tên hiển thị, ảnh đại diện và danh sách bạn bè Facebook <em>cùng sử dụng trò chơi này</em> khi bạn cấp quyền <code>public_profile</code> và <code>user_friends</code>.</li>
+          <li><strong>Dữ liệu trò chơi:</strong> danh sách bạn bè trong game và thống kê thắng/thua.</li>
+        </ul>
+
+        <h2>2. Mục đích sử dụng dữ liệu</h2>
+        <ul>
+          <li>Xác thực đăng nhập và duy trì phiên chơi của bạn.</li>
+          <li>Hiển thị tên, ảnh đại diện, chiến tích thắng/thua và hỗ trợ kết bạn, mời chơi cùng bạn bè.</li>
+          <li>Chúng tôi <strong>không bán</strong>, cho thuê hoặc chia sẻ dữ liệu cá nhân của bạn cho bên thứ ba vì mục đích quảng cáo.</li>
+        </ul>
+
+        <h2>3. Lưu trữ và bảo mật</h2>
+        <p>Thông tin tài khoản được lưu trong cơ sở dữ liệu bảo mật; mật khẩu luôn được băm bằng <code>bcrypt</code> và phiên đăng nhập được bảo vệ bằng JWT cùng cookie OAuth <code>HttpOnly</code>.</p>
+
+        <h2>4. Thu hồi quyền và yêu cầu xóa dữ liệu (Data Deletion)</h2>
+        <ul>
+          <li>Bạn có thể thu hồi quyền truy cập của ứng dụng bất cứ lúc nào trong phần cài đặt tài khoản <strong>Google</strong> (Security &rarr; Third-party apps) hoặc <strong>Facebook</strong> (Settings &rarr; Apps and Websites).</li>
+          <li>Để yêu cầu xóa vĩnh viễn tài khoản và toàn bộ dữ liệu liên quan khỏi hệ thống của chúng tôi, vui lòng liên hệ ${contactLine} kèm tên đăng nhập hoặc email/ID đã dùng để đăng nhập. Yêu cầu sẽ được xử lý trong vòng 7 ngày làm việc.</li>
+        </ul>
+      `,
+    })
+  );
+});
+
+app.get('/terms', (req, res) => {
+  res.type('html').send(
+    renderLegalPage({
+      title: 'Điều khoản sử dụng (Terms of Service)',
+      heading: 'Điều khoản sử dụng — HẢI CHIẾN.io',
+      updatedAt: '2026',
+      activePath: '/terms',
+      bodyHtml: `
+        <p>Khi truy cập và chơi <strong>HẢI CHIẾN.io</strong>, bạn đồng ý tuân thủ các điều khoản sử dụng dưới đây.</p>
+
+        <h2>1. Mục đích dịch vụ</h2>
+        <p>HẢI CHIẾN.io là trò chơi bắn thuyền trực tuyến miễn phí phục vụ nhu cầu giải trí. Bạn có thể chơi với tư cách khách hoặc đăng nhập bằng tài khoản tạo trực tiếp, Google hoặc Facebook để lưu chiến tích và kết bạn.</p>
+
+        <h2>2. Tài khoản người chơi</h2>
+        <ul>
+          <li>Bạn chịu trách nhiệm bảo mật thông tin đăng nhập của mình.</li>
+          <li>Không đặt tên người dùng hoặc sử dụng ảnh đại diện chứa nội dung phản cảm, vi phạm pháp luật hoặc giả mạo người khác.</li>
+        </ul>
+
+        <h2>3. Quy tắc ứng xử và chống gian lận</h2>
+        <ul>
+          <li>Không sử dụng phần mềm can thiệp, tấn công máy chủ hoặc khai thác lỗ hổng gây ảnh hưởng đến trải nghiệm của người chơi khác.</li>
+          <li>Chúng tôi có quyền tạm khóa hoặc xóa tài khoản vi phạm các quy tắc này.</li>
+        </ul>
+
+        <h2>4. Thay đổi và giới hạn trách nhiệm</h2>
+        <p>Trò chơi được cung cấp theo nguyên trạng ("as-is"). Chúng tôi có thể cập nhật, bảo trì hoặc thay đổi tính năng và điều khoản khi cần thiết. Việc xử lý thông tin cá nhân tuân theo <a href="/privacy">Chính sách bảo mật</a>.</p>
+      `,
+    })
+  );
+});
+
 app.get('/api/health', async (req, res) => {
   try {
     await db.healthCheck();
@@ -173,7 +412,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api/auth', createOAuthRouter({ emitToUser }));
-app.use('/api', createAuthRouter({ onAvatarUpdated: handleAvatarUpdated }));
+app.use('/api', createAuthRouter({ onAvatarUpdated: handleAvatarUpdated, onUsernameUpdated: handleUsernameUpdated }));
 app.use('/api/friends', createFriendsRouter({ getUserPresence, emitToUser }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 

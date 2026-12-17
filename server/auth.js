@@ -8,7 +8,7 @@ if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
   console.warn('[AUTH] Cảnh báo: chưa đặt biến môi trường JWT_SECRET trong production!');
 }
 
-const USERNAME_RE = /^[a-zA-Z0-9_]{3,16}$/;
+const USERNAME_RE = /^[a-zA-Z0-9_]{3,32}$/;
 const PRESET_AVATAR_RE = /^preset:[a-z0-9_-]{1,24}$/;
 const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_AVATAR_LENGTH = 200000; // ~150KB binary after client-side resize
@@ -36,7 +36,7 @@ function validateAvatar(raw) {
   return { ok: false, error: 'Chỉ hỗ trợ ảnh định dạng PNG, JPG hoặc WebP.' };
 }
 
-function createAuthRouter({ onAvatarUpdated } = {}) {
+function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
   const router = express.Router();
 
   router.post('/register', async (req, res) => {
@@ -47,7 +47,7 @@ function createAuthRouter({ onAvatarUpdated } = {}) {
 
       if (!username || !USERNAME_RE.test(username)) {
         return res.status(400).json({
-          error: 'Tên đăng nhập phải dài 3-16 ký tự, chỉ gồm chữ, số và dấu gạch dưới.',
+          error: 'Tên đăng nhập phải dài 3-32 ký tự, chỉ gồm chữ, số và dấu gạch dưới.',
         });
       }
       if (typeof password !== 'string' || password.length < 4) {
@@ -188,6 +188,54 @@ function createAuthRouter({ onAvatarUpdated } = {}) {
     } catch (err) {
       console.error('[AUTH] Lỗi cập nhật ảnh đại diện:', err);
       res.status(500).json({ error: 'Lỗi máy chủ khi lưu ảnh đại diện. Vui lòng thử lại.' });
+    }
+  });
+
+  router.put('/me/username', async (req, res) => {
+    const header = req.headers.authorization || '';
+    const token = header.replace(/^Bearer\s+/i, '');
+    if (!token) return res.status(401).json({ error: 'Vui lòng đăng nhập tài khoản để đổi tên.' });
+
+    let payload;
+    try {
+      payload = jwt.verify(token, JWT_SECRET);
+    } catch (e) {
+      return res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' });
+    }
+
+    const rawUsername = req.body && req.body.username;
+    const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
+    if (!username || !USERNAME_RE.test(username)) {
+      return res.status(400).json({
+        error: 'Tên đăng nhập phải dài 3-32 ký tự, chỉ gồm chữ, số và dấu gạch dưới.',
+      });
+    }
+
+    try {
+      const updated = await db.updateUsername(payload.id, username);
+      if (!updated) return res.status(404).json({ error: 'Tài khoản không tồn tại.' });
+
+      const newToken = jwt.sign({ id: updated.id, username: updated.username }, JWT_SECRET, {
+        expiresIn: '30d',
+      });
+
+      if (typeof onUsernameUpdated === 'function') {
+        Promise.resolve(onUsernameUpdated(updated.id, updated.username)).catch((err) => {
+          console.error('[AUTH] Lỗi đồng bộ tên người dùng:', err);
+        });
+      }
+
+      res.json({
+        ok: true,
+        username: updated.username,
+        token: newToken,
+      });
+    } catch (err) {
+      if (err && (err.code === 'USER_EXISTS' || err.code === '23505')) {
+        return res.status(409).json({ error: 'Tên đăng nhập này đã được người khác sử dụng.' });
+      }
+      console.error('[AUTH] Lỗi đổi tên đăng nhập:', err);
+      res.status(500).json({ error: 'Lỗi máy chủ khi lưu tên mới. Vui lòng thử lại.' });
     }
   });
 
