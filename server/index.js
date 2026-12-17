@@ -13,6 +13,17 @@ const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+app.get('/api/health', async (req, res) => {
+  try {
+    await db.healthCheck();
+    res.json({ ok: true, storage: db.getStorageMode() });
+  } catch (err) {
+    console.error('[HEALTH] Kiểm tra database thất bại:', err.message);
+    res.status(503).json({ ok: false, storage: db.getStorageMode(), error: 'Database unavailable' });
+  }
+});
+
 app.use('/api', authRouter);
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
@@ -217,8 +228,16 @@ function resolveShot(room, roomId, shooterIdx, x, y) {
   if (gameOver) {
     const winner = room.players[shooterIdx].user;
     const loser = room.players[oppIdx].user;
-    if (winner.id) db.incrementWins(winner.id);
-    if (loser.id) db.incrementLosses(loser.id);
+    if (winner.id) {
+      db.incrementWins(winner.id).catch((err) => {
+        console.error('[DB] Không cập nhật được trận thắng:', err);
+      });
+    }
+    if (loser.id) {
+      db.incrementLosses(loser.id).catch((err) => {
+        console.error('[DB] Không cập nhật được trận thua:', err);
+      });
+    }
     rooms.delete(roomId);
   } else if (!isHit) {
     room.turn = oppIdx;
@@ -388,6 +407,31 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`Battleship server running on port ${PORT}`);
-});
+
+async function start() {
+  try {
+    await db.init();
+    server.listen(PORT, () => {
+      console.log(`Battleship server running on port ${PORT} (storage: ${db.getStorageMode()})`);
+    });
+  } catch (err) {
+    console.error('[SERVER] Không thể khởi động máy chủ do lỗi kết nối cơ sở dữ liệu:', err);
+    process.exit(1);
+  }
+}
+
+async function shutdown(signal) {
+  console.log(`[SERVER] Nhận tín hiệu ${signal}, đang đóng máy chủ...`);
+  server.close(async () => {
+    try {
+      await db.close();
+    } finally {
+      process.exit(0);
+    }
+  });
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+start();

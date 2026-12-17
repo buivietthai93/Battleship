@@ -9,10 +9,14 @@ services:
     branch: main
     buildCommand: npm install
     startCommand: npm start
-    healthCheckPath: /
+    healthCheckPath: /api/health
     envVars:
       # Render tự sinh một chuỗi ngẫu nhiên dài để ký token đăng nhập
       - key: JWT_SECRET
         generateValue: true
+      # Chuỗi kết nối PostgreSQL miễn phí (Neon / Supabase) để lưu tài khoản vĩnh viễn.
+      # Nhập giá trị này trong Render Dashboard -> Environment -> DATABASE_URL.
+      - key: DATABASE_URL
+        sync: false
       - key: NODE_VERSION
         value: "20"

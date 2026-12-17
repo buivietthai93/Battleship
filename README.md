@@ -5,8 +5,9 @@ Game bắn thuyền 1 chọi 1, chơi thời gian thực qua mạng, có hệ th
 
 ## Công nghệ sử dụng
 
-- **Backend:** Node.js, Express, Socket.IO (real-time), lưu tài khoản bằng file
-  JSON đơn giản (không cần cài database, không cần trình biên dịch C++)
+- **Backend:** Node.js, Express, Socket.IO (real-time), lưu tài khoản vĩnh viễn trên
+  **PostgreSQL** qua biến `DATABASE_URL` (tự fallback về file `data.json` khi chạy
+  thử ở máy cá nhân)
 - **Xác thực:** JWT (JSON Web Token) + mật khẩu băm bằng `bcryptjs`
 - **Frontend:** HTML/CSS/JavaScript thuần (không cần build, không cần framework)
 
@@ -58,25 +59,35 @@ không cần cài đặt database riêng, không cần trình biên dịch C++/V
 Vì đây là ứng dụng có server thật (không phải chỉ HTML tĩnh), bạn cần một nơi
 host hỗ trợ chạy Node.js liên tục. Vài lựa chọn phổ biến, có gói miễn phí:
 
-### Cách 1: Render.com (khuyến nghị, dễ nhất)
+### Cách 1: Render.com + PostgreSQL miễn phí trên Neon hoặc Supabase (khuyến nghị)
 
-1. Đưa code lên một repository GitHub (tạo repo mới, `git push`).
-2. Vào [render.com](https://render.com) → **New** → **Web Service** → chọn
-   repo GitHub của bạn.
+> **Quan trọng:** Gói miễn phí của Render dùng ổ đĩa tạm (ephemeral), nên mọi
+> file ghi cục bộ (như `data.json`) sẽ bị xóa mỗi khi server ngủ hoặc khởi động
+> lại. Để **không bao giờ mất tài khoản**, chỉ cần gắn thêm 1 biến môi trường
+> `DATABASE_URL` trỏ tới PostgreSQL miễn phí trên **Neon** hoặc **Supabase**.
+
+#### Bước A — Tạo database PostgreSQL miễn phí (chọn 1 trong 2)
+
+- **Cách nhanh nhất — [Neon.tech](https://neon.tech) (miễn phí lâu dài):**
+  1. Đăng ký/đăng nhập miễn phí tại [neon.tech](https://neon.tech) → **Create Project**.
+  2. Chọn region gần Việt Nam nhất (ví dụ **AWS Asia Pacific (Singapore)**).
+  3. Copy chuỗi **Connection string** (dạng `postgresql://neondb_owner:...@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`).
+- **Hoặc dùng [Supabase](https://supabase.com):**
+  1. Tạo project mới (region Singapore) → bấm nút **Connect** ở thanh trên cùng.
+  2. Chọn mục **Session pooler** (hoặc **Transaction pooler**) để tương thích IPv4 trên Render, rồi copy chuỗi URI `postgresql://...`.
+
+#### Bước B — Deploy lên Render
+
+1. Đưa code lên một repository GitHub (`git push`).
+2. Vào [render.com](https://render.com) → **New** → **Web Service** → chọn repo GitHub của bạn (hoặc dùng Blueprint từ `render.yaml`).
 3. Cấu hình:
    - **Build Command:** `npm install`
    - **Start Command:** `npm start`
-4. Vào tab **Environment**, thêm biến `JWT_SECRET` với một chuỗi ngẫu nhiên
-   dài (đừng dùng giá trị mặc định trong `.env.example`).
-5. Bấm **Create Web Service**. Render sẽ cấp cho bạn một địa chỉ dạng
-   `https://ten-app-cua-ban.onrender.com` — gửi link này cho bạn bè là chơi
-   được.
-
-> Lưu ý: gói miễn phí của Render sẽ "ngủ" sau một thời gian không có ai
-> truy cập, nên lần vào đầu tiên có thể mất vài giây để server thức dậy.
-> Ổ đĩa của gói miễn phí cũng không lưu trữ vĩnh viễn — nếu cần lưu tài
-> khoản lâu dài, nên nâng cấp lên gói có "persistent disk" hoặc chuyển sang
-> dùng PostgreSQL (xem phần "Nâng cấp" bên dưới).
+4. Vào tab **Environment**, thêm 2 biến:
+   - `JWT_SECRET`: một chuỗi ngẫu nhiên dài (không đổi lại sau này để người chơi không bị đăng xuất).
+   - `DATABASE_URL`: dán chuỗi kết nối PostgreSQL vừa copy ở Bước A.
+5. Bấm **Save Changes / Deploy**. Server sẽ **tự động tạo bảng `users`** ngay lần khởi động đầu tiên.
+6. Kiểm tra bằng cách mở `https://ten-app-cua-ban.onrender.com/api/health` — nếu thấy `{"ok":true,"storage":"postgres"}` là tài khoản đã được lưu vĩnh viễn!
 
 ### Cách 2: Railway.app
 
