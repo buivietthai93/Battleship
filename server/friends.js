@@ -2,6 +2,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { JWT_SECRET } = require('./auth');
+const { syncFacebookFriendsForUserId } = require('./oauth');
 
 function createFriendsRouter({ getUserPresence, emitToUser }) {
   const router = express.Router();
@@ -140,6 +141,36 @@ function createFriendsRouter({ getUserPresence, emitToUser }) {
     } catch (err) {
       console.error('[FRIENDS] Lỗi phản hồi lời mời:', err);
       res.status(500).json({ error: 'Không thể xử lý lời mời kết bạn.' });
+    }
+  });
+
+  // POST /api/friends/sync-facebook — refresh mutual Facebook friends playing this game
+  router.post('/sync-facebook', async (req, res) => {
+    try {
+      const result = await syncFacebookFriendsForUserId(req.user.id, { emitToUser });
+      if (!result.ok) {
+        const status = result.code === 'FB_REAUTH_REQUIRED' ? 401 : 400;
+        return res.status(status).json({ error: result.error, code: result.code });
+      }
+
+      let message;
+      if (result.addedCount > 0) {
+        message = `Đã tự động kết bạn với ${result.addedCount} bạn bè Facebook mới!`;
+      } else if (result.matchedCount > 0) {
+        message = `Đã đồng bộ: tất cả ${result.matchedCount} bạn bè Facebook đang chơi game đều đã ở trong danh sách bạn bè.`;
+      } else {
+        message = 'Chưa tìm thấy thêm bạn bè Facebook nào đang chơi game này.';
+      }
+
+      res.json({
+        ok: true,
+        matchedCount: result.matchedCount,
+        addedCount: result.addedCount,
+        message,
+      });
+    } catch (err) {
+      console.error('[FRIENDS] Lỗi đồng bộ bạn bè Facebook:', err);
+      res.status(500).json({ error: 'Không thể đồng bộ bạn bè Facebook lúc này.' });
     }
   });
 

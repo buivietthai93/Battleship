@@ -70,6 +70,8 @@ function createAuthRouter({ onAvatarUpdated } = {}) {
         token,
         username: user.username,
         avatar: user.avatar || null,
+        hasGoogle: Boolean(user.google_id),
+        hasFacebook: Boolean(user.facebook_id),
         wins: user.wins || 0,
         losses: user.losses || 0,
       });
@@ -89,7 +91,16 @@ function createAuthRouter({ onAvatarUpdated } = {}) {
       const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
 
       const user = username ? await db.getUserByUsername(username) : null;
-      const ok = user && typeof password === 'string' && (await bcrypt.compare(password, user.password_hash));
+      if (user && !user.password_hash) {
+        return res.status(401).json({
+          error: 'Tài khoản này dùng đăng nhập Google/Facebook. Vui lòng chọn nút Google hoặc Facebook bên dưới.',
+        });
+      }
+      const ok =
+        user &&
+        user.password_hash &&
+        typeof password === 'string' &&
+        (await bcrypt.compare(password, user.password_hash));
 
       if (!ok) {
         return res.status(401).json({ error: 'Sai tên đăng nhập hoặc mật khẩu.' });
@@ -103,6 +114,8 @@ function createAuthRouter({ onAvatarUpdated } = {}) {
         token,
         username: user.username,
         avatar: user.avatar || null,
+        hasGoogle: Boolean(user.google_id),
+        hasFacebook: Boolean(user.facebook_id),
         wins: user.wins,
         losses: user.losses,
       });
@@ -130,6 +143,8 @@ function createAuthRouter({ onAvatarUpdated } = {}) {
       res.json({
         username: user.username,
         avatar: user.avatar || null,
+        hasGoogle: Boolean(user.google_id),
+        hasFacebook: Boolean(user.facebook_id),
         wins: user.wins,
         losses: user.losses,
       });

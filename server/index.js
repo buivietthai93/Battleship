@@ -8,10 +8,12 @@ const { Server } = require('socket.io');
 
 const db = require('./db');
 const { createAuthRouter, JWT_SECRET } = require('./auth');
+const { createOAuthRouter } = require('./oauth');
 const { createFriendsRouter } = require('./friends');
 const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = require('./game');
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '512kb' }));
 
@@ -170,6 +172,7 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+app.use('/api/auth', createOAuthRouter({ emitToUser }));
 app.use('/api', createAuthRouter({ onAvatarUpdated: handleAvatarUpdated }));
 app.use('/api/friends', createFriendsRouter({ getUserPresence, emitToUser }));
 app.use(express.static(path.join(__dirname, '..', 'public')));

@@ -429,6 +429,125 @@ main {
 .btn-full { width: 100%; }
 .btn-lg { padding: 15px 30px; font-size: 15px; }
 
+/* ---------------- Social Login (Google / Facebook) ---------------- */
+.oauth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-oauth {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-oauth:hover {
+  transform: translateY(-1px);
+}
+
+.btn-oauth:active {
+  transform: translateY(1px);
+}
+
+.oauth-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-google {
+  background: #ffffff;
+  color: #1f2937;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 6px rgba(15, 38, 52, 0.08);
+}
+
+.btn-google:hover {
+  border-color: #94a3b8;
+  box-shadow: 0 4px 12px rgba(15, 38, 52, 0.12);
+}
+
+.btn-facebook {
+  background: linear-gradient(180deg, #1b82f8, #166fe5);
+  color: #ffffff;
+  border: 1px solid #1464cc;
+  box-shadow: 0 2px 8px rgba(24, 119, 242, 0.3);
+}
+
+.btn-facebook:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 4px 14px rgba(24, 119, 242, 0.38);
+}
+
+.oauth-hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--foam-dim);
+  text-align: center;
+}
+
+.oauth-error {
+  margin-top: 6px;
+  text-align: center;
+}
+
+/* ---------------- Facebook Friends Sync Bar ---------------- */
+.friends-fb-bar {
+  margin-top: 8px;
+}
+
+.btn-fb-sync,
+.btn-fb-link {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s ease, background 0.15s ease;
+}
+
+.btn-fb-sync {
+  background: linear-gradient(180deg, #1b82f8, #166fe5);
+  color: #fff;
+  border: none;
+  box-shadow: 0 2px 6px rgba(24, 119, 242, 0.25);
+}
+
+.btn-fb-sync:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-fb-sync:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-fb-link {
+  background: rgba(24, 119, 242, 0.08);
+  color: #1464cc;
+  border: 1px solid rgba(24, 119, 242, 0.35);
+}
+
+.btn-fb-link:hover {
+  background: rgba(24, 119, 242, 0.15);
+}
+
 #btn-play-ai { margin-top: 12px; }
 
 /* ---------------- Sonar hero ---------------- */
