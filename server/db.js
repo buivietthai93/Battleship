@@ -94,10 +94,14 @@ async function init() {
         id SERIAL PRIMARY KEY,
         username VARCHAR(32) NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
+        avatar TEXT,
         wins INTEGER NOT NULL DEFAULT 0,
         losses INTEGER NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
+    `);
+    await pool.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT
     `);
     await pool.query(`
       CREATE TABLE IF NOT EXISTS friendships (
@@ -137,14 +141,15 @@ async function healthCheck() {
 async function getUserByUsername(username) {
   if (usePostgres) {
     const { rows } = await pool.query(
-      'SELECT id, username, password_hash, wins, losses, created_at FROM users WHERE username = $1',
+      'SELECT id, username, password_hash, avatar, wins, losses, created_at FROM users WHERE username = $1',
       [username]
     );
     return rows[0] || null;
   }
 
   const data = loadJson();
-  return data.users.find((u) => u.username === username) || null;
+  const user = data.users.find((u) => u.username === username);
+  return user ? { ...user, avatar: user.avatar || null } : null;
 }
 
 async function getUserById(id) {
@@ -153,14 +158,15 @@ async function getUserById(id) {
 
   if (usePostgres) {
     const { rows } = await pool.query(
-      'SELECT id, username, password_hash, wins, losses, created_at FROM users WHERE id = $1',
+      'SELECT id, username, password_hash, avatar, wins, losses, created_at FROM users WHERE id = $1',
       [numericId]
     );
     return rows[0] || null;
   }
 
   const data = loadJson();
-  return data.users.find((u) => u.id === numericId) || null;
+  const user = data.users.find((u) => u.id === numericId);
+  return user ? { ...user, avatar: user.avatar || null } : null;
 }
 
 async function createUser(username, passwordHash) {
@@ -169,7 +175,7 @@ async function createUser(username, passwordHash) {
       const { rows } = await pool.query(
         `INSERT INTO users (username, password_hash)
          VALUES ($1, $2)
-         RETURNING id, username, password_hash, wins, losses, created_at`,
+         RETURNING id, username, password_hash, avatar, wins, losses, created_at`,
         [username, passwordHash]
       );
       return rows[0];
@@ -193,6 +199,7 @@ async function createUser(username, passwordHash) {
     id: data.nextId++,
     username,
     password_hash: passwordHash,
+    avatar: null,
     wins: 0,
     losses: 0,
     created_at: new Date().toISOString(),
@@ -200,6 +207,30 @@ async function createUser(username, passwordHash) {
   data.users.push(user);
   saveJson(data);
   return user;
+}
+
+async function updateUserAvatar(id, avatar) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return null;
+  const normalized = avatar || null;
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `UPDATE users
+       SET avatar = $2
+       WHERE id = $1
+       RETURNING id, username, avatar, wins, losses, created_at`,
+      [numericId, normalized]
+    );
+    return rows[0] || null;
+  }
+
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (!user) return null;
+  user.avatar = normalized;
+  saveJson(data);
+  return { ...user };
 }
 
 async function incrementWins(id) {
@@ -405,6 +436,7 @@ async function getFriendsOverview(userId) {
               f.status,
               u.id AS user_id,
               u.username,
+              u.avatar,
               u.wins,
               u.losses
        FROM friendships f
@@ -424,6 +456,7 @@ async function getFriendsOverview(userId) {
         friendshipId: r.friendship_id,
         id: r.user_id,
         username: r.username,
+        avatar: r.avatar || null,
         wins: r.wins,
         losses: r.losses,
       };
@@ -453,6 +486,7 @@ async function getFriendsOverview(userId) {
       friendshipId: f.id,
       id: other.id,
       username: other.username,
+      avatar: other.avatar || null,
       wins: other.wins,
       losses: other.losses,
     };
@@ -516,6 +550,7 @@ module.exports = {
   getUserByUsername,
   getUserById,
   createUser,
+  updateUserAvatar,
   incrementWins,
   incrementLosses,
   getFriendshipBetween,

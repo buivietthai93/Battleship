@@ -124,9 +124,132 @@ button, input {
 .topbar-user {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   font-family: var(--font-mono);
   font-size: 13px;
+}
+
+.topbar-user-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar-avatar-btn {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+
+.topbar-avatar-btn:hover {
+  transform: scale(1.06);
+}
+
+.topbar-avatar-btn:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.topbar-avatar-edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--brass);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #fff;
+  box-shadow: 0 2px 5px rgba(15, 38, 52, 0.28);
+}
+
+.topbar-avatar-btn.is-guest .topbar-avatar-edit {
+  display: none;
+}
+
+/* ---------------- Shared Avatar Component ---------------- */
+.avatar-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  color: #fff;
+  background: linear-gradient(145deg, #3c8ed6, #2463a1);
+  box-shadow: 0 3px 8px rgba(36, 99, 161, 0.28);
+  user-select: none;
+  line-height: 1;
+}
+
+.avatar-circle.opponent {
+  background: linear-gradient(145deg, #f5982e, #d95c0f);
+  box-shadow: 0 3px 8px rgba(217, 92, 15, 0.28);
+}
+
+.avatar-circle.has-image,
+.slot-avatar.has-image {
+  background: var(--panel-2);
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.topbar-avatar {
+  width: 38px;
+  height: 38px;
+  font-size: 19px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+}
+.topbar-avatar.has-preset { font-size: 20px; }
+
+.avatar-xs {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+}
+.avatar-xs.has-preset { font-size: 13px; }
+
+.avatar-sm {
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+}
+.avatar-sm.has-preset { font-size: 17px; }
+
+.avatar-lg {
+  width: 96px;
+  height: 96px;
+  font-size: 44px;
+  border: 3px solid #fff;
+  box-shadow: 0 10px 24px rgba(21, 48, 63, 0.24);
+}
+.avatar-lg.has-preset { font-size: 48px; }
+
+.placement-opp-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .user-name { color: var(--brass); font-weight: 600; }
@@ -706,8 +829,20 @@ main {
   box-shadow: 0 3px 10px rgba(95, 124, 144, 0.35);
 }
 
-.vs-line { font-family: var(--font-mono); color: var(--foam-dim); font-size: 13px; }
-.vs { color: var(--brass); margin: 0 4px; }
+.vs-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  color: var(--foam-dim);
+  font-size: 13px;
+}
+.vs-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vs { color: var(--brass); margin: 0 2px; }
 
 .battle-boards {
   display: flex;
@@ -1583,9 +1718,11 @@ main {
 }
 
 .slot-avatar {
+  position: relative;
   width: 66px;
   height: 66px;
   border-radius: 50%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1595,6 +1732,20 @@ main {
   background: linear-gradient(145deg, #3c8ed6, #2463a1);
   box-shadow: 0 6px 14px rgba(36, 99, 161, 0.3);
   margin: 14px 0 10px;
+}
+
+.slot-avatar.has-preset {
+  font-size: 34px;
+}
+
+.slot-avatar.editable {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.slot-avatar.editable:hover {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px rgba(242, 137, 27, 0.45), 0 8px 18px rgba(36, 99, 161, 0.35);
 }
 
 .slot-avatar.opponent {
@@ -1801,7 +1952,123 @@ main {
   flex-shrink: 0;
 }
 
+/* ---------------- Friend Avatar & Avatar Modal ---------------- */
+.friend-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.friend-avatar-wrap .presence-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+}
+
+.room-invite-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.avatar-modal-card {
+  width: 460px;
+}
+
+.avatar-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.avatar-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 12px 10px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1px solid rgba(156, 189, 214, 0.55);
+}
+
+.avatar-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.avatar-upload-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.avatar-upload-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--foam-dim);
+  text-align: center;
+}
+
+.avatar-presets-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.avatar-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+
+.avatar-preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.avatar-preset-btn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(47, 116, 184, 0.5);
+  background: #fff;
+}
+
+.avatar-preset-btn.selected {
+  border-color: var(--brass);
+  background: rgba(242, 137, 27, 0.12);
+  box-shadow: 0 4px 12px rgba(242, 137, 27, 0.25);
+}
+
+.avatar-preset-btn .avatar-circle {
+  width: 44px;
+  height: 44px;
+  font-size: 23px;
+  box-shadow: 0 3px 8px rgba(15, 38, 52, 0.2);
+}
+
 @media (max-width: 700px) {
+  .topbar-user-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .avatar-preset-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
   .friends-dock {
     top: 72px;
     right: 10px;

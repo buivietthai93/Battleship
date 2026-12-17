@@ -7,6 +7,9 @@
     token: localStorage.getItem('bs_token') || null,
     userId: null,
     username: localStorage.getItem('bs_username') || null,
+    avatar: null,
+    opponentAvatar: null,
+    draftAvatar: null,
     isGuest: false,
     wins: 0,
     losses: 0,
@@ -214,6 +217,8 @@
     state.token = null;
     state.userId = null;
     state.username = null;
+    state.avatar = null;
+    state.opponentAvatar = null;
     state.isGuest = true;
     state.wins = 0;
     state.losses = 0;
@@ -232,6 +237,8 @@
     state.token = null;
     state.userId = null;
     state.username = null;
+    state.avatar = null;
+    state.opponentAvatar = null;
     state.isGuest = false;
     state.privateRoom = null;
     state.pendingRoomCode = null;
@@ -243,6 +250,7 @@
     $('#friends-dock').hidden = true;
     setFriendsPanelOpen(false);
     closeInviteModal();
+    closeAvatarModal();
     $('#room-invite-stack').innerHTML = '';
     showScreen('screen-auth');
   });
@@ -250,6 +258,7 @@
   function onAuthSuccess(data) {
     state.token = data.token;
     state.username = data.username;
+    state.avatar = data.avatar || null;
     state.isGuest = false;
     state.wins = data.wins || 0;
     state.losses = data.losses || 0;
@@ -267,6 +276,11 @@
     $('#topbar-user').hidden = false;
     $('#user-name-display').textContent = state.username;
     $('#user-stats-display').textContent = `${state.wins}T - ${state.losses}B`;
+    renderAvatarElement($('#topbar-avatar'), state.avatar, state.username);
+    const avatarBtn = $('#btn-open-avatar');
+    const isGuest = state.isGuest || !state.token;
+    avatarBtn.classList.toggle('is-guest', isGuest);
+    avatarBtn.title = isGuest ? 'Đăng nhập để đổi ảnh đại diện' : 'Đổi ảnh đại diện';
   }
 
   async function refreshMyStats() {
@@ -277,11 +291,257 @@
       });
       if (!res.ok) return;
       const data = await res.json();
+      state.avatar = data.avatar || null;
       state.wins = data.wins || 0;
       state.losses = data.losses || 0;
       updateTopbar();
     } catch {}
   }
+
+  // ---------------- Avatar Helpers & Picker Modal ----------------
+  const AVATAR_PRESETS = [
+    { id: 'preset:captain', icon: '👨‍✈️', label: 'Thuyền trưởng', bg: 'linear-gradient(145deg, #2b6cb0, #1a365d)' },
+    { id: 'preset:anchor',  icon: '⚓',   label: 'Mỏ neo',       bg: 'linear-gradient(145deg, #3c8ed6, #1d5791)' },
+    { id: 'preset:ship',    icon: '🚢',   label: 'Chiến hạm',    bg: 'linear-gradient(145deg, #0ea5e9, #0369a1)' },
+    { id: 'preset:pirate',  icon: '🏴‍☠️', label: 'Hải tặc',      bg: 'linear-gradient(145deg, #475569, #0f172a)' },
+    { id: 'preset:shark',   icon: '🦈',   label: 'Cá mập',       bg: 'linear-gradient(145deg, #06b6d4, #155e75)' },
+    { id: 'preset:octopus', icon: '🐙',   label: 'Bạch tuộc',    bg: 'linear-gradient(145deg, #ec4899, #9d174d)' },
+    { id: 'preset:whale',   icon: '🐳',   label: 'Cá voi',       bg: 'linear-gradient(145deg, #38bdf8, #1d4ed8)' },
+    { id: 'preset:dolphin', icon: '🐬',   label: 'Cá heo',       bg: 'linear-gradient(145deg, #2dd4bf, #0f766e)' },
+    { id: 'preset:compass', icon: '🧭',   label: 'La bàn',       bg: 'linear-gradient(145deg, #f59e0b, #b45309)' },
+    { id: 'preset:crab',    icon: '🦀',   label: 'Cua biển',     bg: 'linear-gradient(145deg, #f97316, #c2410c)' },
+    { id: 'preset:eagle',   icon: '🦅',   label: 'Đại bàng',     bg: 'linear-gradient(145deg, #8b5cf6, #4c1d95)' },
+    { id: 'preset:star',    icon: '⭐',   label: 'Đô đốc',       bg: 'linear-gradient(145deg, #eab308, #a16207)' },
+  ];
+
+  const AVATAR_PRESET_MAP = new Map([
+    ...AVATAR_PRESETS.map((p) => [p.id, p]),
+    ['preset:bot', { id: 'preset:bot', icon: '🤖', label: 'Máy (AI)', bg: 'linear-gradient(145deg, #64748b, #1e293b)' }],
+  ]);
+
+  function avatarInitial(name) {
+    const clean = String(name || '').trim();
+    return clean ? clean[0].toUpperCase() : '⚓';
+  }
+
+  function renderAvatarElement(el, avatar, username) {
+    if (!el) return;
+    el.innerHTML = '';
+    el.style.background = '';
+    el.classList.remove('has-image', 'has-preset');
+
+    const val = typeof avatar === 'string' ? avatar.trim() : '';
+    if (val.startsWith('data:image/')) {
+      const img = document.createElement('img');
+      img.className = 'avatar-img';
+      img.src = val;
+      img.alt = username ? `Ảnh đại diện của ${username}` : 'Ảnh đại diện';
+      el.classList.add('has-image');
+      el.appendChild(img);
+      return;
+    }
+
+    const preset = AVATAR_PRESET_MAP.get(val);
+    if (preset) {
+      el.style.background = preset.bg;
+      el.classList.add('has-preset');
+      el.textContent = preset.icon;
+      return;
+    }
+
+    el.textContent = avatarInitial(username);
+  }
+
+  function createAvatarNode(avatar, username, sizeClass = 'avatar-sm') {
+    const el = document.createElement('span');
+    el.className = `avatar-circle ${sizeClass}`;
+    renderAvatarElement(el, avatar, username);
+    return el;
+  }
+
+  function buildAvatarPresetGrid() {
+    const grid = $('#avatar-preset-grid');
+    if (!grid || grid.childElementCount > 0) return;
+
+    for (const preset of AVATAR_PRESETS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'avatar-preset-btn';
+      btn.dataset.presetId = preset.id;
+      btn.title = preset.label;
+      btn.setAttribute('aria-label', preset.label);
+
+      const circle = document.createElement('span');
+      circle.className = 'avatar-circle has-preset';
+      circle.style.background = preset.bg;
+      circle.textContent = preset.icon;
+
+      btn.appendChild(circle);
+      btn.addEventListener('click', () => {
+        state.draftAvatar = preset.id;
+        $('#avatar-modal-error').textContent = '';
+        renderAvatarModalPreview();
+      });
+      grid.appendChild(btn);
+    }
+  }
+
+  function renderAvatarModalPreview() {
+    renderAvatarElement($('#avatar-modal-preview'), state.draftAvatar, state.username);
+    $$('.avatar-preset-btn').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.presetId === state.draftAvatar);
+    });
+  }
+
+  function openAvatarModal() {
+    if (state.isGuest || !state.token) {
+      toast('Vui lòng đăng nhập tài khoản để đổi ảnh đại diện.');
+      return;
+    }
+    buildAvatarPresetGrid();
+    state.draftAvatar = state.avatar || null;
+    $('#avatar-modal-error').textContent = '';
+    $('#avatar-file-input').value = '';
+    renderAvatarModalPreview();
+    $('#avatar-modal').hidden = false;
+  }
+
+  function closeAvatarModal() {
+    const modal = $('#avatar-modal');
+    if (modal) modal.hidden = true;
+  }
+
+  function processAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        reject(new Error('Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP, GIF).'));
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        reject(new Error('Tệp ảnh quá lớn (tối đa 10MB).'));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Không thể đọc tệp ảnh này.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Không thể tải ảnh. Vui lòng thử ảnh khác.'));
+        img.onload = () => {
+          const targetSize = 192;
+          const canvas = document.createElement('canvas');
+          canvas.width = targetSize;
+          canvas.height = targetSize;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Trình duyệt không hỗ trợ xử lý ảnh.'));
+            return;
+          }
+
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          ctx.clearRect(0, 0, targetSize, targetSize);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
+
+          // Try WebP first (supports transparency & smallest size), fallback to JPEG
+          let dataUrl = canvas.toDataURL('image/webp', 0.85);
+          if (!dataUrl.startsWith('data:image/webp')) {
+            ctx.fillStyle = '#e6f1f8';
+            ctx.fillRect(0, 0, targetSize, targetSize);
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
+            dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          }
+
+          if (dataUrl.length > 180000) {
+            const mime = dataUrl.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+            dataUrl = canvas.toDataURL(mime, 0.65);
+          }
+          if (dataUrl.length > 195000) {
+            reject(new Error('Ảnh sau khi nén vẫn quá lớn. Vui lòng chọn ảnh khác.'));
+            return;
+          }
+          resolve(dataUrl);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function saveAvatar() {
+    if (!state.token) return;
+    const btn = $('#btn-save-avatar');
+    const errEl = $('#avatar-modal-error');
+    errEl.textContent = '';
+    btn.disabled = true;
+    btn.textContent = 'Đang lưu...';
+
+    try {
+      const res = await fetch(`${apiBase()}/api/me/avatar`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.token}`,
+        },
+        body: JSON.stringify({ avatar: state.draftAvatar }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || 'Không thể lưu ảnh đại diện.';
+        return;
+      }
+      state.avatar = data.avatar || null;
+      updateTopbar();
+      if (state.privateRoom && state.privateRoom.self) {
+        state.privateRoom.self.avatar = state.avatar;
+        renderPrivateRoom();
+      }
+      renderAvatarElement($('#battle-self-avatar'), state.avatar, state.username);
+      closeAvatarModal();
+      toast('Đã cập nhật ảnh đại diện!');
+    } catch {
+      errEl.textContent = 'Không kết nối được máy chủ.';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Lưu ảnh đại diện';
+    }
+  }
+
+  $('#btn-open-avatar').addEventListener('click', openAvatarModal);
+  $('#room-self-avatar').addEventListener('click', () => {
+    if (!state.isGuest && state.token) openAvatarModal();
+  });
+  $('#btn-close-avatar-modal').addEventListener('click', closeAvatarModal);
+  $('#btn-cancel-avatar').addEventListener('click', closeAvatarModal);
+  $('#avatar-modal').addEventListener('click', (e) => {
+    if (e.target === $('#avatar-modal')) closeAvatarModal();
+  });
+  $('#btn-avatar-reset').addEventListener('click', () => {
+    state.draftAvatar = null;
+    $('#avatar-modal-error').textContent = '';
+    $('#avatar-file-input').value = '';
+    renderAvatarModalPreview();
+  });
+  $('#avatar-file-input').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    $('#avatar-modal-error').textContent = '';
+    try {
+      const dataUrl = await processAvatarFile(file);
+      state.draftAvatar = dataUrl;
+      renderAvatarModalPreview();
+    } catch (err) {
+      $('#avatar-modal-error').textContent = err.message || 'Không xử lý được ảnh.';
+    }
+  });
+  $('#btn-save-avatar').addEventListener('click', saveAvatar);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#avatar-modal').hidden) {
+      closeAvatarModal();
+    }
+  });
 
   // ---------------- Friends & Social UI ----------------
   const PRESENCE_TEXT = {
@@ -411,6 +671,7 @@
 
       const info = document.createElement('div');
       info.className = 'friend-info';
+      const avatarEl = createAvatarNode(req.avatar, req.username, 'avatar-sm');
       const meta = document.createElement('div');
       meta.className = 'friend-meta';
       const name = document.createElement('span');
@@ -420,7 +681,7 @@
       sub.className = 'friend-sub';
       sub.textContent = `${req.wins}T - ${req.losses}B`;
       meta.append(name, sub);
-      info.append(meta);
+      info.append(avatarEl, meta);
 
       const actions = document.createElement('div');
       actions.className = 'friend-actions';
@@ -457,8 +718,12 @@
       const info = document.createElement('div');
       info.className = 'friend-info';
 
+      const avatarWrap = document.createElement('div');
+      avatarWrap.className = 'friend-avatar-wrap';
+      const avatarEl = createAvatarNode(f.avatar, f.username, 'avatar-sm');
       const dot = document.createElement('i');
       dot.className = `presence-dot ${f.presence || 'offline'}`;
+      avatarWrap.append(avatarEl, dot);
 
       const meta = document.createElement('div');
       meta.className = 'friend-meta';
@@ -469,7 +734,7 @@
       sub.className = 'friend-sub';
       sub.textContent = `${PRESENCE_TEXT[f.presence] || 'Ngoại tuyến'} · ${f.wins}T-${f.losses}B`;
       meta.append(name, sub);
-      info.append(dot, meta);
+      info.append(avatarWrap, meta);
 
       const actions = document.createElement('div');
       actions.className = 'friend-actions';
@@ -510,6 +775,7 @@
 
       const info = document.createElement('div');
       info.className = 'friend-info';
+      const avatarEl = createAvatarNode(req.avatar, req.username, 'avatar-sm');
       const meta = document.createElement('div');
       meta.className = 'friend-meta';
       const name = document.createElement('span');
@@ -519,7 +785,7 @@
       sub.className = 'friend-sub';
       sub.textContent = 'Đang chờ xác nhận…';
       meta.append(name, sub);
-      info.append(meta);
+      info.append(avatarEl, meta);
 
       const actions = document.createElement('div');
       actions.className = 'friend-actions';
@@ -609,18 +875,16 @@
   }
 
   // ---------------- Private Room UI & Invite Modal ----------------
-  function avatarInitial(name) {
-    const clean = String(name || '').trim();
-    return clean ? clean[0].toUpperCase() : '⚓';
-  }
-
   function renderPrivateRoom() {
     const room = state.privateRoom;
     if (!room) return;
 
     $('#room-code-display').textContent = room.code;
     $('#room-self-name').textContent = room.self.username;
-    $('#room-self-avatar').textContent = avatarInitial(room.self.username);
+    const selfAvatarEl = $('#room-self-avatar');
+    renderAvatarElement(selfAvatarEl, room.self.avatar, room.self.username);
+    selfAvatarEl.classList.toggle('editable', !room.self.isGuest);
+    selfAvatarEl.title = room.self.isGuest ? '' : 'Bấm để đổi ảnh đại diện';
     $('#room-self-stats').textContent = room.self.isGuest
       ? 'Khách'
       : `${room.self.wins}T - ${room.self.losses}B`;
@@ -637,7 +901,7 @@
       inviteSlot.hidden = true;
       oppCard.hidden = false;
       $('#room-opp-name').textContent = room.opponent.username;
-      $('#room-opp-avatar').textContent = avatarInitial(room.opponent.username);
+      renderAvatarElement($('#room-opp-avatar'), room.opponent.avatar, room.opponent.username);
       $('#room-opp-stats').textContent = room.opponent.isGuest
         ? 'Khách'
         : `${room.opponent.wins}T - ${room.opponent.losses}B`;
@@ -731,8 +995,12 @@
       const info = document.createElement('div');
       info.className = 'friend-info';
 
+      const avatarWrap = document.createElement('div');
+      avatarWrap.className = 'friend-avatar-wrap';
+      const avatarEl = createAvatarNode(f.avatar, f.username, 'avatar-sm');
       const dot = document.createElement('i');
       dot.className = `presence-dot ${f.presence || 'offline'}`;
+      avatarWrap.append(avatarEl, dot);
 
       const meta = document.createElement('div');
       meta.className = 'friend-meta';
@@ -743,7 +1011,7 @@
       sub.className = 'friend-sub';
       sub.textContent = `${PRESENCE_TEXT[f.presence] || 'Ngoại tuyến'} · ${f.wins}T-${f.losses}B`;
       meta.append(name, sub);
-      info.append(dot, meta);
+      info.append(avatarWrap, meta);
 
       const actions = document.createElement('div');
       actions.className = 'friend-actions';
@@ -787,7 +1055,7 @@
     }
   });
 
-  function showIncomingRoomInvite({ code, fromId, fromUsername }) {
+  function showIncomingRoomInvite({ code, fromId, fromUsername, fromAvatar }) {
     const stack = $('#room-invite-stack');
     const cardId = `invite-${code}-${fromId}`;
     const existing = document.getElementById(cardId);
@@ -797,13 +1065,18 @@
     card.className = 'room-invite-card';
     card.id = cardId;
 
+    const head = document.createElement('div');
+    head.className = 'room-invite-head';
+    const avatarEl = createAvatarNode(fromAvatar, fromUsername, 'avatar-sm');
+
     const text = document.createElement('div');
     text.className = 'room-invite-text';
     const strongName = document.createElement('strong');
     strongName.textContent = fromUsername;
     const strongCode = document.createElement('strong');
     strongCode.textContent = code;
-    text.append('⚓ ', strongName, ' mời bạn vào phòng ', strongCode);
+    text.append(strongName, ' mời bạn vào phòng ', strongCode);
+    head.append(avatarEl, text);
 
     const actions = document.createElement('div');
     actions.className = 'room-invite-actions';
@@ -827,7 +1100,7 @@
     });
 
     actions.append(btnJoin, btnDecline);
-    card.append(text, actions);
+    card.append(head, actions);
     stack.append(card);
 
     setTimeout(() => {
@@ -841,18 +1114,26 @@
     state.socket = io({ auth: { token: state.token || undefined } });
     const s = state.socket;
 
-    s.on('welcome', ({ id, username, wins, losses, isGuest }) => {
+    s.on('welcome', ({ id, username, avatar, wins, losses, isGuest }) => {
       state.userId = id || null;
       state.isGuest = Boolean(isGuest);
       if (isGuest) {
         state.username = username;
+        state.avatar = null;
       } else {
+        state.avatar = avatar || null;
         state.wins = wins || 0;
         state.losses = losses || 0;
       }
       updateTopbar();
       syncFriendsDockVisibility();
       if (!isGuest) fetchFriends();
+    });
+
+    s.on('avatar_updated', ({ avatar }) => {
+      state.avatar = avatar || null;
+      updateTopbar();
+      renderAvatarElement($('#battle-self-avatar'), state.avatar, state.username);
     });
 
     s.on('queue_joined', () => {
@@ -929,10 +1210,11 @@
       }
     });
 
-    s.on('matched', ({ roomId, ships, opponent }) => {
+    s.on('matched', ({ roomId, ships, opponent, opponentAvatar }) => {
       state.roomId = roomId;
       state.pendingRoomCode = null;
       state.privateRoom = null;
+      state.opponentAvatar = opponentAvatar || null;
       state.invitedFriendIds.clear();
       closeInviteModal();
       renderFriendsPanel();
@@ -941,6 +1223,7 @@
       state.placementHistory = [];
       state.selectedShip = null;
       $('#placement-opponent-name').textContent = opponent;
+      renderAvatarElement($('#placement-opponent-avatar'), state.opponentAvatar, opponent);
       $('#placement-waiting').hidden = true;
       $('#placement-error').textContent = '';
       buildPlacementScreen();
@@ -957,9 +1240,12 @@
       toast(message);
     });
 
-    s.on('game_start', ({ yourTurn, opponent }) => {
+    s.on('game_start', ({ yourTurn, opponent, opponentAvatar }) => {
       state.myTurn = yourTurn;
+      if (opponentAvatar !== undefined) state.opponentAvatar = opponentAvatar || null;
       $('#battle-opponent-name').textContent = opponent;
+      renderAvatarElement($('#battle-self-avatar'), state.avatar, state.username);
+      renderAvatarElement($('#battle-opponent-avatar'), state.opponentAvatar, opponent);
       buildBattleScreen();
       setTurnIndicator();
       showScreen('screen-battle');
@@ -1872,6 +2158,7 @@
         .then((res) => (res.ok ? res.json() : Promise.reject()))
         .then((data) => {
           state.isGuest = false;
+          state.avatar = data.avatar || null;
           state.wins = data.wins;
           state.losses = data.losses;
           updateTopbar();

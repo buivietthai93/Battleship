@@ -7,13 +7,13 @@ const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 
 const db = require('./db');
-const { router: authRouter, JWT_SECRET } = require('./auth');
+const { createAuthRouter, JWT_SECRET } = require('./auth');
 const { createFriendsRouter } = require('./friends');
 const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = require('./game');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '512kb' }));
 
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
@@ -68,10 +68,43 @@ function publicPlayerInfo(socket) {
   return {
     id: socket.user.id,
     username: socket.user.username,
+    avatar: socket.user.avatar || null,
     wins: socket.user.wins || 0,
     losses: socket.user.losses || 0,
     isGuest: !socket.user.id,
   };
+}
+
+async function handleAvatarUpdated(userId, avatar) {
+  const uid = Number(userId);
+  if (!Number.isInteger(uid) || uid <= 0) return;
+
+  const sockets = onlineUsers.get(uid);
+  const refreshedLobbies = new Set();
+  if (sockets) {
+    for (const s of sockets) {
+      if (s.user) s.user.avatar = avatar || null;
+      if (s.connected) {
+        s.emit('avatar_updated', { avatar: avatar || null });
+      }
+      if (s.lobbyCode && !refreshedLobbies.has(s.lobbyCode)) {
+        const lobby = codeRooms.get(s.lobbyCode);
+        if (lobby) {
+          refreshedLobbies.add(s.lobbyCode);
+          emitRoomState(lobby);
+        }
+      }
+    }
+  }
+
+  try {
+    const friendIds = await db.getAcceptedFriendIds(uid);
+    for (const fid of friendIds) {
+      emitToUser(fid, 'friends_updated');
+    }
+  } catch (err) {
+    console.error('[AVATAR] Lỗi đồng bộ ảnh đại diện tới bạn bè:', err.message);
+  }
 }
 
 function emitRoomState(lobby) {
@@ -137,7 +170,7 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-app.use('/api', authRouter);
+app.use('/api', createAuthRouter({ onAvatarUpdated: handleAvatarUpdated }));
 app.use('/api/friends', createFriendsRouter({ getUserPresence, emitToUser }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
@@ -166,8 +199,18 @@ function startGameBetween(p1, p2) {
   p1.roomId = roomId;
   p2.roomId = roomId;
 
-  p1.emit('matched', { roomId, ships: SHIPS, opponent: p2.user.username });
-  p2.emit('matched', { roomId, ships: SHIPS, opponent: p1.user.username });
+  p1.emit('matched', {
+    roomId,
+    ships: SHIPS,
+    opponent: p2.user.username,
+    opponentAvatar: p2.user.avatar || null,
+  });
+  p2.emit('matched', {
+    roomId,
+    ships: SHIPS,
+    opponent: p1.user.username,
+    opponentAvatar: p1.user.avatar || null,
+  });
 
   notifyFriendsPresence(p1.user.id);
   notifyFriendsPresence(p2.user.id);
@@ -186,7 +229,7 @@ function tryMatch() {
 function createBotPlayer() {
   return {
     id: 'bot-' + Math.random().toString(36).slice(2, 8),
-    user: { id: null, username: 'Máy (AI)', wins: 0, losses: 0 },
+    user: { id: null, username: 'Máy (AI)', avatar: 'preset:bot', wins: 0, losses: 0 },
     connected: true,
     emit: () => {},
   };
@@ -358,6 +401,7 @@ io.use(async (socket, next) => {
         user = {
           id: dbUser.id,
           username: dbUser.username,
+          avatar: dbUser.avatar || null,
           wins: dbUser.wins || 0,
           losses: dbUser.losses || 0,
         };
@@ -369,6 +413,7 @@ io.use(async (socket, next) => {
   socket.user = user || {
     id: null,
     username: 'Khách' + Math.floor(Math.random() * 10000),
+    avatar: null,
     wins: 0,
     losses: 0,
   };
@@ -389,6 +434,7 @@ io.on('connection', (socket) => {
   socket.emit('welcome', {
     id: socket.user.id,
     username: socket.user.username,
+    avatar: socket.user.avatar || null,
     wins: socket.user.wins,
     losses: socket.user.losses,
     isGuest: !socket.user.id,
@@ -425,7 +471,12 @@ io.on('connection', (socket) => {
     });
     socket.roomId = roomId;
 
-    socket.emit('matched', { roomId, ships: SHIPS, opponent: 'Máy (AI)' });
+    socket.emit('matched', {
+      roomId,
+      ships: SHIPS,
+      opponent: 'Máy (AI)',
+      opponentAvatar: botPlayer.user.avatar,
+    });
     notifyFriendsPresence(socket.user.id);
   });
 
@@ -573,6 +624,7 @@ io.on('connection', (socket) => {
       code: lobby.code,
       fromId: socket.user.id,
       fromUsername: socket.user.username,
+      fromAvatar: socket.user.avatar || null,
     });
     socket.emit('invite_sent', { friendId: targetId, code: lobby.code });
   });
@@ -612,6 +664,7 @@ io.on('connection', (socket) => {
         p.emit('game_start', {
           yourTurn: i === room.turn,
           opponent: room.players[1 - i].user.username,
+          opponentAvatar: room.players[1 - i].user.avatar || null,
         });
       });
     }

@@ -20,8 +20,14 @@
     <span class="brand-by">from draken2kruoi</span>
   </div>
   <div class="topbar-user" id="topbar-user" hidden>
-    <span class="user-name" id="user-name-display"></span>
-    <span class="user-stats" id="user-stats-display"></span>
+    <button type="button" class="topbar-avatar-btn" id="btn-open-avatar" title="Đổi ảnh đại diện" aria-label="Đổi ảnh đại diện">
+      <span class="avatar-circle topbar-avatar" id="topbar-avatar">⚓</span>
+      <span class="topbar-avatar-edit" aria-hidden="true">✎</span>
+    </button>
+    <div class="topbar-user-meta">
+      <span class="user-name" id="user-name-display"></span>
+      <span class="user-stats" id="user-stats-display"></span>
+    </div>
     <button class="btn-ghost" id="btn-logout">Đăng xuất</button>
   </div>
 </header>
@@ -163,7 +169,11 @@
   <section id="screen-placement" class="screen">
     <div class="panel placement-panel">
       <h2 class="section-title">Bố trí hạm đội</h2>
-      <p class="lobby-sub">Đối thủ: <strong id="placement-opponent-name">—</strong></p>
+      <p class="lobby-sub placement-opp-line">
+        <span>Đối thủ:</span>
+        <span class="avatar-circle avatar-xs opponent" id="placement-opponent-avatar">⚓</span>
+        <strong id="placement-opponent-name">—</strong>
+      </p>
 
       <div class="placement-body">
         <div class="ship-tray" id="ship-tray"></div>
@@ -192,7 +202,17 @@
   <section id="screen-battle" class="screen">
     <div class="battle-header">
       <div class="turn-indicator" id="turn-indicator">—</div>
-      <div class="vs-line">Bạn <span class="vs">vs</span> <strong id="battle-opponent-name">—</strong></div>
+      <div class="vs-line">
+        <span class="vs-player">
+          <span class="avatar-circle avatar-xs" id="battle-self-avatar">⚓</span>
+          <span>Bạn</span>
+        </span>
+        <span class="vs">vs</span>
+        <span class="vs-player">
+          <span class="avatar-circle avatar-xs opponent" id="battle-opponent-avatar">⚓</span>
+          <strong id="battle-opponent-name">—</strong>
+        </span>
+      </div>
     </div>
 
     <div class="battle-boards">
@@ -350,6 +370,44 @@
     <div class="modal-footer">
       <button type="button" class="btn-ghost" id="btn-invite-open-add">+ Thêm bạn bè</button>
       <button type="button" class="btn-ghost" id="btn-invite-copy-code">📋 Sao chép mã phòng</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== AVATAR PICKER MODAL ===================== -->
+<div class="modal-backdrop" id="avatar-modal" hidden>
+  <div class="modal-card avatar-modal-card" role="dialog" aria-modal="true" aria-labelledby="avatar-modal-title">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title" id="avatar-modal-title">Đổi ảnh đại diện</h3>
+        <p class="modal-sub">Tải ảnh từ máy hoặc chọn biểu tượng hạm đội</p>
+      </div>
+      <button type="button" class="modal-close" id="btn-close-avatar-modal" aria-label="Đóng">×</button>
+    </div>
+
+    <div class="modal-body avatar-modal-body">
+      <div class="avatar-preview-wrap">
+        <div class="avatar-circle avatar-lg" id="avatar-modal-preview">⚓</div>
+        <div class="avatar-preview-actions">
+          <label class="btn-ghost avatar-upload-label" for="avatar-file-input">
+            📷 Tải ảnh lên
+          </label>
+          <input type="file" id="avatar-file-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+          <button type="button" class="btn-ghost" id="btn-avatar-reset">Dùng mặc định</button>
+        </div>
+        <p class="avatar-upload-hint">Hỗ trợ PNG, JPG, WebP, GIF — tự động cắt vuông &amp; tối ưu dung lượng.</p>
+        <p class="form-error" id="avatar-modal-error"></p>
+      </div>
+
+      <div class="avatar-presets-section">
+        <div class="friends-section-title">Biểu tượng hạm đội</div>
+        <div class="avatar-preset-grid" id="avatar-preset-grid"></div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-ghost" id="btn-cancel-avatar">Hủy</button>
+      <button type="button" class="btn-primary" id="btn-save-avatar">Lưu ảnh đại diện</button>
     </div>
   </div>
 </div>
