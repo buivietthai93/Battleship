@@ -556,12 +556,24 @@
 
   <!-- ===================== PAGE 6: BATTLE SCREEN ===================== -->
   <section id="screen-battle" class="screen">
+    <div class="quick-chat-stage" id="quick-chat-stage" aria-live="polite"></div>
+
     <div class="card battle-hud">
       <div class="battle-hud-left">
         <div class="turn-indicator your-turn" id="turn-indicator">
           <span class="turn-dot"></span>
           <span id="turn-indicator-text">LƯỢT CỦA BẠN</span>
         </div>
+
+        <div class="turn-timer-pill" id="turn-timer-pill" title="Thời gian còn lại của lượt">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <strong id="turn-timer-val">30s</strong>
+          <span class="turn-timer-track" aria-hidden="true"><i id="turn-timer-bar"></i></span>
+        </div>
+
         <p class="turn-hint" id="turn-hint">Chọn một ô trên vùng biển địch để khai hỏa.</p>
       </div>
 
@@ -599,34 +611,47 @@
           </div>
         </div>
 
-        <div class="board-legend">
-          <span class="legend-item"><i class="legend-dot miss"></i>Trượt</span>
-          <span class="legend-item"><i class="legend-dot hit"></i>Trúng</span>
-          <span class="legend-item"><i class="legend-sunk">×</i>Đã chìm</span>
+        <div class="battle-enemy-footer">
+          <div class="board-legend">
+            <span class="legend-item"><i class="legend-dot miss"></i>Trượt</span>
+            <span class="legend-item"><i class="legend-dot hit"></i>Trúng</span>
+            <span class="legend-item"><i class="legend-sunk">×</i>Đã chìm</span>
+          </div>
+        </div>
+
+        <div class="quick-chat-bar" id="quick-chat-bar">
+          <span class="quick-chat-label" aria-hidden="true">💬</span>
+          <button type="button" class="qc-chip" data-msg="🎯 Bắn hay đấy!">🎯 Bắn hay đấy!</button>
+          <button type="button" class="qc-chip" data-msg="😅 Xém nữa!">😅 Xém nữa!</button>
+          <button type="button" class="qc-chip" data-msg="🔥 Chuẩn bị chìm đi!">🔥 Chuẩn bị chìm!</button>
+          <button type="button" class="qc-chip" data-msg="🍀 May quá!">🍀 May quá!</button>
+          <button type="button" class="qc-chip" data-msg="🫡 GG!">🫡 GG!</button>
         </div>
       </div>
 
       <div class="battle-sidebar">
-        <div class="card battle-own-card">
-          <div class="card-head-row">
-            <h3 class="board-card-title text-teal">HẠM ĐỘI CỦA BẠN</h3>
-            <span class="board-card-meta" id="own-fleet-status">5/5 còn nổi</span>
-          </div>
-          <div class="board-wrap board-wrap-mini">
-            <div class="board-labels-x" id="own-labels-x"></div>
-            <div class="board-with-y">
-              <div class="board-labels-y" id="own-labels-y"></div>
-              <div class="grid grid-own" id="grid-own"></div>
+        <div class="battle-sidebar-top">
+          <div class="card battle-own-card">
+            <div class="card-head-row">
+              <h3 class="board-card-title text-teal">HẠM ĐỘI CỦA BẠN</h3>
+              <span class="board-card-meta" id="own-fleet-status">5/5 còn nổi</span>
+            </div>
+            <div class="board-wrap board-wrap-mini">
+              <div class="board-labels-x" id="own-labels-x"></div>
+              <div class="board-with-y">
+                <div class="board-labels-y" id="own-labels-y"></div>
+                <div class="grid grid-own" id="grid-own"></div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="card enemy-fleet-card">
-          <div class="card-head-row">
-            <h3 class="board-card-title text-orange">HẠM ĐỘI ĐỊCH</h3>
-            <span class="board-card-meta" id="enemy-fleet-status">0/5 đã chìm</span>
+          <div class="card enemy-fleet-card">
+            <div class="card-head-row">
+              <h3 class="board-card-title text-orange">HẠM ĐỘI ĐỊCH</h3>
+              <span class="board-card-meta" id="enemy-fleet-status">0/5 đã chìm</span>
+            </div>
+            <div class="enemy-fleet-list" id="enemy-fleet-list"></div>
           </div>
-          <div class="enemy-fleet-list" id="enemy-fleet-list"></div>
         </div>
 
         <div class="card battle-log-card">

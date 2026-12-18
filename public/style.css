@@ -3613,6 +3613,683 @@ main {
 }
 
 /* ================================================================
+   TURN TIMER (30s) & QUICK CHAT
+   ================================================================ */
+.turn-timer-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 8px;
+  border-radius: 9px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-strong);
+  color: var(--teal);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  min-width: 72px;
+  justify-content: center;
+  overflow: hidden;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.turn-timer-pill strong {
+  font-weight: 700;
+  line-height: 1;
+}
+
+.turn-timer-pill.is-idle {
+  color: var(--text-dim);
+  border-color: var(--border);
+}
+
+.turn-timer-pill.is-warning {
+  color: var(--orange);
+  border-color: var(--orange-border);
+  background: rgba(255, 122, 26, 0.1);
+}
+
+.turn-timer-pill.is-danger {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.72);
+  background: rgba(239, 68, 68, 0.18);
+  animation: timerPulse 0.75s ease-in-out infinite;
+}
+
+@keyframes timerPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+  50% { box-shadow: 0 0 14px 2px rgba(239, 68, 68, 0.45); }
+}
+
+.turn-timer-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.turn-timer-track i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: currentColor;
+  transition: width 0.2s linear;
+}
+
+/* Quick Chat Bar inside enemy card */
+.battle-enemy-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.battle-enemy-footer .board-legend {
+  margin-top: 0;
+}
+
+.quick-chat-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #15263a;
+}
+
+.quick-chat-label {
+  font-size: 13px;
+  opacity: 0.75;
+  margin-right: 2px;
+}
+
+.qc-chip {
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.qc-chip:hover:not(:disabled) {
+  border-color: var(--teal-border);
+  background: rgba(32, 211, 168, 0.1);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.qc-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Floating Quick Chat Speech Bubbles */
+.quick-chat-stage {
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: min(440px, 92vw);
+}
+
+.qc-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px 8px 9px;
+  border-radius: 999px;
+  background: rgba(12, 23, 36, 0.96);
+  border: 1px solid var(--teal-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  font-size: 13px;
+  animation: qcPopIn 0.22s ease, qcFadeOut 0.35s ease 3.2s forwards;
+}
+
+.qc-bubble.from-opponent {
+  border-color: var(--orange-border);
+}
+
+.qc-bubble-who {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--teal);
+  text-transform: uppercase;
+}
+
+.qc-bubble.from-opponent .qc-bubble-who {
+  color: var(--orange);
+}
+
+.qc-bubble-text {
+  color: var(--text);
+  font-weight: 500;
+}
+
+@keyframes qcPopIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes qcFadeOut {
+  to { opacity: 0; transform: translateY(-6px); }
+}
+
+/* ================================================================
+   SINGLE-VIEWPORT COMPACT LAYOUT (Fits cleanly in 1 page on desktop)
+   ================================================================ */
+.topbar {
+  height: 50px;
+}
+
+.topbar-inner {
+  padding: 0 22px;
+}
+
+.brand-name {
+  font-size: 17px;
+}
+
+.user-pill {
+  padding: 4px 12px 4px 5px;
+}
+
+.btn-logout {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+main {
+  max-width: 1240px;
+  padding: 12px 22px 14px;
+}
+
+.kicker {
+  margin-bottom: 4px;
+  font-size: 10.5px;
+}
+
+.card-head-row {
+  margin-bottom: 10px;
+}
+
+/* Page 1: Auth compact */
+.auth-layout {
+  min-height: calc(100vh - 78px);
+  gap: 44px;
+}
+
+.hero-headline {
+  font-size: clamp(34px, 4.3vw, 56px);
+  margin: 12px 0 14px;
+}
+
+.hero-sub {
+  font-size: 14.5px;
+  margin-bottom: 26px;
+}
+
+.auth-card {
+  padding: 20px 22px;
+}
+
+.tabs {
+  margin-bottom: 16px;
+}
+
+.auth-form {
+  gap: 12px;
+}
+
+.field input {
+  padding: 10px 12px;
+}
+
+.divider {
+  margin: 14px 0 12px;
+}
+
+/* Page 2: Lobby compact */
+.lobby-header {
+  margin-bottom: 14px;
+}
+
+.lobby-greeting {
+  font-size: clamp(22px, 2.5vw, 30px);
+  margin-bottom: 4px;
+}
+
+.lobby-grid {
+  gap: 14px;
+}
+
+.lobby-main,
+.lobby-side {
+  gap: 14px;
+}
+
+.card-matchmaking {
+  padding: 20px 24px;
+}
+
+.match-card-title {
+  font-size: 26px;
+  margin-bottom: 8px;
+}
+
+.match-card-desc {
+  font-size: 13.5px;
+  margin-bottom: 16px;
+}
+
+.btn-find-match {
+  padding: 11px 22px;
+}
+
+.lobby-modes-row {
+  gap: 14px;
+}
+
+.card-mode {
+  padding: 16px 18px;
+  min-height: 196px;
+  gap: 14px;
+}
+
+.mode-icon {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 10px;
+}
+
+.mode-title {
+  font-size: 16px;
+  margin-bottom: 5px;
+}
+
+.mode-desc {
+  font-size: 13px;
+}
+
+.card-profile,
+.card-friends {
+  padding: 16px 18px;
+}
+
+.profile-head-btn {
+  margin-bottom: 12px;
+}
+
+.avatar-profile {
+  width: 44px;
+  height: 44px;
+  font-size: 19px;
+}
+
+.profile-stats {
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.profile-stat-box {
+  padding: 8px;
+}
+
+.stat-val {
+  font-size: 18px;
+}
+
+.friends-empty-box {
+  padding: 16px 14px;
+  margin-bottom: 10px;
+}
+
+.friends-list {
+  max-height: 150px;
+  margin-bottom: 10px;
+}
+
+/* Page 3: Searching compact */
+.searching-wrap {
+  min-height: calc(100vh - 82px);
+  padding: 8px 0;
+}
+
+.radar-large {
+  width: 196px;
+  height: 196px;
+  margin-bottom: 18px;
+}
+
+.searching-title {
+  font-size: clamp(24px, 3vw, 34px);
+}
+
+.searching-sub {
+  margin-bottom: 18px;
+}
+
+.searching-controls {
+  margin-bottom: 16px;
+}
+
+/* Page 4: Private Room compact */
+.room-card {
+  margin: 8px auto 0;
+  padding: 22px 26px;
+}
+
+.room-heading {
+  font-size: 26px;
+}
+
+.code-tile {
+  width: 38px;
+  height: 42px;
+  font-size: 18px;
+}
+
+.room-duel {
+  margin: 18px 0;
+}
+
+.room-slot {
+  min-height: 186px;
+  padding: 18px 16px;
+  gap: 7px;
+}
+
+.avatar-room {
+  width: 54px;
+  height: 54px;
+  font-size: 22px;
+}
+
+.room-footer {
+  padding-top: 14px;
+}
+
+/* Page 5: Placement compact */
+.placement-header {
+  margin-bottom: 12px;
+}
+
+.page-heading-lg {
+  font-size: 26px;
+  margin-bottom: 4px;
+}
+
+.placement-layout {
+  gap: 18px;
+}
+
+.placement-board-card {
+  padding: 14px 18px 16px 12px;
+}
+
+.grid-place {
+  --cell-size: clamp(27px, min(4.8vh, 37px), 37px);
+}
+
+.placement-sidebar {
+  gap: 10px;
+}
+
+.fleet-roster-card {
+  padding: 14px 16px;
+}
+
+.ship-tray {
+  gap: 7px;
+}
+
+.ship-tray-item {
+  padding: 8px 11px;
+}
+
+.tool-btn {
+  padding: 9px 8px;
+}
+
+.btn-ready-cta {
+  padding: 12px 18px;
+  font-size: 14px;
+}
+
+/* Page 6: Battle 1-Screen Cockpit */
+.battle-hud {
+  padding: 8px 14px;
+  margin-bottom: 10px;
+  gap: 10px;
+}
+
+.battle-hud-left {
+  gap: 10px;
+}
+
+.turn-indicator {
+  padding: 7px 13px;
+  font-size: 13px;
+}
+
+.turn-hint {
+  font-size: 12.5px;
+}
+
+.hud-metrics {
+  gap: 16px;
+}
+
+.hud-metric strong {
+  font-size: 15px;
+}
+
+.battle-layout {
+  grid-template-columns: auto minmax(380px, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.battle-enemy-card {
+  padding: 12px 16px 12px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.board-wrap-battle {
+  --cell-size: clamp(26px, min(4.9vh, 36px), 36px);
+  --label-size: 10px;
+  align-self: center;
+}
+
+.battle-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.battle-sidebar-top {
+  display: grid;
+  grid-template-columns: auto minmax(185px, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.battle-own-card {
+  padding: 12px 14px 12px 10px;
+}
+
+.battle-own-card .board-wrap-mini {
+  --cell-size: clamp(16px, min(2.6vh, 21px), 21px);
+  --label-size: 9px;
+  --fx-scale: 0.55;
+}
+
+.enemy-fleet-card {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+.enemy-fleet-list {
+  gap: 6px;
+  justify-content: center;
+  flex: 1;
+}
+
+.enemy-fleet-row {
+  padding: 3px 0;
+  gap: 8px;
+}
+
+.fleet-squares {
+  min-width: 56px;
+  gap: 2px;
+}
+
+.fleet-sq {
+  width: 9px;
+  height: 9px;
+}
+
+.enemy-fleet-name {
+  font-size: 12px;
+}
+
+.enemy-fleet-tag {
+  font-size: 10px;
+}
+
+.battle-log-card {
+  padding: 12px 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.battle-log {
+  max-height: clamp(115px, 23vh, 200px);
+  flex: 1;
+}
+
+/* Page 7: Game Over & Replay 1-Screen */
+.gameover-hero {
+  padding: 14px 22px;
+  margin-bottom: 10px;
+  gap: 18px;
+}
+
+.gameover-hero-left {
+  gap: 18px;
+}
+
+.gameover-emblem {
+  width: 80px;
+  height: 80px;
+}
+
+.emblem-core {
+  width: 40px;
+  height: 40px;
+}
+
+.emblem-core svg {
+  width: 20px;
+  height: 20px;
+}
+
+.gameover-title {
+  font-size: clamp(26px, 3vw, 38px);
+  margin-bottom: 4px;
+}
+
+.gameover-sub {
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.gameover-actions .btn-primary,
+.gameover-actions .btn-outline {
+  padding: 9px 16px;
+  font-size: 13px;
+}
+
+.gameover-stats-grid {
+  grid-template-columns: repeat(2, minmax(105px, 1fr));
+  gap: 8px;
+}
+
+.go-stat-box {
+  padding: 8px 12px;
+  gap: 2px;
+}
+
+.go-stat-box strong {
+  font-size: 18px;
+}
+
+.replay-bar {
+  margin-bottom: 10px;
+  align-items: center;
+}
+
+.replay-turn-heading {
+  font-size: 17px;
+}
+
+.replay-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.gameover-review-grid {
+  grid-template-columns: auto auto minmax(240px, 1fr);
+  gap: 12px;
+}
+
+.review-board-card {
+  padding: 12px 14px 12px 10px;
+}
+
+.board-wrap-review {
+  --cell-size: clamp(19px, min(3.2vh, 25px), 25px);
+  --label-size: 9.5px;
+}
+
+.timeline-card {
+  padding: 12px 14px;
+}
+
+.timeline-list {
+  gap: 8px;
+  max-height: clamp(185px, 35vh, 265px);
+}
+
+@media (max-width: 1120px) {
+  .battle-sidebar-top {
+    grid-template-columns: 1fr;
+  }
+  .turn-hint {
+    display: none;
+  }
+}
+
+/* ================================================================
    RESPONSIVE BREAKPOINTS
    ================================================================ */
 @media (max-width: 1120px) {

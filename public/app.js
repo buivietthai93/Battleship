@@ -58,6 +58,8 @@
   let queueTimerInterval = null;
   let queueTipInterval = null;
   let queueStartedAt = 0;
+  let turnTimerInterval = null;
+  let quickChatCooldownTimer = null;
 
   // ---------------- Utility ----------------
   const $ = (sel) => document.querySelector(sel);
@@ -105,6 +107,11 @@
     if (target) target.classList.add('active');
     syncTopbarForScreen(id);
     if (id !== 'screen-searching') stopQueueTimers();
+    if (id !== 'screen-battle') {
+      stopTurnCountdown();
+      const stage = $('#quick-chat-stage');
+      if (stage) stage.innerHTML = '';
+    }
   }
 
   function toast(message, ms = 3200) {
@@ -150,6 +157,103 @@
     queueTimerInterval = null;
     queueTipInterval = null;
   }
+
+  // ---------------- 30s Turn Countdown Timer ----------------
+  function stopTurnCountdown() {
+    if (turnTimerInterval) {
+      clearInterval(turnTimerInterval);
+      turnTimerInterval = null;
+    }
+    const pill = $('#turn-timer-pill');
+    const val = $('#turn-timer-val');
+    const bar = $('#turn-timer-bar');
+    if (pill) pill.classList.remove('is-warning', 'is-danger', 'is-idle');
+    if (val) val.textContent = '30s';
+    if (bar) bar.style.width = '100%';
+  }
+
+  function startTurnCountdown(deadline, durationMs = 30000) {
+    stopTurnCountdown();
+    const pill = $('#turn-timer-pill');
+    const val = $('#turn-timer-val');
+    const bar = $('#turn-timer-bar');
+    if (!pill || !val || !bar) return;
+
+    if (!deadline) {
+      pill.classList.add('is-idle');
+      val.textContent = '—';
+      bar.style.width = '0%';
+      return;
+    }
+
+    const total = Math.max(1000, Number(durationMs) || 30000);
+    const tick = () => {
+      const remaining = Math.max(0, deadline - Date.now());
+      const secs = Math.ceil(remaining / 1000);
+      const pct = Math.max(0, Math.min(100, (remaining / total) * 100));
+
+      val.textContent = `${secs}s`;
+      bar.style.width = `${pct}%`;
+      pill.classList.remove('is-idle');
+      pill.classList.toggle('is-danger', secs <= 5);
+      pill.classList.toggle('is-warning', secs > 5 && secs <= 10);
+
+      if (remaining <= 0) {
+        clearInterval(turnTimerInterval);
+        turnTimerInterval = null;
+      }
+    };
+
+    tick();
+    turnTimerInterval = setInterval(tick, 150);
+  }
+
+  // ---------------- Quick Chat ----------------
+  function showQuickChatBubble({ from, username, avatar, text }) {
+    const stage = $('#quick-chat-stage');
+    if (!stage || !text) return;
+
+    while (stage.children.length >= 2) {
+      stage.firstElementChild.remove();
+    }
+
+    const isOpp = from !== 'you';
+    const bubble = document.createElement('div');
+    bubble.className = `qc-bubble${isOpp ? ' from-opponent' : ''}`;
+
+    const av = createAvatarNode(avatar, username, 'avatar-xs');
+    if (isOpp) av.classList.add('opponent');
+
+    const who = document.createElement('span');
+    who.className = 'qc-bubble-who';
+    who.textContent = isOpp ? (username || state.opponentName) : 'BẠN';
+
+    const msg = document.createElement('span');
+    msg.className = 'qc-bubble-text';
+    msg.textContent = text;
+
+    bubble.append(av, who, msg);
+    stage.appendChild(bubble);
+
+    setTimeout(() => {
+      if (bubble.parentNode) bubble.remove();
+    }, 3600);
+  }
+
+  $$('.qc-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (!state.socket || !state.roomId) return;
+      const text = chip.dataset.msg;
+      if (!text) return;
+
+      state.socket.emit('quick_chat', { roomId: state.roomId, text });
+      $$('.qc-chip').forEach((c) => { c.disabled = true; });
+      clearTimeout(quickChatCooldownTimer);
+      quickChatCooldownTimer = setTimeout(() => {
+        $$('.qc-chip').forEach((c) => { c.disabled = false; });
+      }, 1300);
+    });
+  });
 
   // ---------------- Battle Effects ----------------
   let shotEffectId = 0;
@@ -1540,7 +1644,7 @@
       toast(message);
     });
 
-    s.on('game_start', ({ yourTurn, opponent, opponentAvatar }) => {
+    s.on('game_start', ({ yourTurn, opponent, opponentAvatar, turnDeadline, turnDurationMs }) => {
       state.myTurn = yourTurn;
       state.opponentName = opponent || state.opponentName;
       if (opponentAvatar !== undefined) state.opponentAvatar = opponentAvatar || null;
@@ -1553,6 +1657,7 @@
       buildBattleScreen();
       setTurnIndicator();
       showScreen('screen-battle');
+      startTurnCountdown(turnDeadline, turnDurationMs);
       showTurnBanner(
         yourTurn ? 'LƯỢT CỦA BẠN' : 'LƯỢT ĐỐI THỦ',
         yourTurn ? 'Chọn một ô trên vùng biển địch để khai hỏa' : `${state.opponentName} đang ngắm bắn hạm đội của bạn...`,
@@ -1562,7 +1667,14 @@
 
     s.on('fire_result', (result) => handleFireResult(result));
 
+    s.on('quick_chat', (payload) => {
+      if (state.activeScreen === 'screen-battle') {
+        showQuickChatBubble(payload);
+      }
+    });
+
     s.on('game_surrendered', ({ youWon, surrenderedBy, revealShips, matchId, isBot }) => {
+      stopTurnCountdown();
       closeSurrenderModal();
       state.revealedEnemyShips = Array.isArray(revealShips) ? revealShips : [];
       state.lastMatchId = matchId || null;
@@ -2235,7 +2347,7 @@
     });
   }
 
-  function handleFireResult({ x, y, isHit, sunkShip, sunkShipCells, gameOver, firedBy, revealShips, matchId, isBot }) {
+  function handleFireResult({ x, y, isHit, sunkShip, sunkShipCells, gameOver, firedBy, autoFired, revealShips, matchId, isBot, turnDeadline, turnDurationMs }) {
     const gridId = firedBy === 'you' ? 'grid-enemy' : 'grid-own';
     const cell = gridCell(gridId, x, y);
 
@@ -2282,6 +2394,15 @@
 
     logEntry({ x, y, isHit, sunkShip, firedBy });
 
+    if (autoFired) {
+      toast(
+        firedBy === 'you'
+          ? 'Hết 30s — hệ thống tự động khai hỏa!'
+          : `${state.opponentName} hết giờ — tự động khai hỏa!`,
+        2200
+      );
+    }
+
     if (!gameOver) {
       if (!isHit) {
         state.myTurn = firedBy !== 'you';
@@ -2295,10 +2416,14 @@
         }, 380);
       } else if (firedBy === 'you') {
         state.myTurn = true;
-        toast(sunkShip ? `Đánh chìm ${shipLabel(sunkShip)}! Tiếp tục khai hỏa.` : 'Bắn trúng! Tiếp tục khai hỏa.', 1600);
+        if (!autoFired) {
+          toast(sunkShip ? `Đánh chìm ${shipLabel(sunkShip)}! Tiếp tục khai hỏa.` : 'Bắn trúng! Tiếp tục khai hỏa.', 1600);
+        }
       }
       setTurnIndicator();
+      startTurnCountdown(turnDeadline, turnDurationMs);
     } else {
+      stopTurnCountdown();
       state.revealedEnemyShips = Array.isArray(revealShips) ? revealShips : [];
       state.lastMatchId = matchId || null;
       state.lastMatchIsBot = Boolean(isBot);
