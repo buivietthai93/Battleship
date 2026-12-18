@@ -18,16 +18,12 @@ services:
       # Nhập giá trị này trong Render Dashboard -> Environment -> DATABASE_URL.
       - key: DATABASE_URL
         sync: false
-      # OAuth Google & Facebook (tùy chọn — cấu hình trong Render Dashboard -> Environment)
+      # OAuth Google (tùy chọn — cấu hình trong Render Dashboard -> Environment)
       - key: PUBLIC_BASE_URL
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: FACEBOOK_APP_ID
-        sync: false
-      - key: FACEBOOK_APP_SECRET
         sync: false
       - key: NODE_VERSION
         value: "20"

@@ -64,7 +64,7 @@
           <input type="password" id="login-password" autocomplete="current-password" required />
         </label>
         <p class="form-error" id="login-error"></p>
-        <button type="submit" class="btn-primary">Vào trận</button>
+        <button type="submit" class="btn-primary">Vào game</button>
       </form>
 
       <form id="form-register" class="auth-form" hidden>
@@ -75,7 +75,7 @@
           <input type="password" id="register-password" autocomplete="new-password" minlength="4" required />
         </label>
         <p class="form-error" id="register-error"></p>
-        <button type="submit" class="btn-primary">Tạo tài khoản &amp; vào trận</button>
+        <button type="submit" class="btn-primary">Tạo tài khoản &amp; vào game</button>
       </form>
 
       <div class="divider"><span>hoặc đăng nhập nhanh</span></div>
@@ -90,14 +90,6 @@
             </svg>
           </span>
           <span>Đăng nhập bằng Google</span>
-        </button>
-        <button type="button" class="btn-oauth btn-facebook" id="btn-login-facebook">
-          <span class="oauth-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.514c-1.491 0-1.956.93-1.956 1.886v2.268h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/>
-            </svg>
-          </span>
-          <span>Đăng nhập bằng Facebook</span>
         </button>
       </div>
       <p class="form-error oauth-error" id="oauth-error"></p>
@@ -350,15 +342,6 @@
         <button type="submit" class="btn-friend-add">+ Kết bạn</button>
       </form>
       <p class="friend-feedback" id="friend-feedback"></p>
-
-      <div class="friends-fb-bar" id="friends-fb-bar">
-        <button type="button" class="btn-fb-sync" id="btn-sync-fb-friends" hidden>
-          🔄 Đồng bộ bạn bè Facebook
-        </button>
-        <button type="button" class="btn-fb-link" id="btn-link-fb-friends" hidden>
-          Liên kết Facebook để tìm bạn bè
-        </button>
-      </div>
 
       <div class="friends-section" id="friends-incoming-section" hidden>
         <div class="friends-section-title">Lời mời kết bạn (<span id="friends-incoming-count">0</span>)</div>

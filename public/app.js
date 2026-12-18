@@ -9,8 +9,7 @@
     username: localStorage.getItem('bs_username') || null,
     avatar: null,
     hasGoogle: false,
-    hasFacebook: false,
-    oauthProviders: { google: null, facebook: null },
+    oauthProviders: { google: null },
     opponentAvatar: null,
     draftAvatar: null,
     isGuest: false,
@@ -216,7 +215,7 @@
     }
   });
 
-  // ---------------- Social OAuth (Google / Facebook) ----------------
+  // ---------------- Social OAuth (Google) ----------------
   async function loadOAuthProviders() {
     try {
       const res = await fetch(`${apiBase()}/api/auth/providers`);
@@ -224,7 +223,6 @@
       const data = await res.json();
       state.oauthProviders = {
         google: Boolean(data.google),
-        facebook: Boolean(data.facebook),
       };
     } catch {}
   }
@@ -235,9 +233,7 @@
 
     if (state.oauthProviders[provider] === false) {
       const msg =
-        provider === 'google'
-          ? 'Đăng nhập Google chưa được cấu hình trên máy chủ (cần thêm GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET).'
-          : 'Đăng nhập Facebook chưa được cấu hình trên máy chủ (cần thêm FACEBOOK_APP_ID và FACEBOOK_APP_SECRET).';
+        'Đăng nhập Google chưa được cấu hình trên máy chủ (cần thêm GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET).';
       if (errEl && !link) errEl.textContent = msg;
       toast(msg, 5000);
       return;
@@ -251,7 +247,6 @@
   }
 
   $('#btn-login-google').addEventListener('click', () => startOAuthLogin('google'));
-  $('#btn-login-facebook').addEventListener('click', () => startOAuthLogin('facebook'));
 
   $('#btn-guest').addEventListener('click', () => {
     state.token = null;
@@ -259,7 +254,6 @@
     state.username = null;
     state.avatar = null;
     state.hasGoogle = false;
-    state.hasFacebook = false;
     state.opponentAvatar = null;
     state.isGuest = true;
     state.wins = 0;
@@ -281,7 +275,6 @@
     state.username = null;
     state.avatar = null;
     state.hasGoogle = false;
-    state.hasFacebook = false;
     state.opponentAvatar = null;
     state.isGuest = false;
     state.privateRoom = null;
@@ -304,7 +297,6 @@
     state.username = data.username;
     state.avatar = data.avatar || null;
     state.hasGoogle = Boolean(data.hasGoogle);
-    state.hasFacebook = Boolean(data.hasFacebook);
     state.isGuest = false;
     state.wins = data.wins || 0;
     state.losses = data.losses || 0;
@@ -342,11 +334,9 @@
       const data = await res.json();
       state.avatar = data.avatar || null;
       state.hasGoogle = Boolean(data.hasGoogle);
-      state.hasFacebook = Boolean(data.hasFacebook);
       state.wins = data.wins || 0;
       state.losses = data.losses || 0;
       updateTopbar();
-      syncFacebookFriendsBar();
     } catch {}
   }
 
@@ -652,21 +642,6 @@
     offline: 'Ngoại tuyến',
   };
 
-  function syncFacebookFriendsBar() {
-    const syncBtn = $('#btn-sync-fb-friends');
-    const linkBtn = $('#btn-link-fb-friends');
-    if (!syncBtn || !linkBtn) return;
-
-    if (state.isGuest || !state.token) {
-      syncBtn.hidden = true;
-      linkBtn.hidden = true;
-      return;
-    }
-
-    syncBtn.hidden = !state.hasFacebook;
-    linkBtn.hidden = state.hasFacebook;
-  }
-
   function syncFriendsDockVisibility() {
     const dock = $('#friends-dock');
     const guestNote = $('#friends-guest-note');
@@ -683,7 +658,6 @@
       guestNote.hidden = true;
       authBody.hidden = false;
       onlinePill.hidden = false;
-      syncFacebookFriendsBar();
       renderFriendsPanel();
     }
   }
@@ -948,42 +922,6 @@
     } catch {
       setFriendFeedback('Không kết nối được máy chủ.', 'error');
     }
-  });
-
-  $('#btn-sync-fb-friends').addEventListener('click', async () => {
-    if (!state.token) return;
-    const btn = $('#btn-sync-fb-friends');
-    btn.disabled = true;
-    btn.textContent = 'Đang đồng bộ bạn bè Facebook...';
-    setFriendFeedback('');
-    try {
-      const res = await fetch(`${apiBase()}/api/friends/sync-facebook`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${state.token}` },
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFriendFeedback(data.error || 'Không thể đồng bộ bạn bè Facebook.', 'error');
-        if (data.code === 'FB_REAUTH_REQUIRED') {
-          toast('Phiên Facebook đã hết hạn. Đang chuyển sang kết nối lại...', 2600);
-          setTimeout(() => startOAuthLogin('facebook', { link: true }), 900);
-        }
-        return;
-      }
-      setFriendFeedback(data.message || 'Đã đồng bộ bạn bè Facebook!', 'success');
-      toast(data.message || 'Đã đồng bộ bạn bè Facebook!');
-      fetchFriends();
-    } catch {
-      setFriendFeedback('Không kết nối được máy chủ.', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '🔄 Đồng bộ bạn bè Facebook';
-    }
-  });
-
-  $('#btn-link-fb-friends').addEventListener('click', () => {
-    if (!state.token) return;
-    startOAuthLogin('facebook', { link: true });
   });
 
   async function respondFriendRequest(friendshipId, accept) {
@@ -2329,7 +2267,6 @@
       token: params.get('oauth_token'),
       provider: params.get('oauth_provider'),
       linked: params.get('oauth_linked') === '1',
-      fbSynced: Number(params.get('fb_synced') || 0),
       error: params.get('oauth_error'),
     };
   }
@@ -2357,7 +2294,6 @@
           state.username = data.username;
           state.avatar = data.avatar || null;
           state.hasGoogle = Boolean(data.hasGoogle);
-          state.hasFacebook = Boolean(data.hasFacebook);
           state.wins = data.wins;
           state.losses = data.losses;
           localStorage.setItem('bs_username', data.username);
@@ -2368,14 +2304,10 @@
           showScreen('screen-lobby');
 
           if (oauth && oauth.token) {
-            const providerLabel = oauth.provider === 'facebook' ? 'Facebook' : 'Google';
             if (oauth.linked) {
-              const extra = oauth.fbSynced > 0 ? ` Tự động kết bạn với ${oauth.fbSynced} bạn Facebook!` : '';
-              toast(`Đã liên kết ${providerLabel} thành công!${extra}`, 4500);
-            } else if (oauth.fbSynced > 0) {
-              toast(`Đăng nhập ${providerLabel} thành công! Đã tự động kết bạn với ${oauth.fbSynced} bạn Facebook.`, 4500);
+              toast('Đã liên kết Google thành công!', 4500);
             } else {
-              toast(`Đăng nhập bằng ${providerLabel} thành công!`);
+              toast('Đăng nhập bằng Google thành công!');
             }
           }
         })

@@ -193,7 +193,7 @@ function leaveAnyPrivateLobby(socket, { notifyOther = true } = {}) {
   }
 }
 
-// ---- Legal pages (/privacy, /terms) for Google & Facebook OAuth ----
+// ---- Legal pages (/privacy, /terms) for Google OAuth ----
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -345,7 +345,6 @@ app.get('/privacy', (req, res) => {
         <ul>
           <li><strong>Tài khoản đăng ký trực tiếp:</strong> tên đăng nhập, mật khẩu (được mã hóa một chiều bằng bcrypt), ảnh đại diện bạn tự chọn và số trận thắng/thua.</li>
           <li><strong>Đăng nhập bằng Google:</strong> mã định danh Google (Google ID), tên hiển thị, địa chỉ email và ảnh đại diện cơ bản (phạm vi <code>openid email profile</code>).</li>
-          <li><strong>Đăng nhập bằng Facebook:</strong> mã định danh Facebook (Facebook ID), tên hiển thị, ảnh đại diện và danh sách bạn bè Facebook <em>cùng sử dụng trò chơi này</em> khi bạn cấp quyền <code>public_profile</code> và <code>user_friends</code>.</li>
           <li><strong>Dữ liệu trò chơi:</strong> danh sách bạn bè trong game và thống kê thắng/thua.</li>
         </ul>
 
@@ -361,7 +360,7 @@ app.get('/privacy', (req, res) => {
 
         <h2>4. Thu hồi quyền và yêu cầu xóa dữ liệu (Data Deletion)</h2>
         <ul>
-          <li>Bạn có thể thu hồi quyền truy cập của ứng dụng bất cứ lúc nào trong phần cài đặt tài khoản <strong>Google</strong> (Security &rarr; Third-party apps) hoặc <strong>Facebook</strong> (Settings &rarr; Apps and Websites).</li>
+          <li>Bạn có thể thu hồi quyền truy cập của ứng dụng bất cứ lúc nào trong phần cài đặt tài khoản <strong>Google</strong> (Security &rarr; Third-party apps).</li>
           <li>Để yêu cầu xóa vĩnh viễn tài khoản và toàn bộ dữ liệu liên quan khỏi hệ thống của chúng tôi, vui lòng liên hệ ${contactLine} kèm tên đăng nhập hoặc email/ID đã dùng để đăng nhập. Yêu cầu sẽ được xử lý trong vòng 7 ngày làm việc.</li>
         </ul>
       `,
@@ -380,7 +379,7 @@ app.get('/terms', (req, res) => {
         <p>Khi truy cập và chơi <strong>HẢI CHIẾN.io</strong>, bạn đồng ý tuân thủ các điều khoản sử dụng dưới đây.</p>
 
         <h2>1. Mục đích dịch vụ</h2>
-        <p>HẢI CHIẾN.io là trò chơi bắn thuyền trực tuyến miễn phí phục vụ nhu cầu giải trí. Bạn có thể chơi với tư cách khách hoặc đăng nhập bằng tài khoản tạo trực tiếp, Google hoặc Facebook để lưu chiến tích và kết bạn.</p>
+        <p>HẢI CHIẾN.io là trò chơi bắn thuyền trực tuyến miễn phí phục vụ nhu cầu giải trí. Bạn có thể chơi với tư cách khách hoặc đăng nhập bằng tài khoản tạo trực tiếp hoặc Google để lưu chiến tích và kết bạn.</p>
 
         <h2>2. Tài khoản người chơi</h2>
         <ul>
@@ -411,7 +410,7 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-app.use('/api/auth', createOAuthRouter({ emitToUser }));
+app.use('/api/auth', createOAuthRouter());
 app.use('/api', createAuthRouter({ onAvatarUpdated: handleAvatarUpdated, onUsernameUpdated: handleUsernameUpdated }));
 app.use('/api/friends', createFriendsRouter({ getUserPresence, emitToUser }));
 app.use(express.static(path.join(__dirname, '..', 'public')));

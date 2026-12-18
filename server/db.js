@@ -96,9 +96,7 @@ async function init() {
         password_hash TEXT NOT NULL DEFAULT '',
         avatar TEXT,
         google_id VARCHAR(128),
-        facebook_id VARCHAR(128),
         email VARCHAR(255),
-        facebook_access_token TEXT,
         wins INTEGER NOT NULL DEFAULT 0,
         losses INTEGER NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -106,16 +104,10 @@ async function init() {
     `);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id VARCHAR(128)`);
-    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS facebook_id VARCHAR(128)`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255)`);
-    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS facebook_access_token TEXT`);
     await pool.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
       ON users(google_id) WHERE google_id IS NOT NULL
-    `);
-    await pool.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_users_facebook_id
-      ON users(facebook_id) WHERE facebook_id IS NOT NULL
     `);
     await pool.query(`
       CREATE TABLE IF NOT EXISTS friendships (
@@ -153,7 +145,7 @@ async function healthCheck() {
 // ---- Users ----
 
 const USER_SELECT_COLS =
-  'id, username, password_hash, avatar, google_id, facebook_id, email, facebook_access_token, wins, losses, created_at';
+  'id, username, password_hash, avatar, google_id, email, wins, losses, created_at';
 
 function normalizeUserRecord(u) {
   if (!u) return null;
@@ -161,15 +153,13 @@ function normalizeUserRecord(u) {
     ...u,
     avatar: u.avatar || null,
     google_id: u.google_id || null,
-    facebook_id: u.facebook_id || null,
     email: u.email || null,
-    facebook_access_token: u.facebook_access_token || null,
   };
 }
 
 const MAX_USERNAME_LENGTH = 32;
 
-function makeBaseUsername(displayName, email, provider) {
+function makeBaseUsername(displayName, email) {
   let raw = (displayName || '').trim();
   if (!raw && email) {
     raw = String(email).split('@')[0] || '';
@@ -185,7 +175,7 @@ function makeBaseUsername(displayName, email, provider) {
 
   let base = ascii.slice(0, MAX_USERNAME_LENGTH).replace(/_+$/, '');
   if (base.length < 3) {
-    base = provider === 'facebook' ? 'fb_player' : 'gg_player';
+    base = 'gg_player';
   }
   return base;
 }
@@ -238,23 +228,6 @@ async function getUserByGoogleId(googleId) {
   return normalizeUserRecord(user || null);
 }
 
-async function getUserByFacebookId(facebookId) {
-  const fid = String(facebookId || '').trim();
-  if (!fid) return null;
-
-  if (usePostgres) {
-    const { rows } = await pool.query(
-      `SELECT ${USER_SELECT_COLS} FROM users WHERE facebook_id = $1`,
-      [fid]
-    );
-    return normalizeUserRecord(rows[0] || null);
-  }
-
-  const data = loadJson();
-  const user = data.users.find((u) => u.facebook_id === fid);
-  return normalizeUserRecord(user || null);
-}
-
 async function createUser(username, passwordHash) {
   if (usePostgres) {
     try {
@@ -287,9 +260,7 @@ async function createUser(username, passwordHash) {
     password_hash: passwordHash,
     avatar: null,
     google_id: null,
-    facebook_id: null,
     email: null,
-    facebook_access_token: null,
     wins: 0,
     losses: 0,
     created_at: new Date().toISOString(),
@@ -305,33 +276,26 @@ async function findOrCreateOAuthUser({
   displayName,
   email,
   avatar,
-  facebookAccessToken,
 }) {
   const pid = String(providerId || '').trim();
-  if (!pid || (provider !== 'google' && provider !== 'facebook')) {
+  if (!pid || provider !== 'google') {
     throw new Error('Invalid OAuth provider');
   }
   const normalizedEmail = email ? String(email).trim().toLowerCase() : null;
-  const existing =
-    provider === 'google' ? await getUserByGoogleId(pid) : await getUserByFacebookId(pid);
+  const existing = await getUserByGoogleId(pid);
 
   if (existing) {
     const nextAvatar = existing.avatar || avatar || null;
     const nextEmail = existing.email || normalizedEmail || null;
-    const nextFbToken =
-      provider === 'facebook' && facebookAccessToken
-        ? facebookAccessToken
-        : existing.facebook_access_token || null;
 
     if (usePostgres) {
       const { rows } = await pool.query(
         `UPDATE users
          SET avatar = $2,
-             email = $3,
-             facebook_access_token = $4
+             email = $3
          WHERE id = $1
          RETURNING ${USER_SELECT_COLS}`,
-        [existing.id, nextAvatar, nextEmail, nextFbToken]
+        [existing.id, nextAvatar, nextEmail]
       );
       return { user: normalizeUserRecord(rows[0]), isNew: false };
     }
@@ -341,14 +305,13 @@ async function findOrCreateOAuthUser({
     if (u) {
       u.avatar = nextAvatar;
       u.email = nextEmail;
-      u.facebook_access_token = nextFbToken;
       saveJson(data);
       return { user: normalizeUserRecord(u), isNew: false };
     }
     return { user: existing, isNew: false };
   }
 
-  const base = makeBaseUsername(displayName, normalizedEmail, provider);
+  const base = makeBaseUsername(displayName, normalizedEmail);
 
   if (usePostgres) {
     for (let attempt = 0; attempt < 20; attempt++) {
@@ -357,24 +320,16 @@ async function findOrCreateOAuthUser({
       const candidate = (trimmedBase + suffix).slice(0, MAX_USERNAME_LENGTH);
       try {
         const { rows } = await pool.query(
-          `INSERT INTO users (username, password_hash, avatar, google_id, facebook_id, email, facebook_access_token)
-           VALUES ($1, '', $2, $3, $4, $5, $6)
+          `INSERT INTO users (username, password_hash, avatar, google_id, email)
+           VALUES ($1, '', $2, $3, $4)
            RETURNING ${USER_SELECT_COLS}`,
-          [
-            candidate,
-            avatar || null,
-            provider === 'google' ? pid : null,
-            provider === 'facebook' ? pid : null,
-            normalizedEmail,
-            provider === 'facebook' ? facebookAccessToken || null : null,
-          ]
+          [candidate, avatar || null, pid, normalizedEmail]
         );
         return { user: normalizeUserRecord(rows[0]), isNew: true };
       } catch (err) {
         if (err && err.code === '23505') {
           // If providerId raced, return that user; otherwise retry with a new username suffix
-          const raced =
-            provider === 'google' ? await getUserByGoogleId(pid) : await getUserByFacebookId(pid);
+          const raced = await getUserByGoogleId(pid);
           if (raced) return { user: raced, isNew: false };
           continue;
         }
@@ -400,10 +355,8 @@ async function findOrCreateOAuthUser({
     username: candidate,
     password_hash: '',
     avatar: avatar || null,
-    google_id: provider === 'google' ? pid : null,
-    facebook_id: provider === 'facebook' ? pid : null,
+    google_id: pid,
     email: normalizedEmail,
-    facebook_access_token: provider === 'facebook' ? facebookAccessToken || null : null,
     wins: 0,
     losses: 0,
     created_at: new Date().toISOString(),
@@ -419,14 +372,12 @@ async function linkOAuthToUser({
   providerId,
   email,
   avatar,
-  facebookAccessToken,
 }) {
   const uid = Number(userId);
   const pid = String(providerId || '').trim();
-  if (!Number.isInteger(uid) || uid <= 0 || !pid) return null;
+  if (!Number.isInteger(uid) || uid <= 0 || !pid || provider !== 'google') return null;
 
-  const owner =
-    provider === 'google' ? await getUserByGoogleId(pid) : await getUserByFacebookId(pid);
+  const owner = await getUserByGoogleId(pid);
   if (owner && owner.id !== uid) {
     const err = new Error('OAuth account already linked to another user');
     err.code = 'OAUTH_ALREADY_LINKED';
@@ -438,24 +389,16 @@ async function linkOAuthToUser({
 
   const nextAvatar = current.avatar || avatar || null;
   const nextEmail = current.email || (email ? String(email).trim().toLowerCase() : null);
-  const nextGoogleId = provider === 'google' ? pid : current.google_id;
-  const nextFacebookId = provider === 'facebook' ? pid : current.facebook_id;
-  const nextFbToken =
-    provider === 'facebook' && facebookAccessToken
-      ? facebookAccessToken
-      : current.facebook_access_token;
 
   if (usePostgres) {
     const { rows } = await pool.query(
       `UPDATE users
        SET avatar = $2,
            email = $3,
-           google_id = $4,
-           facebook_id = $5,
-           facebook_access_token = $6
+           google_id = $4
        WHERE id = $1
        RETURNING ${USER_SELECT_COLS}`,
-      [uid, nextAvatar, nextEmail, nextGoogleId, nextFacebookId, nextFbToken]
+      [uid, nextAvatar, nextEmail, pid]
     );
     return normalizeUserRecord(rows[0] || null);
   }
@@ -465,124 +408,9 @@ async function linkOAuthToUser({
   if (!u) return null;
   u.avatar = nextAvatar;
   u.email = nextEmail;
-  u.google_id = nextGoogleId;
-  u.facebook_id = nextFacebookId;
-  u.facebook_access_token = nextFbToken;
+  u.google_id = pid;
   saveJson(data);
   return normalizeUserRecord(u);
-}
-
-async function getUsersByFacebookIds(facebookIds) {
-  const ids = Array.from(
-    new Set(
-      (Array.isArray(facebookIds) ? facebookIds : [])
-        .map((x) => String(x || '').trim())
-        .filter(Boolean)
-    )
-  );
-  if (ids.length === 0) return [];
-
-  if (usePostgres) {
-    const { rows } = await pool.query(
-      `SELECT id, username, avatar, facebook_id FROM users WHERE facebook_id = ANY($1::text[])`,
-      [ids]
-    );
-    return rows;
-  }
-
-  const idSet = new Set(ids);
-  const data = loadJson();
-  return data.users
-    .filter((u) => u.facebook_id && idSet.has(u.facebook_id))
-    .map((u) => ({ id: u.id, username: u.username, avatar: u.avatar || null, facebook_id: u.facebook_id }));
-}
-
-async function ensureAcceptedFriendship(userAId, userBId) {
-  const a = Number(userAId);
-  const b = Number(userBId);
-  if (!Number.isInteger(a) || !Number.isInteger(b) || a <= 0 || b <= 0 || a === b) {
-    return { changed: false };
-  }
-
-  const existing = await getFriendshipBetween(a, b);
-  if (existing) {
-    if (existing.status === 'accepted') {
-      return { changed: false, friendship: existing };
-    }
-    if (usePostgres) {
-      const { rows } = await pool.query(
-        `UPDATE friendships SET status = 'accepted' WHERE id = $1
-         RETURNING id, requester_id, addressee_id, status, created_at`,
-        [existing.id]
-      );
-      return { changed: true, friendship: rows[0] };
-    }
-    const data = loadJson();
-    const f = data.friendships.find((item) => item.id === existing.id);
-    if (f) {
-      f.status = 'accepted';
-      saveJson(data);
-      return { changed: true, friendship: f };
-    }
-    return { changed: false };
-  }
-
-  if (usePostgres) {
-    try {
-      const { rows } = await pool.query(
-        `INSERT INTO friendships (requester_id, addressee_id, status)
-         VALUES ($1, $2, 'accepted')
-         RETURNING id, requester_id, addressee_id, status, created_at`,
-        [a, b]
-      );
-      return { changed: true, friendship: rows[0] };
-    } catch (err) {
-      if (err && err.code === '23505') {
-        const raced = await getFriendshipBetween(a, b);
-        if (raced && raced.status !== 'accepted') {
-          await pool.query(`UPDATE friendships SET status = 'accepted' WHERE id = $1`, [raced.id]);
-          return { changed: true, friendship: raced };
-        }
-        return { changed: false };
-      }
-      throw err;
-    }
-  }
-
-  const data = loadJson();
-  const friendship = {
-    id: data.nextFriendshipId++,
-    requester_id: a,
-    addressee_id: b,
-    status: 'accepted',
-    created_at: new Date().toISOString(),
-  };
-  data.friendships.push(friendship);
-  saveJson(data);
-  return { changed: true, friendship };
-}
-
-async function syncFacebookFriendsForUser(userId, facebookFriendIds) {
-  const uid = Number(userId);
-  if (!Number.isInteger(uid) || uid <= 0) {
-    return { matchedCount: 0, addedFriendIds: [] };
-  }
-
-  const matched = await getUsersByFacebookIds(facebookFriendIds);
-  const others = matched.filter((u) => u.id !== uid);
-  const addedFriendIds = [];
-
-  for (const other of others) {
-    const res = await ensureAcceptedFriendship(uid, other.id);
-    if (res.changed) {
-      addedFriendIds.push(other.id);
-    }
-  }
-
-  return {
-    matchedCount: others.length,
-    addedFriendIds,
-  };
 }
 
 async function updateUserAvatar(id, avatar) {
@@ -965,13 +793,9 @@ module.exports = {
   getUserByUsername,
   getUserById,
   getUserByGoogleId,
-  getUserByFacebookId,
   createUser,
   findOrCreateOAuthUser,
   linkOAuthToUser,
-  getUsersByFacebookIds,
-  ensureAcceptedFriendship,
-  syncFacebookFriendsForUser,
   updateUserAvatar,
   updateUsername,
   incrementWins,

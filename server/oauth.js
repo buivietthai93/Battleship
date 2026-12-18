@@ -12,9 +12,6 @@ function getOAuthConfig() {
   return {
     googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
     googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
-    facebookAppId: (process.env.FACEBOOK_APP_ID || '').trim(),
-    facebookAppSecret: (process.env.FACEBOOK_APP_SECRET || '').trim(),
-    facebookGraphVersion: (process.env.FACEBOOK_GRAPH_VERSION || 'v19.0').trim(),
     publicBaseUrl: (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, ''),
   };
 }
@@ -23,7 +20,6 @@ function getProvidersStatus() {
   const cfg = getOAuthConfig();
   return {
     google: Boolean(cfg.googleClientId && cfg.googleClientSecret),
-    facebook: Boolean(cfg.facebookAppId && cfg.facebookAppSecret),
   };
 }
 
@@ -156,83 +152,7 @@ async function fetchAvatarAsDataUrl(imageUrl) {
   }
 }
 
-async function fetchFacebookFriendIds(accessToken) {
-  const cfg = getOAuthConfig();
-  const ids = [];
-  let nextUrl =
-    `https://graph.facebook.com/${cfg.facebookGraphVersion}/me/friends` +
-    `?fields=id&limit=100&access_token=${encodeURIComponent(accessToken)}`;
-
-  for (let page = 0; page < 10 && nextUrl; page++) {
-    const res = await fetch(nextUrl);
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      const code = data && data.error ? data.error.code : null;
-      const err = new Error((data && data.error && data.error.message) || 'Facebook Graph API error');
-      if (code === 190 || code === 102) {
-        err.code = 'FB_TOKEN_INVALID';
-      }
-      throw err;
-    }
-
-    if (Array.isArray(data.data)) {
-      for (const item of data.data) {
-        if (item && item.id) ids.push(String(item.id));
-      }
-    }
-    nextUrl = data.paging && data.paging.next ? data.paging.next : null;
-  }
-
-  return ids;
-}
-
-async function syncFacebookFriendsForUserId(userId, { emitToUser, accessTokenOverride } = {}) {
-  const user = await db.getUserById(userId);
-  if (!user) {
-    return { ok: false, code: 'USER_NOT_FOUND', error: 'Tài khoản không tồn tại.' };
-  }
-
-  const token = accessTokenOverride || user.facebook_access_token;
-  if (!user.facebook_id || !token) {
-    return {
-      ok: false,
-      code: 'FB_NOT_LINKED',
-      error: 'Tài khoản chưa liên kết Facebook hoặc cần đăng nhập lại bằng Facebook.',
-    };
-  }
-
-  let fbFriendIds;
-  try {
-    fbFriendIds = await fetchFacebookFriendIds(token);
-  } catch (err) {
-    if (err && err.code === 'FB_TOKEN_INVALID') {
-      return {
-        ok: false,
-        code: 'FB_REAUTH_REQUIRED',
-        error: 'Phiên kết nối Facebook đã hết hạn. Vui lòng đăng nhập lại bằng Facebook.',
-      };
-    }
-    throw err;
-  }
-
-  const { matchedCount, addedFriendIds } = await db.syncFacebookFriendsForUser(user.id, fbFriendIds);
-
-  if (typeof emitToUser === 'function' && addedFriendIds.length > 0) {
-    emitToUser(user.id, 'friends_updated');
-    for (const fid of addedFriendIds) {
-      emitToUser(fid, 'friends_updated');
-      emitToUser(fid, 'friend_accepted', { username: user.username });
-    }
-  }
-
-  return {
-    ok: true,
-    matchedCount,
-    addedCount: addedFriendIds.length,
-  };
-}
-
-function createOAuthRouter({ emitToUser } = {}) {
+function createOAuthRouter() {
   const router = express.Router();
 
   // GET /api/auth/providers — tells frontend which OAuth providers are configured
@@ -361,154 +281,10 @@ function createOAuthRouter({ emitToUser } = {}) {
     }
   });
 
-  // ---- Facebook OAuth 2.0 + Friends Sync ----
-  router.get('/facebook', (req, res) => {
-    const cfg = getOAuthConfig();
-    if (!cfg.facebookAppId || !cfg.facebookAppSecret) {
-      return redirectWithHash(res, {
-        oauth_error:
-          'Đăng nhập Facebook chưa được cấu hình trên máy chủ (thiếu FACEBOOK_APP_ID / FACEBOOK_APP_SECRET).',
-      });
-    }
-
-    const nonce = crypto.randomBytes(16).toString('hex');
-    const linkUserId = extractLinkUserId(req);
-    const state = signOAuthState({ provider: 'facebook', nonce, linkUserId });
-    setStateCookie(res, nonce, req);
-
-    const redirectUri = `${getBaseUrl(req)}/api/auth/facebook/callback`;
-    const params = new URLSearchParams({
-      client_id: cfg.facebookAppId,
-      redirect_uri: redirectUri,
-      response_type: 'code',
-      scope: 'public_profile,user_friends',
-      state,
-    });
-
-    res.redirect(
-      `https://www.facebook.com/${cfg.facebookGraphVersion}/dialog/oauth?${params.toString()}`
-    );
-  });
-
-  router.get('/facebook/callback', async (req, res) => {
-    clearStateCookie(res, req);
-
-    if (req.query.error) {
-      return redirectWithHash(res, { oauth_error: 'Bạn đã hủy đăng nhập bằng Facebook.' });
-    }
-
-    const statePayload = verifyOAuthState(req, 'facebook');
-    const code = typeof req.query.code === 'string' ? req.query.code : '';
-    if (!statePayload || !code) {
-      return redirectWithHash(res, {
-        oauth_error: 'Phiên đăng nhập Facebook không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
-      });
-    }
-
-    const cfg = getOAuthConfig();
-    const redirectUri = `${getBaseUrl(req)}/api/auth/facebook/callback`;
-
-    try {
-      const tokenParams = new URLSearchParams({
-        client_id: cfg.facebookAppId,
-        client_secret: cfg.facebookAppSecret,
-        redirect_uri: redirectUri,
-        code,
-      });
-      const tokenRes = await fetch(
-        `https://graph.facebook.com/${cfg.facebookGraphVersion}/oauth/access_token?${tokenParams.toString()}`
-      );
-      const tokenData = await tokenRes.json();
-      if (!tokenRes.ok || !tokenData.access_token) {
-        console.error('[OAUTH] Facebook token exchange failed:', tokenData);
-        return redirectWithHash(res, { oauth_error: 'Không xác thực được tài khoản Facebook.' });
-      }
-
-      const fbAccessToken = tokenData.access_token;
-      const profileRes = await fetch(
-        `https://graph.facebook.com/${cfg.facebookGraphVersion}/me` +
-          `?fields=id,name,picture.width(200).height(200)&access_token=${encodeURIComponent(fbAccessToken)}`
-      );
-      const profile = await profileRes.json();
-      if (!profileRes.ok || !profile.id) {
-        console.error('[OAUTH] Facebook /me failed:', profile);
-        return redirectWithHash(res, { oauth_error: 'Không lấy được thông tin tài khoản Facebook.' });
-      }
-
-      const picUrl = profile.picture && profile.picture.data ? profile.picture.data.url : null;
-      const avatarDataUrl = await fetchAvatarAsDataUrl(picUrl);
-
-      let user;
-      if (statePayload.linkUserId) {
-        user = await db.linkOAuthToUser({
-          userId: statePayload.linkUserId,
-          provider: 'facebook',
-          providerId: profile.id,
-          email: null,
-          avatar: avatarDataUrl,
-          facebookAccessToken: fbAccessToken,
-        });
-      } else {
-        const result = await db.findOrCreateOAuthUser({
-          provider: 'facebook',
-          providerId: profile.id,
-          displayName: profile.name || '',
-          email: null,
-          avatar: avatarDataUrl,
-          facebookAccessToken: fbAccessToken,
-        });
-        user = result.user;
-      }
-
-      if (!user) {
-        return redirectWithHash(res, { oauth_error: 'Không tìm thấy tài khoản để liên kết.' });
-      }
-
-      // Auto-sync mutual Facebook friends who also play this game
-      let fbSynced = 0;
-      let fbMatched = 0;
-      try {
-        const syncRes = await syncFacebookFriendsForUserId(user.id, {
-          emitToUser,
-          accessTokenOverride: fbAccessToken,
-        });
-        if (syncRes.ok) {
-          fbSynced = syncRes.addedCount || 0;
-          fbMatched = syncRes.matchedCount || 0;
-        }
-      } catch (syncErr) {
-        console.error('[OAUTH] Không thể đồng bộ bạn bè Facebook lúc đăng nhập:', syncErr.message);
-      }
-
-      const appToken = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, {
-        expiresIn: '30d',
-      });
-
-      return redirectWithHash(res, {
-        oauth_token: appToken,
-        oauth_provider: 'facebook',
-        oauth_linked: statePayload.linkUserId ? '1' : '',
-        fb_synced: fbSynced > 0 ? String(fbSynced) : '',
-        fb_matched: fbMatched > 0 ? String(fbMatched) : '',
-      });
-    } catch (err) {
-      if (err && err.code === 'OAUTH_ALREADY_LINKED') {
-        return redirectWithHash(res, {
-          oauth_error: 'Tài khoản Facebook này đã được liên kết với người chơi khác.',
-        });
-      }
-      console.error('[OAUTH] Lỗi đăng nhập Facebook:', err);
-      return redirectWithHash(res, {
-        oauth_error: 'Có lỗi xảy ra khi đăng nhập bằng Facebook. Vui lòng thử lại.',
-      });
-    }
-  });
-
   return router;
 }
 
 module.exports = {
   createOAuthRouter,
   getProvidersStatus,
-  syncFacebookFriendsForUserId,
 };
