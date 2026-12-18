@@ -19,7 +19,7 @@
   --sunk: #c22b2b;
   --peg: #f4f6f7;          /* chốt trắng */
   --peg-edge: #b9c4ca;
-  --font-display: 'Staatliches', sans-serif;
+  --font-display: 'Oswald', 'IBM Plex Sans', sans-serif;
   --font-body: 'IBM Plex Sans', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
   --radius: 4px;
@@ -91,8 +91,10 @@ button, input {
 
 .brand-name {
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 26px;
   letter-spacing: 1.5px;
+  text-transform: uppercase;
   color: var(--foam);
 }
 
@@ -188,6 +190,7 @@ button, input {
   overflow: hidden;
   flex-shrink: 0;
   font-family: var(--font-display);
+  font-weight: 700;
   color: #fff;
   background: linear-gradient(145deg, #3c8ed6, #2463a1);
   box-shadow: 0 3px 8px rgba(36, 99, 161, 0.28);
@@ -304,8 +307,10 @@ main {
 
 .section-title {
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 32px;
   letter-spacing: 1px;
+  text-transform: uppercase;
   margin: 0 0 6px;
 }
 
@@ -316,9 +321,11 @@ main {
 
 .headline {
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 34px;
   line-height: 1.15;
   letter-spacing: 0.5px;
+  text-transform: uppercase;
   margin: 8px 0 10px;
 }
 
@@ -884,8 +891,10 @@ main {
 
 .turn-indicator {
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 22px;
   letter-spacing: 1px;
+  text-transform: uppercase;
   padding: 8px 26px;
   border-radius: 4px;
   border: none;
@@ -964,8 +973,10 @@ main {
 /* Thanh tiêu đề gradient cam như ảnh mẫu */
 .board-title {
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 17px;
   letter-spacing: 1.2px;
+  text-transform: uppercase;
   margin: 0 0 10px;
   color: #fff;
   text-align: center;
@@ -1801,6 +1812,7 @@ main {
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 30px;
   color: #fff;
   background: linear-gradient(145deg, #3c8ed6, #2463a1);
@@ -1879,8 +1891,10 @@ main {
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 24px;
   letter-spacing: 1px;
+  text-transform: uppercase;
   color: #fff;
   background: linear-gradient(180deg, var(--brass), var(--brass-2));
   box-shadow: 0 6px 16px rgba(232, 105, 15, 0.35);
@@ -1940,8 +1954,10 @@ main {
 .modal-title {
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 24px;
   letter-spacing: 0.8px;
+  text-transform: uppercase;
   color: var(--foam);
 }
 
