@@ -3,197 +3,496 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>HẢI CHIẾN.io — Bắn thuyền trực tuyến | from draken2kruoi</title>
+<title>HẢI CHIẾN.IO — Bắn thuyền trực tuyến | from draken2kruoi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-<div class="scanlines"></div>
+<div class="bg-grid" aria-hidden="true"></div>
 
 <header class="topbar">
-  <div class="brand">
-    <span class="brand-mark">⚓</span>
-    <span class="brand-name">HẢI CHIẾN<span class="brand-io">.io</span></span>
-    <span class="brand-by">from draken2kruoi</span>
-  </div>
-  <div class="topbar-user" id="topbar-user" hidden>
-    <button type="button" class="topbar-avatar-btn" id="btn-open-avatar" title="Đổi ảnh đại diện" aria-label="Đổi ảnh đại diện">
-      <span class="avatar-circle topbar-avatar" id="topbar-avatar">⚓</span>
-      <span class="topbar-avatar-edit" aria-hidden="true">✎</span>
-    </button>
-    <div class="topbar-user-meta">
-      <span class="user-name" id="user-name-display"></span>
-      <span class="user-stats" id="user-stats-display"></span>
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+          <circle cx="14" cy="14" r="11.5" stroke="#20D3A8" stroke-width="1.6" stroke-opacity="0.85"/>
+          <circle cx="14" cy="14" r="6.5" stroke="#20D3A8" stroke-width="1.2" stroke-opacity="0.45"/>
+          <path d="M14 2.5V25.5M2.5 14H25.5" stroke="#20D3A8" stroke-width="1.1" stroke-opacity="0.35"/>
+          <path d="M14 14L22.5 6.5A11.5 11.5 0 0 1 25.5 14Z" fill="#20D3A8" fill-opacity="0.28"/>
+          <circle cx="14" cy="14" r="2.2" fill="#20D3A8"/>
+        </svg>
+      </span>
+      <span class="brand-name">HẢI CHIẾN<span class="brand-io">.IO</span></span>
     </div>
-    <button class="btn-ghost" id="btn-logout">Đăng xuất</button>
+
+    <div class="topbar-right">
+      <span class="topbar-credit" id="topbar-credit">from draken2kruoi</span>
+
+      <div class="topbar-user" id="topbar-user" hidden>
+        <button type="button" class="user-pill" id="btn-open-avatar" title="Đổi tên &amp; ảnh đại diện" aria-label="Hồ sơ người chơi">
+          <span class="avatar-circle topbar-avatar" id="topbar-avatar">D</span>
+          <span class="user-name" id="user-name-display"></span>
+          <span class="user-stats" id="user-stats-display">0T · 0B</span>
+        </button>
+        <button type="button" class="btn-logout" id="btn-logout">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          <span>Đăng xuất</span>
+        </button>
+      </div>
+
+      <div class="topbar-matchup" id="topbar-matchup" hidden>
+        <span class="avatar-circle avatar-xs" id="battle-self-avatar">D</span>
+        <span class="matchup-name" id="battle-self-name">Bạn</span>
+        <span class="matchup-vs">VS</span>
+        <strong class="matchup-name" id="battle-opponent-name">Máy (AI)</strong>
+        <span class="avatar-circle avatar-xs opponent" id="battle-opponent-avatar">🤖</span>
+      </div>
+    </div>
   </div>
 </header>
 
 <main>
 
-  <!-- ===================== AUTH SCREEN ===================== -->
+  <!-- ===================== PAGE 1: AUTH SCREEN ===================== -->
   <section id="screen-auth" class="screen active">
-    <div class="panel auth-panel">
-      <div class="sonar-hero" aria-hidden="true">
-        <div class="sonar-sweep"></div>
-        <div class="sonar-ring r1"></div>
-        <div class="sonar-ring r2"></div>
-        <div class="sonar-ring r3"></div>
-        <div class="sonar-blip b1"></div>
-        <div class="sonar-blip b2"></div>
-        <div class="sonar-blip b3"></div>
-      </div>
-
-      <h1 class="headline">Điều khiển hạm đội.<br>Đánh chìm đối thủ.</h1>
-      <p class="subhead">Bắn thuyền trực tuyến 1&nbsp;chọi&nbsp;1, thời gian thực. Tạo tài khoản để lưu chiến tích.</p>
-      <p class="credit-line">from draken2kruoi</p>
-
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="login">Đăng nhập</button>
-        <button class="tab-btn" data-tab="register">Tạo tài khoản</button>
-      </div>
-
-      <form id="form-login" class="auth-form">
-        <label>Tên đăng nhập
-          <input type="text" id="login-username" autocomplete="username" maxlength="32" required />
-        </label>
-        <label>Mật khẩu
-          <input type="password" id="login-password" autocomplete="current-password" required />
-        </label>
-        <p class="form-error" id="login-error"></p>
-        <button type="submit" class="btn-primary">Vào game</button>
-      </form>
-
-      <form id="form-register" class="auth-form" hidden>
-        <label>Tên đăng nhập
-          <input type="text" id="register-username" autocomplete="username" minlength="3" maxlength="32" required />
-        </label>
-        <label>Mật khẩu
-          <input type="password" id="register-password" autocomplete="new-password" minlength="4" required />
-        </label>
-        <p class="form-error" id="register-error"></p>
-        <button type="submit" class="btn-primary">Tạo tài khoản &amp; vào game</button>
-      </form>
-
-      <div class="divider"><span>hoặc đăng nhập nhanh</span></div>
-      <div class="oauth-actions">
-        <button type="button" class="btn-oauth btn-google" id="btn-login-google">
-          <span class="oauth-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-              <path d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
-              <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/>
-              <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
-              <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
-            </svg>
-          </span>
-          <span>Đăng nhập bằng Google</span>
-        </button>
-      </div>
-      <p class="form-error oauth-error" id="oauth-error"></p>
-
-      <div class="divider"><span>hoặc</span></div>
-      <button class="btn-ghost btn-full" id="btn-guest">Chơi thử với tư cách khách</button>
+    <div class="auth-ambient-radar" aria-hidden="true">
+      <div class="ambient-ring ar1"></div>
+      <div class="ambient-ring ar2"></div>
+      <div class="ambient-ring ar3"></div>
+      <div class="ambient-sweep"></div>
+      <span class="ambient-blip"></span>
     </div>
-  </section>
 
-  <!-- ===================== LOBBY SCREEN ===================== -->
-  <section id="screen-lobby" class="screen">
-    <div class="panel lobby-panel">
-      <h2 class="section-title">Phòng chờ chỉ huy</h2>
-      <p class="lobby-sub">Sẵn sàng ra khơi khi bạn đã tập hợp đủ can đảm.</p>
+    <div class="auth-layout">
+      <div class="auth-hero">
+        <div class="eyebrow-row">
+          <span class="live-dot"></span>
+          <span>TRỰC TUYẾN · 1 VS 1 · THỜI GIAN THỰC</span>
+        </div>
 
-      <div id="lobby-idle">
-        <button class="btn-primary btn-lg" id="btn-find-match">Tìm trận đối kháng</button>
-        <button class="btn-ghost btn-full" id="btn-play-ai">Chơi với máy</button>
+        <h1 class="hero-headline">
+          ĐIỀU KHIỂN HẠM ĐỘI.<br>
+          <span class="text-orange">ĐÁNH CHÌM</span> ĐỐI THỦ.
+        </h1>
 
-        <div class="divider"><span>hoặc chơi với bạn bè</span></div>
+        <p class="hero-sub">
+          Bắn thuyền trực tuyến 1&nbsp;chọi&nbsp;1, thời gian thực. Tạo tài khoản để lưu chiến tích và thách đấu bạn bè.
+        </p>
 
-        <div class="room-actions">
-          <button class="btn-ghost btn-full" id="btn-create-room">Tạo phòng riêng</button>
-          <div class="join-room-row">
-            <input type="text" id="join-room-code" placeholder="Nhập mã phòng" maxlength="5" />
-            <button class="btn-ghost" id="btn-join-room">Vào phòng</button>
+        <div class="hero-steps">
+          <div class="hero-step">
+            <div class="step-num">01</div>
+            <div class="step-title">Bố trí hạm đội</div>
+            <div class="step-desc">Xếp 5 tàu lên hải đồ 10×10.</div>
+          </div>
+          <div class="hero-step">
+            <div class="step-num">02</div>
+            <div class="step-title">Khai hỏa theo lượt</div>
+            <div class="step-desc">Chọn tọa độ trên vùng biển địch.</div>
+          </div>
+          <div class="hero-step step-accent">
+            <div class="step-num">03</div>
+            <div class="step-title">Đánh chìm cả 5 tàu</div>
+            <div class="step-desc">Ai xóa sổ hạm đội địch trước sẽ thắng.</div>
           </div>
         </div>
       </div>
 
-      <div id="lobby-searching" hidden>
-        <div class="sonar-hero small" aria-hidden="true">
-          <div class="sonar-sweep"></div>
-          <div class="sonar-ring r1"></div>
-          <div class="sonar-ring r2"></div>
-        </div>
-        <p class="searching-text">Đang dò tìm đối thủ trên radar…</p>
-        <button class="btn-ghost" id="btn-cancel-queue">Hủy tìm trận</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===================== PRIVATE ROOM SCREEN ===================== -->
-  <section id="screen-room" class="screen">
-    <div class="panel room-panel">
-      <div class="room-code-badge" id="room-code-badge" title="Bấm để sao chép mã phòng">
-        <span class="room-code-label">MÃ PHÒNG</span>
-        <strong class="room-code-value" id="room-code-display">-----</strong>
-        <button type="button" class="room-code-copy" id="btn-copy-room-code" title="Sao chép mã phòng">📋</button>
-      </div>
-
-      <h2 class="section-title room-title">Phòng đấu riêng</h2>
-      <p class="lobby-sub room-subtitle" id="room-subtitle">Mời bạn bè hoặc gửi mã phòng ở trên để bắt đầu.</p>
-
-      <div class="room-duel">
-        <!-- Bên trái: Bản thân -->
-        <div class="room-slot slot-self">
-          <span class="slot-role-tag" id="room-self-role">CHỦ PHÒNG</span>
-          <div class="slot-avatar" id="room-self-avatar">⚓</div>
-          <div class="slot-name" id="room-self-name">—</div>
-          <div class="slot-stats" id="room-self-stats">0T - 0B</div>
-          <div class="slot-status ready">● Đã sẵn sàng</div>
+      <div class="card auth-card">
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-tab="login">Đăng nhập</button>
+          <button type="button" class="tab-btn" data-tab="register">Tạo tài khoản</button>
         </div>
 
-        <div class="room-vs-badge" aria-hidden="true">VS</div>
+        <form id="form-login" class="auth-form">
+          <label class="field">
+            <span>Tên đăng nhập</span>
+            <input type="text" id="login-username" placeholder="vd: thuyentruong99" autocomplete="username" maxlength="32" required />
+          </label>
+          <label class="field">
+            <span>Mật khẩu</span>
+            <input type="password" id="login-password" placeholder="Tối thiểu 6 ký tự" autocomplete="current-password" required />
+          </label>
+          <p class="form-error" id="login-error"></p>
+          <button type="submit" class="btn-primary btn-full btn-auth-submit">
+            <span>VÀO GAME</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
 
-        <!-- Bên phải: Ô vuông xanh có dấu + khi chưa có đối thủ -->
-        <button type="button" class="room-slot slot-invite-btn" id="btn-slot-invite" title="Mời bạn bè vào phòng">
-          <span class="slot-plus-icon" aria-hidden="true">+</span>
-          <span class="slot-invite-label">Mời bạn bè</span>
+        <form id="form-register" class="auth-form" hidden>
+          <label class="field">
+            <span>Tên đăng nhập</span>
+            <input type="text" id="register-username" placeholder="vd: thuyentruong99" autocomplete="username" minlength="3" maxlength="32" required />
+          </label>
+          <label class="field">
+            <span>Mật khẩu</span>
+            <input type="password" id="register-password" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password" minlength="4" required />
+          </label>
+          <p class="form-error" id="register-error"></p>
+          <button type="submit" class="btn-primary btn-full btn-auth-submit">
+            <span>TẠO TÀI KHOẢN</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <div class="divider"><span>HOẶC</span></div>
+
+        <button type="button" class="btn-google" id="btn-login-google">
+          <span class="google-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
+              <path d="M9 1.8A7.2 7.2 0 1 0 16.2 9c0-.48-.05-.95-.13-1.4H9v2.8h4.05a3.55 3.55 0 0 1-1.53 2.33v1.9h2.47A7.18 7.18 0 0 0 16.2 9a7.2 7.2 0 0 0-7.2-7.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span>Đăng nhập bằng Google</span>
         </button>
+        <p class="form-error oauth-error" id="oauth-error"></p>
 
-        <!-- Bên phải: Thẻ đối phương khi đã có người vào phòng -->
-        <div class="room-slot slot-opponent" id="room-opponent-card" hidden>
-          <button type="button" class="slot-kick-btn" id="btn-kick-guest" title="Mời đối thủ ra khỏi phòng" hidden>×</button>
-          <span class="slot-role-tag opponent" id="room-opp-role">ĐỐI THỦ</span>
-          <div class="slot-avatar opponent" id="room-opp-avatar">⚓</div>
-          <div class="slot-name" id="room-opp-name">—</div>
-          <div class="slot-stats" id="room-opp-stats">0T - 0B</div>
-          <div class="slot-status ready">● Đã vào phòng</div>
-        </div>
-      </div>
-
-      <div class="room-footer-actions">
-        <button type="button" class="btn-primary btn-lg" id="btn-start-room" disabled>Bắt đầu trận đấu</button>
-        <p class="room-guest-wait" id="room-guest-wait" hidden>Đang chờ chủ phòng bắt đầu trận đấu…</p>
-        <button type="button" class="btn-ghost" id="btn-cancel-room">Hủy phòng</button>
+        <button type="button" class="btn-guest-link" id="btn-guest">Chơi thử với tư cách khách</button>
       </div>
     </div>
   </section>
 
-  <!-- ===================== PLACEMENT SCREEN ===================== -->
-  <section id="screen-placement" class="screen">
-    <div class="panel placement-panel">
-      <h2 class="section-title">Bố trí hạm đội</h2>
-      <p class="lobby-sub placement-opp-line">
-        <span>Đối thủ:</span>
-        <span class="avatar-circle avatar-xs opponent" id="placement-opponent-avatar">⚓</span>
-        <strong id="placement-opponent-name">—</strong>
+  <!-- ===================== PAGE 2: LOBBY SCREEN ===================== -->
+  <section id="screen-lobby" class="screen">
+    <div class="lobby-header">
+      <div class="kicker">// PHÒNG CHỜ CHỈ HUY</div>
+      <h1 class="lobby-greeting">Chào thuyền trưởng <span id="lobby-username">...</span>.</h1>
+      <p class="page-sub">Sẵn sàng ra khơi khi bạn đã tập hợp đủ can đảm.</p>
+    </div>
+
+    <div class="lobby-grid">
+      <div class="lobby-main">
+        <!-- Hero matchmaking card -->
+        <div class="card card-matchmaking">
+          <div class="match-radar-bg" aria-hidden="true">
+            <svg viewBox="0 0 320 320" fill="none">
+              <circle cx="160" cy="160" r="145" stroke="rgba(255,122,26,0.16)" stroke-width="1"/>
+              <circle cx="160" cy="160" r="102" stroke="rgba(255,122,26,0.14)" stroke-width="1"/>
+              <circle cx="160" cy="160" r="58" stroke="rgba(255,122,26,0.12)" stroke-width="1"/>
+              <line x1="15" y1="160" x2="305" y2="160" stroke="rgba(255,122,26,0.11)" stroke-width="1"/>
+              <line x1="160" y1="15" x2="160" y2="305" stroke="rgba(255,122,26,0.11)" stroke-width="1"/>
+              <defs>
+                <radialGradient id="amberSweep" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(160 160) rotate(-65) scale(145)">
+                  <stop offset="0%" stop-color="#FF7A1A" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#FF7A1A" stop-opacity="0.02"/>
+                </radialGradient>
+              </defs>
+              <path d="M160 160 L120 20 A145 145 0 0 0 18 135 Z" fill="url(#amberSweep)"/>
+            </svg>
+          </div>
+
+          <div class="match-card-content">
+            <div class="eyebrow-orange">XẾP TRẬN NGẪU NHIÊN · 1 VS 1</div>
+            <h2 class="match-card-title">TÌM TRẬN ĐỐI KHÁNG</h2>
+            <p class="match-card-desc">
+              Ghép cặp với một thuyền trưởng khác đang trực tuyến. Kết quả được tính vào chiến tích của bạn.
+            </p>
+            <button type="button" class="btn-primary btn-find-match" id="btn-find-match">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <circle cx="12" cy="12" r="8"/>
+                <line x1="12" y1="2" x2="12" y2="6"/>
+                <line x1="12" y1="18" x2="12" y2="22"/>
+                <line x1="2" y1="12" x2="6" y2="12"/>
+                <line x1="18" y1="12" x2="22" y2="12"/>
+              </svg>
+              <span>TÌM TRẬN</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Secondary mode cards -->
+        <div class="lobby-modes-row">
+          <div class="card card-mode">
+            <div>
+              <div class="mode-icon icon-teal" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="7" width="16" height="12" rx="3"/>
+                  <path d="M12 7V3"/>
+                  <circle cx="12" cy="3" r="1"/>
+                  <circle cx="9" cy="13" r="1.2" fill="currentColor"/>
+                  <circle cx="15" cy="13" r="1.2" fill="currentColor"/>
+                  <path d="M2 13h2M20 13h2"/>
+                </svg>
+              </div>
+              <h3 class="mode-title">Chơi với máy</h3>
+              <p class="mode-desc">Luyện tay với AI trước khi ra khơi thật sự.</p>
+            </div>
+            <button type="button" class="btn-outline-teal" id="btn-play-ai">
+              <span>Bắt đầu luyện tập</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <div class="card card-mode">
+            <div>
+              <div class="mode-icon icon-slate" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </div>
+              <h3 class="mode-title">Đấu với bạn bè</h3>
+              <p class="mode-desc">Tạo phòng và gửi mã, hoặc nhập mã để vào phòng có sẵn.</p>
+            </div>
+            <div class="friend-room-controls">
+              <button type="button" class="btn-secondary btn-full" id="btn-create-room">Tạo phòng riêng</button>
+              <div class="join-room-row">
+                <input type="text" id="join-room-code" placeholder="MÃ PHÒNG" maxlength="5" autocomplete="off" />
+                <button type="button" class="btn-outline" id="btn-join-room">Vào phòng</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Sidebar -->
+      <aside class="lobby-side">
+        <!-- Commander Profile Card -->
+        <div class="card card-profile">
+          <button type="button" class="profile-head-btn" id="btn-profile-edit" title="Chỉnh sửa hồ sơ &amp; ảnh đại diện">
+            <span class="avatar-circle avatar-profile" id="lobby-profile-avatar">D</span>
+            <span class="profile-head-meta">
+              <strong class="profile-name" id="lobby-profile-name">—</strong>
+              <span class="profile-role">HỒ SƠ CHỈ HUY</span>
+            </span>
+          </button>
+
+          <div class="profile-stats">
+            <div class="profile-stat-box">
+              <span class="stat-val text-teal" id="stat-wins">0</span>
+              <span class="stat-lbl">Thắng</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-val text-orange" id="stat-losses">0</span>
+              <span class="stat-lbl">Thua</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-val" id="stat-winrate">—</span>
+              <span class="stat-lbl">Tỉ lệ thắng</span>
+            </div>
+          </div>
+
+          <p class="profile-note" id="profile-note">Chưa có trận nào. Trận đầu tiên đang chờ bạn.</p>
+        </div>
+
+        <!-- Friends Card -->
+        <div class="card card-friends" id="friends-card">
+          <div class="card-head-row">
+            <h3 class="card-title-sm">Bạn bè</h3>
+            <div class="friends-head-badges">
+              <span class="friends-req-badge" id="friends-req-badge" hidden>0</span>
+              <span class="online-pill" id="friends-online-count">
+                <i class="live-dot sm"></i><span id="friends-online-num">0</span> trực tuyến
+              </span>
+            </div>
+          </div>
+
+          <div id="friends-guest-note" class="friends-empty-box" hidden>
+            <div class="empty-wave" aria-hidden="true">≈</div>
+            <p>Đăng nhập tài khoản để kết bạn, xem đồng đội trực tuyến và mời vào phòng.</p>
+          </div>
+
+          <div id="friends-auth-body">
+            <div class="friends-section" id="friends-incoming-section" hidden>
+              <div class="friends-section-title">Lời mời kết bạn (<span id="friends-incoming-count">0</span>)</div>
+              <div class="friends-list" id="friends-incoming-list"></div>
+            </div>
+
+            <div class="friends-list" id="friends-list"></div>
+
+            <div class="friends-empty-box" id="friends-empty">
+              <div class="empty-wave" aria-hidden="true">≈</div>
+              <p>Biển lặng. Chưa có đồng đội nào trực tuyến.</p>
+            </div>
+
+            <div class="friends-section" id="friends-outgoing-section" hidden>
+              <div class="friends-section-title">Đã gửi lời mời (<span id="friends-outgoing-count">0</span>)</div>
+              <div class="friends-list" id="friends-outgoing-list"></div>
+            </div>
+
+            <div class="add-friend-drawer" id="add-friend-drawer" hidden>
+              <form id="form-add-friend" class="add-friend-form">
+                <input type="text" id="friend-username-input" placeholder="Nhập tên đăng nhập..." maxlength="32" autocomplete="off" />
+                <button type="submit" class="btn-friend-add">Gửi</button>
+              </form>
+              <p class="friend-feedback" id="friend-feedback"></p>
+            </div>
+
+            <button type="button" class="btn-outline btn-full btn-add-friend-toggle" id="btn-toggle-add-friend">+ Thêm bạn bè</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 3: SEARCHING / MATCHMAKING SCREEN ===================== -->
+  <section id="screen-searching" class="screen">
+    <div class="searching-wrap">
+      <div class="radar-large" aria-hidden="true">
+        <div class="radar-ring rr1"></div>
+        <div class="radar-ring rr2"></div>
+        <div class="radar-ring rr3"></div>
+        <div class="radar-axis-x"></div>
+        <div class="radar-axis-y"></div>
+        <div class="radar-sweep-cone"></div>
+        <div class="radar-center-dot"></div>
+        <span class="radar-blip-dot b-orange"></span>
+        <span class="radar-blip-dot b-teal-1"></span>
+        <span class="radar-blip-dot b-teal-2"></span>
+      </div>
+
+      <div class="eyebrow-row searching-eyebrow">
+        <span class="live-dot"></span>
+        <span>ĐANG DÒ TÌM · ĐỐI KHÁNG NGẪU NHIÊN</span>
+      </div>
+
+      <h1 class="searching-title">ĐANG DÒ TÌM ĐỐI THỦ...</h1>
+      <p class="searching-sub">
+        Giữ trang này mở. Trận đấu sẽ bắt đầu ngay khi radar bắt được một thuyền trưởng khác.
       </p>
 
-      <div class="placement-body">
-        <div class="ship-tray" id="ship-tray"></div>
+      <div class="searching-controls">
+        <div class="timer-box">
+          <span class="timer-lbl">Thời gian chờ</span>
+          <strong class="timer-val" id="queue-timer">00:00</strong>
+        </div>
+        <button type="button" class="btn-outline btn-cancel-queue" id="btn-cancel-queue">
+          <span aria-hidden="true">×</span>
+          <span>Hủy tìm trận</span>
+        </button>
+      </div>
 
+      <div class="tactical-tip-card">
+        <span class="tip-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6"/>
+            <path d="M10 22h4"/>
+            <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
+          </svg>
+        </span>
+        <p><strong>Mẹo chiến thuật:</strong> <span id="tactical-tip-text">Đừng xếp tàu sát nhau. Một phát trúng có thể làm lộ cả cụm tàu của bạn.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 4: PRIVATE ROOM SCREEN ===================== -->
+  <section id="screen-room" class="screen">
+    <div class="card room-card">
+      <div class="room-top">
+        <div class="room-top-left">
+          <div class="kicker">// PHÒNG ĐẤU RIÊNG</div>
+          <h1 class="room-heading" id="room-heading">CHỜ ĐỐI THỦ LÊN TÀU</h1>
+          <p class="page-sub" id="room-subtitle">Gửi mã phòng cho bạn bè hoặc mời trực tiếp.</p>
+        </div>
+
+        <div class="room-code-panel">
+          <div class="room-code-caption">MÃ PHÒNG</div>
+          <div class="room-code-tiles" id="room-code-display" title="Bấm để sao chép mã phòng">
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+          </div>
+          <div class="room-code-actions">
+            <button type="button" class="btn-mini-outline" id="btn-copy-room-code">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Sao chép mã</span>
+            </button>
+            <button type="button" class="btn-mini-outline" id="btn-copy-room-link">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              </svg>
+              <span>Sao chép liên kết</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-duel">
+        <div class="room-slot slot-self">
+          <span class="slot-role-pill" id="room-self-role">CHỦ PHÒNG · BẠN</span>
+          <div class="avatar-circle avatar-room" id="room-self-avatar">D</div>
+          <div class="slot-name" id="room-self-name">—</div>
+          <div class="slot-stats" id="room-self-stats">0 thắng · 0 thua</div>
+          <div class="slot-status">✓ Đã sẵn sàng</div>
+        </div>
+
+        <div class="room-vs-circle" aria-hidden="true">VS</div>
+
+        <button type="button" class="room-slot slot-invite-btn" id="btn-slot-invite" title="Mời bạn bè vào phòng">
+          <span class="slot-plus-circle" aria-hidden="true">+</span>
+          <span class="slot-invite-title">Mời bạn bè</span>
+          <span class="slot-invite-hint">Chọn từ danh sách bạn bè, hoặc để họ nhập mã <strong class="text-orange" id="room-code-inline">-----</strong></span>
+        </button>
+
+        <div class="room-slot slot-opponent" id="room-opponent-card" hidden>
+          <button type="button" class="slot-kick-btn" id="btn-kick-guest" title="Mời đối thủ ra khỏi phòng" hidden>×</button>
+          <span class="slot-role-pill opponent" id="room-opp-role">ĐỐI THỦ</span>
+          <div class="avatar-circle avatar-room opponent" id="room-opp-avatar">D</div>
+          <div class="slot-name" id="room-opp-name">—</div>
+          <div class="slot-stats" id="room-opp-stats">0 thắng · 0 thua</div>
+          <div class="slot-status">✓ Đã vào phòng</div>
+        </div>
+      </div>
+
+      <div class="room-footer">
+        <div class="room-footer-status">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span id="room-status-text">Cần đủ 2 thuyền trưởng để bắt đầu (1/2)</span>
+        </div>
+
+        <div class="room-footer-btns">
+          <button type="button" class="btn-danger-outline" id="btn-cancel-room">Hủy phòng</button>
+          <button type="button" class="btn-start-room" id="btn-start-room" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" id="room-start-icon" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span>BẮT ĐẦU TRẬN ĐẤU</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 5: PLACEMENT SCREEN ===================== -->
+  <section id="screen-placement" class="screen">
+    <div class="placement-header">
+      <div>
+        <div class="kicker">// GIAI ĐOẠN 1 · TRIỂN KHAI</div>
+        <h1 class="page-heading-lg">BỐ TRÍ HẠM ĐỘI</h1>
+        <p class="page-sub">Chọn một tàu bên phải, rồi bấm lên hải đồ để đặt. Tàu không được chồng lên nhau.</p>
+      </div>
+
+      <div class="opponent-badge-card">
+        <span class="avatar-circle avatar-opp-badge opponent" id="placement-opponent-avatar">🤖</span>
+        <div>
+          <div class="opp-caption">Đối thủ</div>
+          <strong class="opp-name" id="placement-opponent-name">—</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="placement-layout">
+      <div class="card placement-board-card">
         <div class="board-wrap">
           <div class="board-labels-x" id="place-labels-x"></div>
           <div class="board-with-y">
@@ -203,164 +502,285 @@
         </div>
       </div>
 
-      <div class="placement-actions">
-        <button class="btn-ghost" id="btn-rotate">↻ Xoay tàu (phím R)</button>
-        <button class="btn-ghost" id="btn-random-place">🎲 Xếp ngẫu nhiên</button>
-        <button class="btn-ghost" id="btn-reset-place">↺ Đặt lại</button>
-        <button class="btn-primary" id="btn-confirm-place" disabled>Sẵn sàng chiến đấu</button>
+      <div class="placement-sidebar">
+        <div class="card fleet-roster-card">
+          <div class="card-head-row">
+            <h3 class="card-title-sm">Hạm đội</h3>
+            <span class="fleet-placed-count" id="placement-count">0/5 đã đặt</span>
+          </div>
+          <div class="ship-tray" id="ship-tray"></div>
+        </div>
+
+        <div class="placement-tool-row">
+          <button type="button" class="tool-btn" id="btn-rotate">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#20D3A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+            <strong>Xoay tàu</strong>
+            <span>phím R</span>
+          </button>
+          <button type="button" class="tool-btn" id="btn-random-place">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#20D3A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 3 21 3 21 8"/>
+              <line x1="4" y1="20" x2="21" y2="3"/>
+              <polyline points="21 16 21 21 16 21"/>
+              <line x1="15" y1="15" x2="21" y2="21"/>
+              <line x1="4" y1="4" x2="9" y2="9"/>
+            </svg>
+            <strong>Ngẫu nhiên</strong>
+            <span>tự xếp</span>
+          </button>
+          <button type="button" class="tool-btn" id="btn-reset-place">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF7A1A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+            <strong>Đặt lại</strong>
+            <span>xóa hết</span>
+          </button>
+        </div>
+
+        <button type="button" class="btn-primary btn-full btn-ready-cta" id="btn-confirm-place" disabled>
+          <span>SẴN SÀNG CHIẾN ĐẤU</span>
+          <span aria-hidden="true">→</span>
+        </button>
+
+        <p class="form-error" id="placement-error"></p>
+        <p class="waiting-note" id="placement-waiting" hidden>Đã sẵn sàng — đang chờ đối thủ bố trí hạm đội…</p>
       </div>
-      <p class="form-error" id="placement-error"></p>
-      <p class="waiting-note" id="placement-waiting" hidden>Đã sẵn sàng — đang chờ đối thủ bố trí hạm đội…</p>
     </div>
   </section>
 
-  <!-- ===================== BATTLE SCREEN ===================== -->
+  <!-- ===================== PAGE 6: BATTLE SCREEN ===================== -->
   <section id="screen-battle" class="screen">
-    <div class="battle-header">
-      <div class="turn-indicator" id="turn-indicator">—</div>
-      <div class="vs-line">
-        <span class="vs-player">
-          <span class="avatar-circle avatar-xs" id="battle-self-avatar">⚓</span>
-          <span>Bạn</span>
-        </span>
-        <span class="vs">vs</span>
-        <span class="vs-player">
-          <span class="avatar-circle avatar-xs opponent" id="battle-opponent-avatar">⚓</span>
-          <strong id="battle-opponent-name">—</strong>
-        </span>
+    <div class="card battle-hud">
+      <div class="battle-hud-left">
+        <div class="turn-indicator your-turn" id="turn-indicator">
+          <span class="turn-dot"></span>
+          <span id="turn-indicator-text">LƯỢT CỦA BẠN</span>
+        </div>
+        <p class="turn-hint" id="turn-hint">Chọn một ô trên vùng biển địch để khai hỏa.</p>
+      </div>
+
+      <div class="battle-hud-right">
+        <div class="hud-metrics">
+          <div class="hud-metric">
+            <span>Phát bắn</span>
+            <strong id="battle-shots">0</strong>
+          </div>
+          <div class="hud-metric">
+            <span>Trúng</span>
+            <strong class="text-orange" id="battle-hits">0</strong>
+          </div>
+          <div class="hud-metric">
+            <span>Chính xác</span>
+            <strong id="battle-accuracy">0%</strong>
+          </div>
+        </div>
+        <button type="button" class="btn-surrender" id="btn-surrender">Đầu hàng</button>
       </div>
     </div>
 
-    <div class="battle-boards">
-      <div class="board-col board-col-main">
-        <h3 class="board-title">Vùng biển địch</h3>
-        <div class="board-wrap">
+    <div class="battle-layout">
+      <div class="card battle-enemy-card" id="enemy-board-card">
+        <div class="card-head-row">
+          <h3 class="board-card-title text-orange">VÙNG BIỂN ĐỊCH</h3>
+          <span class="board-card-sub">BẤM VÀO Ô ĐỂ KHAI HỎA</span>
+        </div>
+
+        <div class="board-wrap board-wrap-battle">
           <div class="board-labels-x" id="enemy-labels-x"></div>
           <div class="board-with-y">
             <div class="board-labels-y" id="enemy-labels-y"></div>
             <div class="grid grid-enemy" id="grid-enemy"></div>
           </div>
         </div>
-      </div>
 
-      <div class="board-col board-col-mini">
-        <h3 class="board-title">Hạm đội của bạn</h3>
-        <div class="board-wrap">
-          <div class="board-labels-x" id="own-labels-x"></div>
-          <div class="board-with-y">
-            <div class="board-labels-y" id="own-labels-y"></div>
-            <div class="grid grid-own" id="grid-own"></div>
-          </div>
+        <div class="board-legend">
+          <span class="legend-item"><i class="legend-dot miss"></i>Trượt</span>
+          <span class="legend-item"><i class="legend-dot hit"></i>Trúng</span>
+          <span class="legend-item"><i class="legend-sunk">×</i>Đã chìm</span>
         </div>
       </div>
-    </div>
 
-    <div class="battle-log-wrap">
-      <h4>Nhật ký giao tranh</h4>
-      <div class="battle-log" id="battle-log"></div>
+      <div class="battle-sidebar">
+        <div class="card battle-own-card">
+          <div class="card-head-row">
+            <h3 class="board-card-title text-teal">HẠM ĐỘI CỦA BẠN</h3>
+            <span class="board-card-meta" id="own-fleet-status">5/5 còn nổi</span>
+          </div>
+          <div class="board-wrap board-wrap-mini">
+            <div class="board-labels-x" id="own-labels-x"></div>
+            <div class="board-with-y">
+              <div class="board-labels-y" id="own-labels-y"></div>
+              <div class="grid grid-own" id="grid-own"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card enemy-fleet-card">
+          <div class="card-head-row">
+            <h3 class="board-card-title text-orange">HẠM ĐỘI ĐỊCH</h3>
+            <span class="board-card-meta" id="enemy-fleet-status">0/5 đã chìm</span>
+          </div>
+          <div class="enemy-fleet-list" id="enemy-fleet-list"></div>
+        </div>
+
+        <div class="card battle-log-card">
+          <div class="card-head-row">
+            <h3 class="board-card-title">NHẬT KÝ GIAO TRANH</h3>
+          </div>
+          <div class="battle-log" id="battle-log"></div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- ===================== GAME OVER SCREEN ===================== -->
+  <!-- ===================== PAGE 7: GAME OVER & REPLAY SCREEN ===================== -->
   <section id="screen-gameover" class="screen">
-    <div class="panel gameover-panel">
-      <div class="gameover-icon" id="gameover-icon">🏆</div>
-      <h2 class="section-title" id="gameover-title">Chiến thắng!</h2>
-      <p class="lobby-sub" id="gameover-sub"></p>
-      <button class="btn-primary btn-lg" id="btn-play-again">Chơi ván khác</button>
-
-      <h4 class="gameover-boards-title">Xem lại trận đấu</h4>
-      <div class="battle-boards">
-        <div class="board-col">
-          <h3 class="board-title">Hạm đội đối phương </h3>
-          <div class="board-wrap">
-            <div class="board-labels-x" id="gameover-labels-x-enemy"></div>
-            <div class="board-with-y">
-              <div class="board-labels-y" id="gameover-labels-y-enemy"></div>
-              <div class="grid" id="gameover-grid-enemy"></div>
-            </div>
+    <div class="card gameover-hero" id="gameover-hero">
+      <div class="gameover-hero-left">
+        <div class="gameover-emblem" id="gameover-emblem">
+          <div class="emblem-ring er1"></div>
+          <div class="emblem-ring er2"></div>
+          <div class="emblem-sweep"></div>
+          <div class="emblem-core" id="gameover-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+              <path d="M4 22h16"/>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+            </svg>
           </div>
         </div>
 
-        <div class="board-col">
-          <h3 class="board-title">Hạm đội của bạn</h3>
-          <div class="board-wrap">
-            <div class="board-labels-x" id="gameover-labels-x-own"></div>
-            <div class="board-with-y">
-              <div class="board-labels-y" id="gameover-labels-y-own"></div>
-              <div class="grid" id="gameover-grid-own"></div>
-            </div>
+        <div class="gameover-copy">
+          <div class="gameover-kicker" id="gameover-kicker">TRẬN ĐẤU KẾT THÚC</div>
+          <h1 class="gameover-title" id="gameover-title">CHIẾN THẮNG!</h1>
+          <p class="gameover-sub" id="gameover-sub">Hạm đội của bạn đã đánh chìm toàn bộ đối thủ. Một trận ra trò, thuyền trưởng.</p>
+          <div class="gameover-actions">
+            <button type="button" class="btn-primary btn-rematch" id="btn-play-again">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                <path d="M3 3v5h5"/>
+              </svg>
+              <span>CHƠI VÁN KHÁC</span>
+            </button>
+            <button type="button" class="btn-outline" id="btn-back-lobby">Về phòng chờ</button>
           </div>
         </div>
       </div>
 
-      <p class="credit-line">HẢI CHIẾN.io — from draken2kruoi</p>
+      <div class="gameover-stats-grid">
+        <div class="go-stat-box">
+          <span>Phát bắn</span>
+          <strong id="go-shots">0</strong>
+        </div>
+        <div class="go-stat-box">
+          <span>Trúng đích</span>
+          <strong class="text-orange" id="go-hits">0</strong>
+        </div>
+        <div class="go-stat-box">
+          <span>Độ chính xác</span>
+          <strong id="go-accuracy">0%</strong>
+        </div>
+        <div class="go-stat-box">
+          <span>Tàu còn nổi</span>
+          <strong class="text-teal" id="go-remaining">5/5</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="replay-bar">
+      <div>
+        <div class="kicker">// XEM LẠI TRẬN ĐẤU</div>
+        <div class="replay-turn-heading" id="replay-turn-label">Lượt 0 / 0</div>
+      </div>
+
+      <div class="replay-controls">
+        <button type="button" class="replay-btn" id="btn-replay-first" title="Đầu trận" aria-label="Đầu trận">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="19 20 9 12 19 4 19 20"/>
+            <line x1="5" y1="19" x2="5" y2="5"/>
+          </svg>
+        </button>
+        <button type="button" class="replay-btn" id="btn-replay-prev" title="Lượt trước" aria-label="Lượt trước">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <input type="range" class="replay-slider" id="replay-slider" min="0" max="0" value="0" aria-label="Tua trận đấu" />
+        <button type="button" class="replay-btn" id="btn-replay-next" title="Lượt sau" aria-label="Lượt sau">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
+        <button type="button" class="replay-btn" id="btn-replay-last" title="Cuối trận" aria-label="Cuối trận">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 4 15 12 5 20 5 4"/>
+            <line x1="19" y1="5" x2="19" y2="19"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="gameover-review-grid">
+      <div class="card review-board-card">
+        <div class="card-head-row">
+          <h3 class="board-card-title text-orange">HẠM ĐỘI ĐỐI PHƯƠNG</h3>
+          <span class="board-card-meta" id="go-enemy-sunk-label">0/5 đã chìm</span>
+        </div>
+        <div class="board-wrap board-wrap-review">
+          <div class="board-labels-x" id="gameover-labels-x-enemy"></div>
+          <div class="board-with-y">
+            <div class="board-labels-y" id="gameover-labels-y-enemy"></div>
+            <div class="grid grid-review" id="gameover-grid-enemy"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card review-board-card">
+        <div class="card-head-row">
+          <h3 class="board-card-title text-teal">HẠM ĐỘI CỦA BẠN</h3>
+          <span class="board-card-meta" id="go-own-sunk-label">0/5 đã chìm</span>
+        </div>
+        <div class="board-wrap board-wrap-review">
+          <div class="board-labels-x" id="gameover-labels-x-own"></div>
+          <div class="board-with-y">
+            <div class="board-labels-y" id="gameover-labels-y-own"></div>
+            <div class="grid grid-review" id="gameover-grid-own"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card timeline-card">
+        <div class="card-head-row">
+          <h3 class="board-card-title">DIỄN BIẾN CHÍNH</h3>
+        </div>
+        <div class="timeline-list" id="gameover-timeline"></div>
+      </div>
     </div>
   </section>
 
 </main>
 
-<!-- Figma Make style turn banner -->
+<!-- Tactical Turn Banner -->
 <div class="turn-banner" id="turn-banner" hidden aria-hidden="true">
   <div class="turn-banner-overlay"></div>
-  <div class="turn-banner-scanlines"></div>
   <div class="turn-banner-main" id="turn-banner-main">
     <div class="turn-banner-line turn-banner-line-top"></div>
     <div class="turn-banner-card">
-      <div class="turn-banner-glow"></div>
-      <div class="turn-banner-corner c-tl"></div>
-      <div class="turn-banner-corner c-tr"></div>
-      <div class="turn-banner-corner c-bl"></div>
-      <div class="turn-banner-corner c-br"></div>
       <div class="turn-banner-title" id="turn-banner-title">LƯỢT CỦA BẠN</div>
-      <div class="turn-banner-sub" id="turn-banner-sub">Click vào vùng biển địch để tấn công</div>
+      <div class="turn-banner-sub" id="turn-banner-sub">Chọn một ô trên vùng biển địch để khai hỏa</div>
     </div>
     <div class="turn-banner-line turn-banner-line-bottom"></div>
   </div>
 </div>
-
-<!-- ===================== FRIENDS DOCK (TOP-RIGHT) ===================== -->
-<aside class="friends-dock" id="friends-dock" hidden>
-  <button type="button" class="friends-toggle" id="btn-friends-toggle" aria-expanded="false">
-    <span class="friends-toggle-icon" aria-hidden="true">👥</span>
-    <span class="friends-toggle-title">Bạn bè</span>
-    <span class="friends-online-pill" id="friends-online-count">
-      <i class="presence-dot online"></i><span id="friends-online-num">0</span>
-    </span>
-    <span class="friends-req-badge" id="friends-req-badge" hidden>0</span>
-    <span class="friends-caret" aria-hidden="true">▾</span>
-  </button>
-
-  <div class="friends-panel" id="friends-panel" hidden>
-    <div id="friends-guest-note" class="friends-guest-note" hidden>
-      Đăng nhập bằng tài khoản để kết bạn, xem bạn bè online và mời vào phòng.
-    </div>
-
-    <div id="friends-auth-body">
-      <form id="form-add-friend" class="add-friend-form">
-        <input type="text" id="friend-username-input" placeholder="Nhập tên đăng nhập..." maxlength="32" autocomplete="off" />
-        <button type="submit" class="btn-friend-add">+ Kết bạn</button>
-      </form>
-      <p class="friend-feedback" id="friend-feedback"></p>
-
-      <div class="friends-section" id="friends-incoming-section" hidden>
-        <div class="friends-section-title">Lời mời kết bạn (<span id="friends-incoming-count">0</span>)</div>
-        <div class="friends-list" id="friends-incoming-list"></div>
-      </div>
-
-      <div class="friends-section">
-        <div class="friends-section-title">Danh sách bạn bè (<span id="friends-total-count">0</span>)</div>
-        <div class="friends-list" id="friends-list"></div>
-        <p class="friends-empty" id="friends-empty">Chưa có bạn bè nào. Hãy nhập tên ở trên để kết bạn!</p>
-      </div>
-
-      <div class="friends-section" id="friends-outgoing-section" hidden>
-        <div class="friends-section-title">Đã gửi lời mời (<span id="friends-outgoing-count">0</span>)</div>
-        <div class="friends-list" id="friends-outgoing-list"></div>
-      </div>
-    </div>
-  </div>
-</aside>
 
 <!-- ===================== INVITE FRIENDS MODAL ===================== -->
 <div class="modal-backdrop" id="invite-modal" hidden>
@@ -368,29 +788,28 @@
     <div class="modal-header">
       <div>
         <h3 class="modal-title" id="invite-modal-title">Mời bạn bè vào phòng</h3>
-        <p class="modal-sub">Mã phòng: <strong id="invite-modal-code">-----</strong></p>
+        <p class="modal-sub">Mã phòng: <strong class="text-orange" id="invite-modal-code">-----</strong></p>
       </div>
       <button type="button" class="modal-close" id="btn-close-invite-modal" aria-label="Đóng">×</button>
     </div>
 
     <div class="modal-body">
-      <div id="invite-guest-warning" class="friends-guest-note" hidden>
-        Bạn đang chơi với tư cách khách. Đăng nhập tài khoản để mời bạn bè trực tiếp, hoặc sao chép mã phòng gửi cho bạn bè.
+      <div id="invite-guest-warning" class="friends-empty-box" hidden>
+        <p>Bạn đang chơi với tư cách khách. Đăng nhập tài khoản để mời bạn bè trực tiếp, hoặc sao chép mã phòng gửi cho bạn bè.</p>
       </div>
       <div class="invite-friends-list" id="invite-friends-list"></div>
-      <p class="friends-empty" id="invite-friends-empty" hidden>
+      <p class="friends-empty-inline" id="invite-friends-empty" hidden>
         Chưa có bạn bè nào đang online. Hãy kết bạn hoặc gửi mã phòng cho bạn bè nhé!
       </p>
     </div>
 
     <div class="modal-footer">
-      <button type="button" class="btn-ghost" id="btn-invite-open-add">+ Thêm bạn bè</button>
-      <button type="button" class="btn-ghost" id="btn-invite-copy-code">📋 Sao chép mã phòng</button>
+      <button type="button" class="btn-outline" id="btn-invite-copy-code">Sao chép mã phòng</button>
     </div>
   </div>
 </div>
 
-<!-- ===================== AVATAR PICKER MODAL ===================== -->
+<!-- ===================== AVATAR & PROFILE MODAL ===================== -->
 <div class="modal-backdrop" id="avatar-modal" hidden>
   <div class="modal-card avatar-modal-card" role="dialog" aria-modal="true" aria-labelledby="avatar-modal-title">
     <div class="modal-header">
@@ -403,19 +822,19 @@
 
     <div class="modal-body avatar-modal-body">
       <div class="profile-name-section">
-        <label class="profile-name-label" for="profile-username-input">Tên người chơi (3–32 ký tự)</label>
-        <input type="text" id="profile-username-input" class="profile-name-input" minlength="3" maxlength="32" autocomplete="off" placeholder="Nhập tên người chơi..." />
+        <label class="field" for="profile-username-input">
+          <span>Tên người chơi (3–32 ký tự)</span>
+          <input type="text" id="profile-username-input" minlength="3" maxlength="32" autocomplete="off" placeholder="Nhập tên người chơi..." />
+        </label>
         <p class="avatar-upload-hint">Chỉ gồm chữ cái không dấu, số và dấu gạch dưới (_).</p>
       </div>
 
       <div class="avatar-preview-wrap">
-        <div class="avatar-circle avatar-lg" id="avatar-modal-preview">⚓</div>
+        <div class="avatar-circle avatar-lg" id="avatar-modal-preview">D</div>
         <div class="avatar-preview-actions">
-          <label class="btn-ghost avatar-upload-label" for="avatar-file-input">
-            📷 Tải ảnh lên
-          </label>
+          <label class="btn-outline avatar-upload-label" for="avatar-file-input">Tải ảnh lên</label>
           <input type="file" id="avatar-file-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
-          <button type="button" class="btn-ghost" id="btn-avatar-reset">Dùng mặc định</button>
+          <button type="button" class="btn-outline" id="btn-avatar-reset">Dùng mặc định</button>
         </div>
         <p class="avatar-upload-hint">Hỗ trợ PNG, JPG, WebP, GIF — tự động cắt vuông &amp; tối ưu dung lượng.</p>
         <p class="form-error" id="avatar-modal-error"></p>
@@ -428,8 +847,25 @@
     </div>
 
     <div class="modal-footer">
-      <button type="button" class="btn-ghost" id="btn-cancel-avatar">Hủy</button>
+      <button type="button" class="btn-outline" id="btn-cancel-avatar">Hủy</button>
       <button type="button" class="btn-primary" id="btn-save-avatar">Lưu thay đổi</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SURRENDER CONFIRM MODAL ===================== -->
+<div class="modal-backdrop" id="surrender-modal" hidden>
+  <div class="modal-card modal-sm" role="dialog" aria-modal="true" aria-labelledby="surrender-modal-title">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title" id="surrender-modal-title">Xác nhận đầu hàng</h3>
+        <p class="modal-sub">Bạn sẽ nhận kết quả thua và trận đấu kết thúc ngay lập tức.</p>
+      </div>
+      <button type="button" class="modal-close" id="btn-close-surrender-modal" aria-label="Đóng">×</button>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-outline" id="btn-cancel-surrender">Tiếp tục chiến đấu</button>
+      <button type="button" class="btn-danger-solid" id="btn-confirm-surrender">Đầu hàng</button>
     </div>
   </div>
 </div>

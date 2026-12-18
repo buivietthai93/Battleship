@@ -3,6 +3,14 @@
   const COL_LABELS = Array.from({ length: BOARD_SIZE }, (_, i) => String(i + 1));
   const ROW_LABELS = Array.from({ length: BOARD_SIZE }, (_, i) => String.fromCharCode(65 + i));
 
+  const TACTICAL_TIPS = [
+    'Đừng xếp tàu sát nhau. Một phát trúng có thể làm lộ cả cụm tàu của bạn.',
+    'Bắn theo mô hình bàn cờ ca-rô giúp bạn phát hiện mọi tàu địch với ít phát bắn nhất.',
+    'Khi bắn trúng một ô, hãy kiểm tra 4 hướng xung quanh để xác định hướng thân tàu.',
+    'Khu trục hạm chỉ dài 2 ô — thường là mục tiêu khó phát hiện nhất ở cuối trận.',
+    'Thay đổi cách xếp tàu qua từng ván để đối thủ không thể đoán trước chiến thuật của bạn.',
+  ];
+
   const state = {
     token: localStorage.getItem('bs_token') || null,
     userId: null,
@@ -10,6 +18,7 @@
     avatar: null,
     hasGoogle: false,
     oauthProviders: { google: null },
+    opponentName: 'Máy (AI)',
     opponentAvatar: null,
     draftAvatar: null,
     isGuest: false,
@@ -17,6 +26,8 @@
     losses: 0,
     socket: null,
     roomId: null,
+    lastMode: 'ai', // 'ai' | 'queue' | 'private'
+    autoJoinRoomCode: null,
     pendingRoomCode: null,
     privateRoom: null, // { code, isHost, self, opponent }
     friends: [],
@@ -25,22 +36,71 @@
     invitedFriendIds: new Set(),
     shipsToPlace: [],
     placedShips: {}, // name -> { cells: [[x,y]...] }
-    placementHistory: [], // thứ tự tên các tàu vừa đặt để hoàn tác từng chiếc
     selectedShip: null,
     orientation: 'h', // 'h' | 'v'
     myTurn: false,
-    sunkOwn: new Set(),      // tàu của ta đã chìm
-    sunkEnemy: new Set(),    // tàu địch ta đã bắn chìm
-    revealedEnemyShips: [],  // hạm đội địch lộ ra khi kết thúc trận
+    sunkOwn: new Set(),
+    sunkEnemy: new Set(),
+    revealedEnemyShips: [],
+    activeScreen: 'screen-auth',
+    battle: {
+      shots: 0,
+      hits: 0,
+      history: [], // [{ turn, firedBy, x, y, isHit, sunkShip, sunkShipCells }]
+    },
+    replayTurn: 0,
   };
+
+  let queueTimerInterval = null;
+  let queueTipInterval = null;
+  let queueStartedAt = 0;
 
   // ---------------- Utility ----------------
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => document.querySelectorAll(sel);
 
+  function coordLabel(x, y) {
+    return `${ROW_LABELS[y]}${COL_LABELS[x]}`;
+  }
+
+  function opponentShortName() {
+    const name = String(state.opponentName || 'Đối thủ').trim();
+    if (/^máy/i.test(name)) return 'MÁY';
+    return name.length > 8 ? name.slice(0, 8) : name;
+  }
+
+  function syncTopbarForScreen(screenId) {
+    const credit = $('#topbar-credit');
+    const userBox = $('#topbar-user');
+    const logoutBtn = $('#btn-logout');
+    const matchup = $('#topbar-matchup');
+
+    if (screenId === 'screen-auth') {
+      credit.hidden = false;
+      userBox.hidden = true;
+      matchup.hidden = true;
+      return;
+    }
+
+    credit.hidden = true;
+    if (screenId === 'screen-battle') {
+      userBox.hidden = true;
+      matchup.hidden = false;
+      return;
+    }
+
+    matchup.hidden = true;
+    userBox.hidden = !state.username;
+    logoutBtn.hidden = screenId !== 'screen-lobby';
+  }
+
   function showScreen(id) {
+    state.activeScreen = id;
     $$('.screen').forEach((s) => s.classList.remove('active'));
-    $(`#${id}`).classList.add('active');
+    const target = $(`#${id}`);
+    if (target) target.classList.add('active');
+    syncTopbarForScreen(id);
+    if (id !== 'screen-searching') stopQueueTimers();
   }
 
   function toast(message, ms = 3200) {
@@ -55,16 +115,47 @@
     return window.location.origin;
   }
 
-  // ---------------- Figma Make style battle effects ----------------
+  // ---------------- Queue Timer & Rotating Tips ----------------
+  function formatElapsed(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function startQueueTimers() {
+    stopQueueTimers();
+    queueStartedAt = Date.now();
+    $('#queue-timer').textContent = '00:00';
+    let tipIndex = 0;
+    $('#tactical-tip-text').textContent = TACTICAL_TIPS[0];
+
+    queueTimerInterval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - queueStartedAt) / 1000);
+      $('#queue-timer').textContent = formatElapsed(elapsed);
+    }, 1000);
+
+    queueTipInterval = setInterval(() => {
+      tipIndex = (tipIndex + 1) % TACTICAL_TIPS.length;
+      $('#tactical-tip-text').textContent = TACTICAL_TIPS[tipIndex];
+    }, 8000);
+  }
+
+  function stopQueueTimers() {
+    clearInterval(queueTimerInterval);
+    clearInterval(queueTipInterval);
+    queueTimerInterval = null;
+    queueTipInterval = null;
+  }
+
+  // ---------------- Battle Effects ----------------
   let shotEffectId = 0;
   let turnBannerTimer = null;
 
-  function showTurnBanner(title, sub, tone = 'blue') {
+  function showTurnBanner(title, sub, tone = 'teal') {
     const banner = $('#turn-banner');
-    const main = $('#turn-banner-main');
     const titleEl = $('#turn-banner-title');
     const subEl = $('#turn-banner-sub');
-    if (!banner || !main) return;
+    if (!banner) return;
 
     clearTimeout(turnBannerTimer);
     banner.dataset.tone = tone;
@@ -77,7 +168,7 @@
     turnBannerTimer = setTimeout(() => {
       banner.hidden = true;
       banner.classList.remove('turn-banner-play');
-    }, 1900);
+    }, 1750);
   }
 
   function shotPoint(grid, x, y) {
@@ -109,64 +200,48 @@
     effect.style.top = `${point.y}px`;
 
     if (isHit) {
-      // Big flash + multiple shockwaves + fire/debris/smoke, matching Figma Make.
       effect.innerHTML = `
         <span class="explosion-flash"></span>
         <span class="explosion-ring r1"></span>
         <span class="explosion-ring r2"></span>
         <span class="explosion-ring r3"></span>
-        <span class="explosion-core"></span>
-        <span class="explosion-hit-x">×</span>
       `;
-      for (let i = 0; i < 22; i++) {
-        const a = (i / 22) * Math.PI * 2 + Math.random() * .2;
-        const d = 22 + Math.random() * 42;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + Math.random() * 0.25;
+        const d = 18 + Math.random() * 34;
         effect.appendChild(makeParticle('explosion-particle', {
           '--ex': `${Math.cos(a) * d}px`,
           '--ey': `${Math.sin(a) * d}px`,
-          '--delay': `${Math.random() * .1}s`,
-          '--dur': `${.5 + Math.random() * .4}s`,
-          '--size': `${3 + Math.random() * 7}px`,
-        }));
-      }
-      for (let i = 0; i < 8; i++) {
-        effect.appendChild(makeParticle('explosion-smoke', {
-          '--sx': `${(i - 3.5) * 9}px`,
-          '--delay': `${.05 + i * .07}s`,
-          '--size': `${16 + Math.random() * 18}px`,
+          '--delay': `${Math.random() * 0.08}s`,
+          '--dur': `${0.42 + Math.random() * 0.35}s`,
+          '--size': `${3 + Math.random() * 5}px`,
         }));
       }
     } else {
       effect.innerHTML = `
-        <span class="splash-column main"></span>
-        <span class="splash-column left"></span>
-        <span class="splash-column right"></span>
         <span class="splash-ring sr1"></span>
         <span class="splash-ring sr2"></span>
-        <span class="splash-ring sr3"></span>
-        <span class="splash-foam"></span>
       `;
-      const colors = ['#7ec8f0', '#5ab0e0', '#9adcff', '#4a9fd4', '#b8eaff'];
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2 + Math.random() * .3;
-        const d = 15 + Math.random() * 30;
+      const colors = ['#7ec8f0', '#20d3a8', '#94a3b8'];
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
+        const d = 10 + Math.random() * 20;
         effect.appendChild(makeParticle('splash-drop', {
           '--tx': `${Math.cos(a) * d}px`,
-          '--ty': `${-(30 + Math.random() * 50)}px`,
-          '--delay': `${Math.random() * .15}s`,
-          '--dur': `${.6 + Math.random() * .4}s`,
-          '--size': `${2 + Math.random() * 5}px`,
+          '--ty': `${Math.sin(a) * d}px`,
+          '--delay': `${Math.random() * 0.1}s`,
+          '--dur': `${0.45 + Math.random() * 0.3}s`,
+          '--size': `${2 + Math.random() * 3}px`,
           '--drop-color': colors[i % colors.length],
         }));
       }
     }
 
     grid.appendChild(effect);
-    const duration = isHit ? 1450 : 1150;
-    setTimeout(() => effect.remove(), duration);
+    setTimeout(() => effect.remove(), isHit ? 1050 : 850);
   }
 
-  // ---------------- Auth screen ----------------
+  // ---------------- Auth Screen ----------------
   $$('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       $$('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -189,9 +264,12 @@
         body: JSON.stringify({ username, password }),
       });
       const data = await res.json();
-      if (!res.ok) { $('#login-error').textContent = data.error || 'Đăng nhập thất bại.'; return; }
+      if (!res.ok) {
+        $('#login-error').textContent = data.error || 'Đăng nhập thất bại.';
+        return;
+      }
       onAuthSuccess(data);
-    } catch (err) {
+    } catch {
       $('#login-error').textContent = 'Không kết nối được máy chủ.';
     }
   });
@@ -208,9 +286,12 @@
         body: JSON.stringify({ username, password }),
       });
       const data = await res.json();
-      if (!res.ok) { $('#register-error').textContent = data.error || 'Tạo tài khoản thất bại.'; return; }
+      if (!res.ok) {
+        $('#register-error').textContent = data.error || 'Tạo tài khoản thất bại.';
+        return;
+      }
       onAuthSuccess(data);
-    } catch (err) {
+    } catch {
       $('#register-error').textContent = 'Không kết nối được máy chủ.';
     }
   });
@@ -221,9 +302,7 @@
       const res = await fetch(`${apiBase()}/api/auth/providers`);
       if (!res.ok) return;
       const data = await res.json();
-      state.oauthProviders = {
-        google: Boolean(data.google),
-      };
+      state.oauthProviders = { google: Boolean(data.google) };
     } catch {}
   }
 
@@ -240,9 +319,7 @@
     }
 
     const url = new URL(`${apiBase()}/api/auth/${provider}`);
-    if (link && state.token) {
-      url.searchParams.set('linkToken', state.token);
-    }
+    if (link && state.token) url.searchParams.set('linkToken', state.token);
     window.location.href = url.toString();
   }
 
@@ -261,7 +338,7 @@
     state.friends = [];
     state.incomingRequests = [];
     state.outgoingRequests = [];
-    syncFriendsDockVisibility();
+    syncFriendsCardVisibility();
     connectSocket();
     showScreen('screen-lobby');
   });
@@ -283,11 +360,9 @@
     state.incomingRequests = [];
     state.outgoingRequests = [];
     state.invitedFriendIds.clear();
-    $('#topbar-user').hidden = true;
-    $('#friends-dock').hidden = true;
-    setFriendsPanelOpen(false);
     closeInviteModal();
     closeAvatarModal();
+    closeSurrenderModal();
     $('#room-invite-stack').innerHTML = '';
     showScreen('screen-auth');
   });
@@ -302,26 +377,50 @@
     state.losses = data.losses || 0;
     localStorage.setItem('bs_token', data.token);
     localStorage.setItem('bs_username', data.username);
-    updateTopbar();
-    syncFriendsDockVisibility();
+    updateUserViews();
+    syncFriendsCardVisibility();
     fetchFriends();
     connectSocket();
     showScreen('screen-lobby');
   }
 
-  function updateTopbar() {
-    if (!state.username) { $('#topbar-user').hidden = true; return; }
-    $('#topbar-user').hidden = false;
-    const nameEl = $('#user-name-display');
-    nameEl.textContent = state.username;
-    nameEl.title = state.isGuest || !state.token ? state.username : `${state.username} — Bấm để đổi tên hoặc ảnh đại diện`;
-    $('#user-stats-display').textContent = `${state.wins}T - ${state.losses}B`;
-    renderAvatarElement($('#topbar-avatar'), state.avatar, state.username);
-    const avatarBtn = $('#btn-open-avatar');
+  function updateUserViews() {
+    const name = state.username || 'Khách';
     const isGuest = state.isGuest || !state.token;
-    avatarBtn.classList.toggle('is-guest', isGuest);
-    nameEl.classList.toggle('editable', !isGuest);
-    avatarBtn.title = isGuest ? 'Đăng nhập để đổi ảnh đại diện' : 'Đổi tên & ảnh đại diện';
+    const wins = state.wins || 0;
+    const losses = state.losses || 0;
+    const total = wins + losses;
+    const winRate = total > 0 ? `${Math.round((wins / total) * 100)}%` : '—';
+
+    // Topbar user pill
+    $('#user-name-display').textContent = name;
+    $('#user-stats-display').textContent = isGuest ? 'Khách' : `${wins}T · ${losses}B`;
+    renderAvatarElement($('#topbar-avatar'), state.avatar, name);
+    const pill = $('#btn-open-avatar');
+    pill.title = isGuest ? 'Đăng nhập để đổi tên & ảnh đại diện' : 'Đổi tên & ảnh đại diện';
+
+    // Lobby greeting & Commander Profile card
+    $('#lobby-username').textContent = name;
+    $('#lobby-profile-name').textContent = name;
+    renderAvatarElement($('#lobby-profile-avatar'), state.avatar, name);
+    $('#stat-wins').textContent = String(wins);
+    $('#stat-losses').textContent = String(losses);
+    $('#stat-winrate').textContent = winRate;
+
+    const noteEl = $('#profile-note');
+    if (isGuest) {
+      noteEl.textContent = 'Đang chơi với tư cách khách. Đăng nhập để lưu chiến tích lâu dài.';
+    } else if (total === 0) {
+      noteEl.textContent = 'Chưa có trận nào. Trận đầu tiên đang chờ bạn.';
+    } else {
+      noteEl.textContent = `Đã hoàn thành ${total} trận đối kháng trên hải đồ.`;
+    }
+
+    // Battle topbar self info
+    $('#battle-self-name').textContent = name;
+    renderAvatarElement($('#battle-self-avatar'), state.avatar, name);
+
+    syncTopbarForScreen(state.activeScreen);
   }
 
   async function refreshMyStats() {
@@ -336,14 +435,14 @@
       state.hasGoogle = Boolean(data.hasGoogle);
       state.wins = data.wins || 0;
       state.losses = data.losses || 0;
-      updateTopbar();
+      updateUserViews();
     } catch {}
   }
 
   // ---------------- Avatar Helpers & Picker Modal ----------------
   const AVATAR_PRESETS = [
     { id: 'preset:captain', icon: '👨‍✈️', label: 'Thuyền trưởng', bg: 'linear-gradient(145deg, #2b6cb0, #1a365d)' },
-    { id: 'preset:anchor',  icon: '⚓',   label: 'Mỏ neo',       bg: 'linear-gradient(145deg, #3c8ed6, #1d5791)' },
+    { id: 'preset:anchor',  icon: '⚓',   label: 'Mỏ neo',       bg: 'linear-gradient(145deg, #1b5e63, #0b2628)' },
     { id: 'preset:ship',    icon: '🚢',   label: 'Chiến hạm',    bg: 'linear-gradient(145deg, #0ea5e9, #0369a1)' },
     { id: 'preset:pirate',  icon: '🏴‍☠️', label: 'Hải tặc',      bg: 'linear-gradient(145deg, #475569, #0f172a)' },
     { id: 'preset:shark',   icon: '🦈',   label: 'Cá mập',       bg: 'linear-gradient(145deg, #06b6d4, #155e75)' },
@@ -358,12 +457,12 @@
 
   const AVATAR_PRESET_MAP = new Map([
     ...AVATAR_PRESETS.map((p) => [p.id, p]),
-    ['preset:bot', { id: 'preset:bot', icon: '🤖', label: 'Máy (AI)', bg: 'linear-gradient(145deg, #64748b, #1e293b)' }],
+    ['preset:bot', { id: 'preset:bot', icon: '🤖', label: 'Máy (AI)', bg: '#241712' }],
   ]);
 
   function avatarInitial(name) {
     const clean = String(name || '').trim();
-    return clean ? clean[0].toUpperCase() : '⚓';
+    return clean ? clean[0].toUpperCase() : 'D';
   }
 
   function renderAvatarElement(el, avatar, username) {
@@ -488,10 +587,9 @@
           ctx.clearRect(0, 0, targetSize, targetSize);
           ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
 
-          // Try WebP first (supports transparency & smallest size), fallback to JPEG
           let dataUrl = canvas.toDataURL('image/webp', 0.85);
           if (!dataUrl.startsWith('data:image/webp')) {
-            ctx.fillStyle = '#e6f1f8';
+            ctx.fillStyle = '#0c1724';
             ctx.fillRect(0, 0, targetSize, targetSize);
             ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
             dataUrl = canvas.toDataURL('image/jpeg', 0.85);
@@ -581,11 +679,10 @@
         }
       }
 
-      updateTopbar();
+      updateUserViews();
       if (state.privateRoom && state.privateRoom.self) {
         renderPrivateRoom();
       }
-      renderAvatarElement($('#battle-self-avatar'), state.avatar, state.username);
       closeAvatarModal();
       toast(usernameChanged && avatarChanged ? 'Đã cập nhật hồ sơ!' : usernameChanged ? 'Đã đổi tên người chơi!' : 'Đã cập nhật ảnh đại diện!');
     } catch {
@@ -597,9 +694,7 @@
   }
 
   $('#btn-open-avatar').addEventListener('click', openAvatarModal);
-  $('#user-name-display').addEventListener('click', () => {
-    if (!state.isGuest && state.token) openAvatarModal();
-  });
+  $('#btn-profile-edit').addEventListener('click', openAvatarModal);
   $('#room-self-avatar').addEventListener('click', () => {
     if (!state.isGuest && state.token) openAvatarModal();
   });
@@ -628,13 +723,7 @@
   });
   $('#btn-save-avatar').addEventListener('click', saveAvatar);
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('#avatar-modal').hidden) {
-      closeAvatarModal();
-    }
-  });
-
-  // ---------------- Friends & Social UI ----------------
+  // ---------------- Friends & Social UI (Integrated in Lobby Sidebar) ----------------
   const PRESENCE_TEXT = {
     online: 'Trực tuyến',
     in_room: 'Đang trong phòng',
@@ -642,13 +731,11 @@
     offline: 'Ngoại tuyến',
   };
 
-  function syncFriendsDockVisibility() {
-    const dock = $('#friends-dock');
+  function syncFriendsCardVisibility() {
     const guestNote = $('#friends-guest-note');
     const authBody = $('#friends-auth-body');
     const onlinePill = $('#friends-online-count');
 
-    dock.hidden = false;
     if (state.isGuest || !state.token) {
       guestNote.hidden = false;
       authBody.hidden = true;
@@ -658,36 +745,23 @@
       guestNote.hidden = true;
       authBody.hidden = false;
       onlinePill.hidden = false;
-      renderFriendsPanel();
+      renderFriendsCard();
     }
   }
 
-  function setFriendsPanelOpen(open) {
-    const panel = $('#friends-panel');
-    const toggle = $('#btn-friends-toggle');
-    panel.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
-    if (open && state.token) {
-      fetchFriends();
-    }
-  }
-
-  $('#btn-friends-toggle').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isOpen = !$('#friends-panel').hidden;
-    setFriendsPanelOpen(!isOpen);
-  });
-
-  document.addEventListener('click', (e) => {
-    const dock = $('#friends-dock');
-    const panel = $('#friends-panel');
-    if (!panel.hidden && dock && !dock.contains(e.target)) {
-      setFriendsPanelOpen(false);
+  $('#btn-toggle-add-friend').addEventListener('click', () => {
+    const drawer = $('#add-friend-drawer');
+    const opening = drawer.hidden;
+    drawer.hidden = !opening;
+    if (opening) {
+      setFriendFeedback('');
+      setTimeout(() => $('#friend-username-input').focus(), 20);
     }
   });
 
   function setFriendFeedback(msg, tone = '') {
     const el = $('#friend-feedback');
+    if (!el) return;
     el.textContent = msg || '';
     el.className = 'friend-feedback' + (tone ? ` ${tone}` : '');
   }
@@ -703,7 +777,7 @@
       state.friends = Array.isArray(data.friends) ? data.friends : [];
       state.incomingRequests = Array.isArray(data.incoming) ? data.incoming : [];
       state.outgoingRequests = Array.isArray(data.outgoing) ? data.outgoing : [];
-      renderFriendsPanel();
+      renderFriendsCard();
       if (!$('#invite-modal').hidden) {
         renderInviteModal();
       }
@@ -739,17 +813,16 @@
     });
   }
 
-  function renderFriendsPanel() {
+  function renderFriendsCard() {
     const onlineCount = state.friends.filter((f) => f.online).length;
     $('#friends-online-num').textContent = String(onlineCount);
-    $('#friends-total-count').textContent = String(state.friends.length);
 
     const incomingCount = state.incomingRequests.length;
     const reqBadge = $('#friends-req-badge');
     reqBadge.textContent = String(incomingCount);
     reqBadge.hidden = incomingCount === 0;
 
-    // Incoming friend requests
+    // Incoming requests
     const incSec = $('#friends-incoming-section');
     const incList = $('#friends-incoming-list');
     $('#friends-incoming-count').textContent = String(incomingCount);
@@ -770,7 +843,7 @@
       name.textContent = req.username;
       const sub = document.createElement('span');
       sub.className = 'friend-sub';
-      sub.textContent = `${req.wins}T - ${req.losses}B`;
+      sub.textContent = `${req.wins}T · ${req.losses}B`;
       meta.append(name, sub);
       info.append(avatarEl, meta);
 
@@ -800,8 +873,6 @@
     list.innerHTML = '';
     empty.hidden = state.friends.length > 0;
 
-    const showInviteBtn = canInviteNow();
-
     for (const f of state.friends) {
       const row = document.createElement('div');
       row.className = 'friend-row';
@@ -830,17 +901,6 @@
       const actions = document.createElement('div');
       actions.className = 'friend-actions';
 
-      if (showInviteBtn && f.online && f.presence !== 'in_game') {
-        const invited = state.invitedFriendIds.has(f.id);
-        const btnInvite = document.createElement('button');
-        btnInvite.type = 'button';
-        btnInvite.className = 'btn-mini invite';
-        btnInvite.textContent = invited ? 'Đã mời' : 'Mời';
-        btnInvite.disabled = invited;
-        btnInvite.addEventListener('click', () => sendRoomInvite(f.id));
-        actions.append(btnInvite);
-      }
-
       const btnRemove = document.createElement('button');
       btnRemove.type = 'button';
       btnRemove.className = 'btn-mini danger';
@@ -853,7 +913,7 @@
       list.append(row);
     }
 
-    // Outgoing friend requests
+    // Outgoing requests
     const outSec = $('#friends-outgoing-section');
     const outList = $('#friends-outgoing-list');
     $('#friends-outgoing-count').textContent = String(state.outgoingRequests.length);
@@ -966,27 +1026,35 @@
   }
 
   // ---------------- Private Room UI & Invite Modal ----------------
+  function renderRoomCodeTiles(code) {
+    const container = $('#room-code-display');
+    const chars = String(code || '-----').padEnd(5, '-').slice(0, 5).split('');
+    container.innerHTML = chars.map((ch) => `<span class="code-tile">${ch}</span>`).join('');
+    $('#room-code-inline').textContent = code || '-----';
+  }
+
   function renderPrivateRoom() {
     const room = state.privateRoom;
     if (!room) return;
 
-    $('#room-code-display').textContent = room.code;
+    renderRoomCodeTiles(room.code);
     $('#room-self-name').textContent = room.self.username;
     const selfAvatarEl = $('#room-self-avatar');
     renderAvatarElement(selfAvatarEl, room.self.avatar, room.self.username);
     selfAvatarEl.classList.toggle('editable', !room.self.isGuest);
     selfAvatarEl.title = room.self.isGuest ? '' : 'Bấm để đổi ảnh đại diện';
     $('#room-self-stats').textContent = room.self.isGuest
-      ? 'Khách'
-      : `${room.self.wins}T - ${room.self.losses}B`;
-    $('#room-self-role').textContent = room.isHost ? 'CHỦ PHÒNG (BẠN)' : 'BẠN';
+      ? 'Tài khoản khách'
+      : `${room.self.wins} thắng · ${room.self.losses} thua`;
+    $('#room-self-role').textContent = room.isHost ? 'CHỦ PHÒNG · BẠN' : 'BẠN';
 
     const inviteSlot = $('#btn-slot-invite');
     const oppCard = $('#room-opponent-card');
     const btnStart = $('#btn-start-room');
-    const guestWait = $('#room-guest-wait');
     const btnCancel = $('#btn-cancel-room');
     const btnKick = $('#btn-kick-guest');
+    const statusText = $('#room-status-text');
+    const startIcon = $('#room-start-icon');
 
     if (room.opponent) {
       inviteSlot.hidden = true;
@@ -994,28 +1062,33 @@
       $('#room-opp-name').textContent = room.opponent.username;
       renderAvatarElement($('#room-opp-avatar'), room.opponent.avatar, room.opponent.username);
       $('#room-opp-stats').textContent = room.opponent.isGuest
-        ? 'Khách'
-        : `${room.opponent.wins}T - ${room.opponent.losses}B`;
+        ? 'Tài khoản khách'
+        : `${room.opponent.wins} thắng · ${room.opponent.losses} thua`;
       $('#room-opp-role').textContent = room.isHost ? 'ĐỐI THỦ' : 'CHỦ PHÒNG';
       btnKick.hidden = !room.isHost;
+      $('#room-heading').textContent = 'SẴN SÀNG RA KHƠI';
       $('#room-subtitle').textContent = room.isHost
-        ? 'Đối thủ đã sẵn sàng! Bấm "Bắt đầu trận đấu" để vào dàn trận.'
-        : 'Bạn đã vào phòng. Hãy chờ chủ phòng bắt đầu trận đấu.';
+        ? 'Đối thủ đã lên tàu. Bấm "Bắt đầu trận đấu" để triển khai hạm đội.'
+        : 'Bạn đã lên tàu. Hãy chờ chủ phòng bắt đầu trận đấu.';
+      statusText.textContent = room.isHost
+        ? 'Đã đủ 2 thuyền trưởng — sẵn sàng bắt đầu (2/2)'
+        : 'Đang chờ chủ phòng bắt đầu trận đấu (2/2)';
     } else {
       inviteSlot.hidden = false;
       oppCard.hidden = true;
       btnKick.hidden = true;
-      $('#room-subtitle').textContent = 'Bấm vào ô màu xanh dấu + để mời bạn bè hoặc gửi mã phòng ở trên.';
+      $('#room-heading').textContent = 'CHỜ ĐỐI THỦ LÊN TÀU';
+      $('#room-subtitle').textContent = 'Gửi mã phòng cho bạn bè hoặc mời trực tiếp.';
+      statusText.textContent = 'Cần đủ 2 thuyền trưởng để bắt đầu (1/2)';
     }
 
     if (room.isHost) {
       btnStart.hidden = false;
       btnStart.disabled = !room.opponent;
-      guestWait.hidden = true;
       btnCancel.textContent = 'Hủy phòng';
+      if (startIcon) startIcon.style.display = room.opponent ? 'none' : '';
     } else {
       btnStart.hidden = true;
-      guestWait.hidden = false;
       btnCancel.textContent = 'Rời phòng';
     }
   }
@@ -1033,16 +1106,30 @@
     }
   }
 
-  $('#room-code-badge').addEventListener('click', copyCurrentRoomCode);
+  function copyCurrentRoomLink() {
+    const code = state.privateRoom && state.privateRoom.code;
+    if (!code) return;
+    const link = `${window.location.origin}/?room=${encodeURIComponent(code)}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(
+        () => toast('Đã sao chép liên kết phòng!'),
+        () => toast(`Liên kết phòng: ${link}`)
+      );
+    } else {
+      toast(`Liên kết phòng: ${link}`);
+    }
+  }
+
+  $('#room-code-display').addEventListener('click', copyCurrentRoomCode);
+  $('#btn-copy-room-code').addEventListener('click', copyCurrentRoomCode);
+  $('#btn-copy-room-link').addEventListener('click', copyCurrentRoomLink);
   $('#btn-invite-copy-code').addEventListener('click', copyCurrentRoomCode);
 
   function openInviteModal() {
     if (!state.privateRoom) return;
     $('#invite-modal-code').textContent = state.privateRoom.code;
     $('#invite-modal').hidden = false;
-    if (state.token) {
-      fetchFriends();
-    }
+    if (state.token) fetchFriends();
     renderInviteModal();
   }
 
@@ -1067,13 +1154,13 @@
     const offlineFriends = state.friends.filter((f) => !f.online);
 
     if (state.friends.length === 0) {
-      empty.textContent = 'Bạn chưa có bạn bè nào. Bấm "+ Thêm bạn bè" bên dưới để kết bạn ngay!';
+      empty.textContent = 'Bạn chưa có bạn bè nào. Hãy thêm bạn bè ở phòng chờ hoặc gửi mã phòng cho họ!';
       empty.hidden = false;
       return;
     }
 
     if (onlineFriends.length === 0) {
-      empty.textContent = 'Hiện chưa có bạn bè nào online. Bạn có thể sao chép mã phòng gửi cho họ!';
+      empty.textContent = 'Hiện chưa có bạn bè nào trực tuyến. Bạn có thể sao chép mã phòng gửi cho họ!';
       empty.hidden = false;
     } else {
       empty.hidden = true;
@@ -1138,13 +1225,6 @@
   $('#invite-modal').addEventListener('click', (e) => {
     if (e.target === $('#invite-modal')) closeInviteModal();
   });
-  $('#btn-invite-open-add').addEventListener('click', () => {
-    closeInviteModal();
-    setFriendsPanelOpen(true);
-    if (state.token) {
-      setTimeout(() => $('#friend-username-input').focus(), 40);
-    }
-  });
 
   function showIncomingRoomInvite({ code, fromId, fromUsername, fromAvatar }) {
     const stack = $('#room-invite-stack');
@@ -1165,6 +1245,7 @@
     const strongName = document.createElement('strong');
     strongName.textContent = fromUsername;
     const strongCode = document.createElement('strong');
+    strongCode.className = 'text-orange';
     strongCode.textContent = code;
     text.append(strongName, ' mời bạn vào phòng ', strongCode);
     head.append(avatarEl, text);
@@ -1178,6 +1259,7 @@
     btnJoin.textContent = 'Vào phòng';
     btnJoin.addEventListener('click', () => {
       card.remove();
+      state.lastMode = 'private';
       state.socket.emit('join_room', { code });
     });
 
@@ -1199,7 +1281,39 @@
     }, 45000);
   }
 
-  // ---------------- Socket connection ----------------
+  // ---------------- Surrender Modal ----------------
+  function openSurrenderModal() {
+    if (!state.roomId) return;
+    $('#surrender-modal').hidden = false;
+  }
+
+  function closeSurrenderModal() {
+    const m = $('#surrender-modal');
+    if (m) m.hidden = true;
+  }
+
+  $('#btn-surrender').addEventListener('click', openSurrenderModal);
+  $('#btn-close-surrender-modal').addEventListener('click', closeSurrenderModal);
+  $('#btn-cancel-surrender').addEventListener('click', closeSurrenderModal);
+  $('#surrender-modal').addEventListener('click', (e) => {
+    if (e.target === $('#surrender-modal')) closeSurrenderModal();
+  });
+  $('#btn-confirm-surrender').addEventListener('click', () => {
+    closeSurrenderModal();
+    if (state.socket && state.roomId) {
+      state.socket.emit('surrender', { roomId: state.roomId });
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!$('#avatar-modal').hidden) closeAvatarModal();
+      if (!$('#invite-modal').hidden) closeInviteModal();
+      if (!$('#surrender-modal').hidden) closeSurrenderModal();
+    }
+  });
+
+  // ---------------- Socket Connection ----------------
   function connectSocket() {
     if (state.socket) state.socket.disconnect();
     state.socket = io({ auth: { token: state.token || undefined } });
@@ -1220,22 +1334,28 @@
         state.wins = wins || 0;
         state.losses = losses || 0;
       }
-      updateTopbar();
-      syncFriendsDockVisibility();
+      updateUserViews();
+      syncFriendsCardVisibility();
       if (!isGuest) fetchFriends();
+
+      if (state.autoJoinRoomCode) {
+        const code = state.autoJoinRoomCode;
+        state.autoJoinRoomCode = null;
+        state.lastMode = 'private';
+        s.emit('join_room', { code });
+      }
     });
 
     s.on('avatar_updated', ({ avatar }) => {
       state.avatar = avatar || null;
-      updateTopbar();
-      renderAvatarElement($('#battle-self-avatar'), state.avatar, state.username);
+      updateUserViews();
     });
 
     s.on('username_updated', ({ username }) => {
       if (!username) return;
       state.username = username;
       localStorage.setItem('bs_username', username);
-      updateTopbar();
+      updateUserViews();
       if (state.privateRoom && state.privateRoom.self) {
         state.privateRoom.self.username = username;
         renderPrivateRoom();
@@ -1243,8 +1363,9 @@
     });
 
     s.on('queue_joined', () => {
-      $('#lobby-idle').hidden = true;
-      $('#lobby-searching').hidden = false;
+      state.lastMode = 'queue';
+      startQueueTimers();
+      showScreen('screen-searching');
     });
 
     s.on('room_created', ({ code }) => {
@@ -1255,14 +1376,13 @@
     s.on('room_state', (roomData) => {
       state.privateRoom = roomData;
       state.pendingRoomCode = roomData.code;
+      state.lastMode = 'private';
       if (roomData.opponent) {
         closeInviteModal();
         state.invitedFriendIds.clear();
       }
-      $('#lobby-idle').hidden = false;
-      $('#lobby-searching').hidden = true;
       renderPrivateRoom();
-      renderFriendsPanel();
+      renderFriendsCard();
       showScreen('screen-room');
     });
 
@@ -1271,7 +1391,7 @@
       state.pendingRoomCode = null;
       state.invitedFriendIds.clear();
       closeInviteModal();
-      renderFriendsPanel();
+      renderFriendsCard();
       toast(message || 'Phòng đã được đóng.');
       resetToLobby();
     });
@@ -1283,7 +1403,7 @@
     s.on('invite_sent', ({ friendId }) => {
       state.invitedFriendIds.add(friendId);
       toast('Đã gửi lời mời vào phòng!');
-      renderFriendsPanel();
+      renderFriendsCard();
       if (!$('#invite-modal').hidden) renderInviteModal();
     });
 
@@ -1291,9 +1411,7 @@
       showIncomingRoomInvite(invite);
     });
 
-    s.on('friends_updated', () => {
-      fetchFriends();
-    });
+    s.on('friends_updated', () => fetchFriends());
 
     s.on('friend_request_received', ({ fromUsername }) => {
       toast(`${fromUsername} vừa gửi lời mời kết bạn!`);
@@ -1311,27 +1429,31 @@
         friend.presence = presence;
         friend.online = online;
         sortFriendsInPlace();
-        renderFriendsPanel();
+        renderFriendsCard();
         if (!$('#invite-modal').hidden) renderInviteModal();
       }
     });
 
     s.on('matched', ({ roomId, ships, opponent, opponentAvatar }) => {
+      stopQueueTimers();
       state.roomId = roomId;
       state.pendingRoomCode = null;
       state.privateRoom = null;
+      state.opponentName = opponent || 'Đối thủ';
       state.opponentAvatar = opponentAvatar || null;
       state.invitedFriendIds.clear();
       closeInviteModal();
-      renderFriendsPanel();
+      renderFriendsCard();
       state.shipsToPlace = ships;
       state.placedShips = {};
-      state.placementHistory = [];
       state.selectedShip = null;
-      $('#placement-opponent-name').textContent = opponent;
-      renderAvatarElement($('#placement-opponent-avatar'), state.opponentAvatar, opponent);
+      state.orientation = 'h';
+
+      $('#placement-opponent-name').textContent = state.opponentName;
+      renderAvatarElement($('#placement-opponent-avatar'), state.opponentAvatar, state.opponentName);
       $('#placement-waiting').hidden = true;
       $('#placement-error').textContent = '';
+
       buildPlacementScreen();
       showScreen('screen-placement');
     });
@@ -1348,23 +1470,43 @@
 
     s.on('game_start', ({ yourTurn, opponent, opponentAvatar }) => {
       state.myTurn = yourTurn;
+      state.opponentName = opponent || state.opponentName;
       if (opponentAvatar !== undefined) state.opponentAvatar = opponentAvatar || null;
-      $('#battle-opponent-name').textContent = opponent;
+
+      $('#battle-self-name').textContent = state.username || 'Bạn';
+      $('#battle-opponent-name').textContent = state.opponentName;
       renderAvatarElement($('#battle-self-avatar'), state.avatar, state.username);
-      renderAvatarElement($('#battle-opponent-avatar'), state.opponentAvatar, opponent);
+      renderAvatarElement($('#battle-opponent-avatar'), state.opponentAvatar, state.opponentName);
+
       buildBattleScreen();
       setTurnIndicator();
       showScreen('screen-battle');
       showTurnBanner(
         yourTurn ? 'LƯỢT CỦA BẠN' : 'LƯỢT ĐỐI THỦ',
-        yourTurn ? 'Click vào vùng biển địch để tấn công' : `${opponent} đang chuẩn bị tấn công...`,
-        yourTurn ? 'blue' : 'orange'
+        yourTurn ? 'Chọn một ô trên vùng biển địch để khai hỏa' : `${state.opponentName} đang ngắm bắn hạm đội của bạn...`,
+        yourTurn ? 'teal' : 'orange'
       );
     });
 
     s.on('fire_result', (result) => handleFireResult(result));
 
+    s.on('game_surrendered', ({ youWon, surrenderedBy, revealShips }) => {
+      closeSurrenderModal();
+      state.revealedEnemyShips = Array.isArray(revealShips) ? revealShips : [];
+      if (state.username && !state.isGuest) {
+        if (youWon) state.wins++;
+        else state.losses++;
+        updateUserViews();
+      }
+      state.roomId = null;
+      const customSub = surrenderedBy === 'you'
+        ? 'Bạn đã quyết định đầu hàng. Rút quân để tái tổ chức hạm đội.'
+        : `${state.opponentName} đã đầu hàng! Chiến thắng thuộc về bạn.`;
+      showGameOver(youWon, customSub);
+    });
+
     s.on('opponent_left', () => {
+      closeSurrenderModal();
       toast('Đối thủ đã rời trận. Bạn được xem là người thắng.');
       resetToLobby();
     });
@@ -1374,22 +1516,25 @@
     });
   }
 
-  // ---------------- Lobby & Private Room ----------------
+  // ---------------- Lobby & Private Room Actions ----------------
   $('#btn-find-match').addEventListener('click', () => {
+    state.lastMode = 'queue';
     state.socket.emit('join_queue');
   });
 
   $('#btn-play-ai').addEventListener('click', () => {
+    state.lastMode = 'ai';
     state.socket.emit('play_vs_ai');
   });
 
   $('#btn-cancel-queue').addEventListener('click', () => {
     state.socket.emit('leave_queue');
-    $('#lobby-idle').hidden = false;
-    $('#lobby-searching').hidden = true;
+    stopQueueTimers();
+    showScreen('screen-lobby');
   });
 
   $('#btn-create-room').addEventListener('click', () => {
+    state.lastMode = 'private';
     state.socket.emit('create_room');
   });
 
@@ -1411,13 +1556,17 @@
     state.pendingRoomCode = null;
     state.invitedFriendIds.clear();
     closeInviteModal();
-    renderFriendsPanel();
+    renderFriendsCard();
     resetToLobby();
   });
 
   $('#btn-join-room').addEventListener('click', () => {
-    const code = $('#join-room-code').value.trim();
-    if (!code) return;
+    const code = $('#join-room-code').value.trim().toUpperCase();
+    if (!code) {
+      toast('Vui lòng nhập mã phòng gồm 5 ký tự.');
+      return;
+    }
+    state.lastMode = 'private';
     state.socket.emit('join_room', { code });
   });
 
@@ -1426,20 +1575,20 @@
   });
 
   function resetToLobby() {
+    stopQueueTimers();
+    closeInviteModal();
+    closeSurrenderModal();
     state.roomId = null;
     state.pendingRoomCode = null;
     state.privateRoom = null;
     state.invitedFriendIds.clear();
-    closeInviteModal();
-    $('#lobby-idle').hidden = false;
-    $('#lobby-searching').hidden = true;
     $('#join-room-code').value = '';
-    renderFriendsPanel();
+    renderFriendsCard();
     refreshMyStats();
     showScreen('screen-lobby');
   }
 
-  // ---------------- Placement screen ----------------
+  // ---------------- Placement Screen (Page 5) ----------------
   const touchDrag = {
     active: false,
     identifier: null,
@@ -1470,17 +1619,13 @@
     const borderRight = parseFloat(styles.borderRightWidth) || 0;
     const borderTop = parseFloat(styles.borderTopWidth) || 0;
     const borderBottom = parseFloat(styles.borderBottomWidth) || 0;
-    const padLeft = parseFloat(styles.paddingLeft) || 0;
-    const padRight = parseFloat(styles.paddingRight) || 0;
-    const padTop = parseFloat(styles.paddingTop) || 0;
-    const padBottom = parseFloat(styles.paddingBottom) || 0;
 
-    const innerW = rect.width - borderLeft - borderRight - padLeft - padRight;
-    const innerH = rect.height - borderTop - borderBottom - padTop - padBottom;
+    const innerW = rect.width - borderLeft - borderRight;
+    const innerH = rect.height - borderTop - borderBottom;
     if (innerW <= 0 || innerH <= 0) return null;
 
-    const relX = clientX - rect.left - borderLeft - padLeft;
-    const relY = clientY - rect.top - borderTop - padTop;
+    const relX = clientX - rect.left - borderLeft;
+    const relY = clientY - rect.top - borderTop;
     if (relX < 0 || relY < 0 || relX >= innerW || relY >= innerH) return null;
 
     return {
@@ -1528,18 +1673,13 @@
     grid.dataset.touchBound = 'true';
 
     grid.addEventListener('touchstart', (e) => {
-      if (!state.selectedShip) return;
-      if (touchDrag.active) return;
+      if (!state.selectedShip || touchDrag.active) return;
       const touch = e.changedTouches[0];
       if (!touch) return;
       e.preventDefault();
       touchDrag.lastTouchTime = Date.now();
       touchDrag.active = true;
       touchDrag.identifier = touch.identifier;
-      touchDrag.x = null;
-      touchDrag.y = null;
-      touchDrag.rawX = null;
-      touchDrag.rawY = null;
       updateTouchPreview(grid, touch.clientX, touch.clientY, true);
     }, { passive: false });
 
@@ -1576,28 +1716,63 @@
     });
   }
 
-  function buildPlacementScreen() {
-    resetTouchDrag();
-    initPlacementTouchEvents();
+  function shipCoordSummary(cells) {
+    if (!Array.isArray(cells) || !cells.length) return '';
+    const horizontal = cells.every((c) => c[1] === cells[0][1]);
+    const sorted = horizontal
+      ? [...cells].sort((a, b) => a[0] - b[0])
+      : [...cells].sort((a, b) => a[1] - b[1]);
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    return `Đã đặt · ${coordLabel(first[0], first[1])}–${coordLabel(last[0], last[1])} · ${horizontal ? 'ngang' : 'dọc'}`;
+  }
 
-    // Ship tray
+  function renderShipRoster() {
     const tray = $('#ship-tray');
     tray.innerHTML = '';
+    const placedCount = Object.keys(state.placedShips).length;
+    $('#placement-count').textContent = `${placedCount}/${state.shipsToPlace.length} đã đặt`;
+
     state.shipsToPlace.forEach((ship) => {
+      const placed = state.placedShips[ship.name];
+      const isSelected = state.selectedShip === ship.name;
+
       const item = document.createElement('div');
       item.className = 'ship-tray-item';
+      if (isSelected) item.classList.add('selected');
+      if (placed) item.classList.add('placed');
+      else item.classList.add('unplaced');
       item.dataset.name = ship.name;
-      item.innerHTML =
-        `<span class="ship-tray-name">${shipLabel(ship.name)} <em>(${ship.size})</em></span>` +
-        shipThumb(ship.name, ship.size);
+
+      const blocks = Array.from({ length: ship.size }, () => '<span class="ship-block-sq"></span>').join('');
+      const subText = placed
+        ? shipCoordSummary(placed.cells)
+        : 'Chưa đặt · bấm lên hải đồ để xếp';
+
+      item.innerHTML = `
+        <div class="ship-item-left">
+          <div class="ship-blocks" aria-hidden="true">${blocks}</div>
+          <div class="ship-item-meta">
+            <span class="ship-tray-name">${shipLabel(ship.name)} (${ship.size})</span>
+            <span class="ship-tray-sub">${subText}</span>
+          </div>
+        </div>
+        ${isSelected ? '<span class="ship-selected-pill">ĐANG CHỌN</span>' : ''}
+      `;
+
       item.addEventListener('click', () => selectShip(ship.name));
       tray.appendChild(item);
     });
 
-    // Labels
+    $('#btn-confirm-place').disabled =
+      placedCount !== state.shipsToPlace.length || !$('#placement-waiting').hidden;
+  }
+
+  function buildPlacementScreen() {
+    resetTouchDrag();
+    initPlacementTouchEvents();
     buildAxisLabels('place-labels-x', 'place-labels-y');
 
-    // Grid
     const grid = $('#grid-place');
     grid.innerHTML = '';
     for (let y = 0; y < BOARD_SIZE; y++) {
@@ -1616,7 +1791,7 @@
         });
         cell.addEventListener('click', () => {
           if (isSyntheticAfterTouch()) return;
-          attemptPlace(x, y);
+          onPlacementCellClick(x, y);
         });
         grid.appendChild(cell);
       }
@@ -1639,15 +1814,42 @@
   }
 
   function selectShip(name) {
-    if (state.placedShips[name]) return; // already placed, pick another
     state.selectedShip = name;
-    $$('.ship-tray-item').forEach((el) => {
-      el.classList.toggle('selected', el.dataset.name === name);
-    });
+    const placed = state.placedShips[name];
+    if (placed && placed.cells.length > 1) {
+      const horizontal = placed.cells.every((c) => c[1] === placed.cells[0][1]);
+      state.orientation = horizontal ? 'h' : 'v';
+    }
+    renderPlacedShips();
+    renderShipRoster();
+  }
+
+  function findPlacedShipAt(x, y) {
+    for (const [name, ship] of Object.entries(state.placedShips)) {
+      if (ship.cells.some(([cx, cy]) => cx === x && cy === y)) return name;
+    }
+    return null;
+  }
+
+  function onPlacementCellClick(x, y) {
+    if (!$('#placement-waiting').hidden) return;
+    const clickedShip = findPlacedShipAt(x, y);
+    // If clicking another placed ship and all ships are placed (or target cell overlaps another ship),
+    // select that ship so the user can inspect/move/rotate it directly!
+    if (clickedShip && clickedShip !== state.selectedShip) {
+      const size = state.selectedShip ? shipSize(state.selectedShip) : 0;
+      const attempt = state.selectedShip ? computeCells(x, y, size, state.orientation) : [];
+      if (!state.selectedShip || !cellsValid(attempt, state.selectedShip)) {
+        selectShip(clickedShip);
+        return;
+      }
+    }
+    attemptPlace(x, y);
   }
 
   function shipSize(name) {
-    return state.shipsToPlace.find((s) => s.name === name).size;
+    const found = state.shipsToPlace.find((s) => s.name === name);
+    return found ? found.size : 2;
   }
 
   function computeCells(x, y, size, orientation) {
@@ -1672,7 +1874,7 @@
   }
 
   function previewPlacement(x, y) {
-    if (!state.selectedShip) return;
+    if (!state.selectedShip || !$('#placement-waiting').hidden) return;
     clearPreview();
     const size = shipSize(state.selectedShip);
     const cells = computeCells(x, y, size, state.orientation);
@@ -1683,19 +1885,11 @@
       if (cell) cell.classList.add(valid ? 'ship-preview' : 'ship-preview-invalid');
     });
 
-    // Bóng mờ của con tàu đang cầm, chỉ vẽ khi cả thân tàu còn nằm trong bàn
-    const inside = cells.every(
-      ([cx, cy]) => cx >= 0 && cx < BOARD_SIZE && cy >= 0 && cy < BOARD_SIZE
-    );
+    const inside = cells.every(([cx, cy]) => cx >= 0 && cx < BOARD_SIZE && cy >= 0 && cy < BOARD_SIZE);
     if (!inside) return;
     const grid = $('#grid-place');
     if (!grid) return;
-    makeShipVisual(
-      grid,
-      state.selectedShip,
-      cells,
-      valid ? 'ghost' : 'ghost invalid'
-    );
+    makeShipVisual(grid, state.selectedShip, cells, valid ? 'ghost' : 'ghost invalid', valid ? 'selected' : 'normal');
   }
 
   function clearPreview() {
@@ -1712,97 +1906,88 @@
     if (!cellsValid(cells, state.selectedShip)) return false;
 
     const placedName = state.selectedShip;
+    const wasAlreadyPlaced = Boolean(state.placedShips[placedName]);
     state.placedShips[placedName] = { cells };
-    state.placementHistory.push(placedName);
+
+    if (!wasAlreadyPlaced) {
+      const nextUnplaced = state.shipsToPlace.find((s) => !state.placedShips[s.name]);
+      state.selectedShip = nextUnplaced ? nextUnplaced.name : placedName;
+    }
+
     renderPlacedShips();
+    renderShipRoster();
 
-    const trayItem = document.querySelector(`.ship-tray-item[data-name="${placedName}"]`);
-    if (trayItem) trayItem.classList.add('placed');
-
-    const next = state.shipsToPlace.find((s) => !state.placedShips[s.name]);
-    state.selectedShip = next ? next.name : null;
-    if (state.selectedShip) selectShip(state.selectedShip);
-    else $$('.ship-tray-item').forEach((el) => el.classList.remove('selected'));
-
-    $('#btn-confirm-place').disabled = Object.keys(state.placedShips).length !== state.shipsToPlace.length;
-    if (!skipPreview && state.selectedShip) previewPlacement(x, y);
+    if (!skipPreview && state.selectedShip && !state.placedShips[state.selectedShip]) {
+      previewPlacement(x, y);
+    }
     return true;
   }
 
   function renderPlacedShips() {
-    $$('#grid-place .cell').forEach((c) => clearShipClasses(c));
     clearPreview();
     clearShipVisuals('grid-place');
     Object.entries(state.placedShips).forEach(([name, ship]) => {
-      ship.cells.forEach(([x, y]) => {
-        const cell = gridCell('grid-place', x, y);
-        if (cell) applyShipClasses(cell, name, ship.cells, x, y);
-      });
-      // Hình vẽ con tàu nằm đè lên các ô đã chọn
-      addShipVisual('grid-place', name, ship.cells, false);
+      const isSelected = name === state.selectedShip;
+      addShipVisual('grid-place', name, ship.cells, isSelected ? 'selected' : 'normal');
     });
   }
 
-  // Works out whether a ship cell is the bow, stern, or a middle segment so
-  // it can be drawn as a connected capsule shape instead of a plain square.
-  function shipSegmentInfo(cells, x, y) {
-    const horizontal = cells.every((c) => c[1] === cells[0][1]);
-    const sorted = horizontal
-      ? [...cells].sort((a, b) => a[0] - b[0])
-      : [...cells].sort((a, b) => a[1] - b[1]);
-    const idx = sorted.findIndex((c) => c[0] === x && c[1] === y);
-    let posClass = 'ship-mid';
-    if (idx === 0) posClass = 'ship-start';
-    else if (idx === sorted.length - 1) posClass = 'ship-end';
-    return { orientationClass: horizontal ? 'ship-h' : 'ship-v', posClass };
-  }
+  function rotateSelectedShip() {
+    if (!$('#placement-waiting').hidden) return;
+    const nextOri = state.orientation === 'h' ? 'v' : 'h';
+    state.orientation = nextOri;
 
-  function applyShipClasses(cell, shipName, cells, x, y) {
-    const { orientationClass, posClass } = shipSegmentInfo(cells, x, y);
-    cell.classList.add('ship', orientationClass, posClass);
-    cell.dataset.ship = shipName;
-  }
+    // If the currently selected ship is already placed on the board, try rotating it in place!
+    if (state.selectedShip && state.placedShips[state.selectedShip]) {
+      const ship = state.placedShips[state.selectedShip];
+      const sorted = [...ship.cells].sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+      const origin = sorted[0];
+      const clamped = clampShipOrigin(origin[0], origin[1], shipSize(state.selectedShip), nextOri);
+      const rotatedCells = computeCells(clamped.x, clamped.y, shipSize(state.selectedShip), nextOri);
+      if (cellsValid(rotatedCells, state.selectedShip)) {
+        state.placedShips[state.selectedShip] = { cells: rotatedCells };
+        renderPlacedShips();
+        renderShipRoster();
+        return;
+      } else {
+        toast('Không đủ chỗ xoay tại chỗ — bấm một ô trống để đặt theo hướng mới.', 2200);
+      }
+    }
 
-  function clearShipClasses(cell) {
-    cell.classList.remove('ship', 'ship-h', 'ship-v', 'ship-start', 'ship-mid', 'ship-end');
-    delete cell.dataset.ship;
-  }
-
-  $('#btn-rotate').addEventListener('click', () => {
-    state.orientation = state.orientation === 'h' ? 'v' : 'h';
     if (touchDrag.active && touchDrag.rawX !== null && state.selectedShip) {
       const pos = clampShipOrigin(touchDrag.rawX, touchDrag.rawY, shipSize(state.selectedShip), state.orientation);
       touchDrag.x = pos.x;
       touchDrag.y = pos.y;
       previewPlacement(pos.x, pos.y);
+      return;
     }
-  });
+    const hovered = document.querySelector('#grid-place .cell:hover');
+    if (hovered) previewPlacement(Number(hovered.dataset.x), Number(hovered.dataset.y));
+  }
+
+  $('#btn-rotate').addEventListener('click', rotateSelectedShip);
 
   document.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() !== 'r') return;
-    if (!$('#screen-placement').classList.contains('active')) return;
+    if (state.activeScreen !== 'screen-placement') return;
     if (!state.selectedShip) return;
-    state.orientation = state.orientation === 'h' ? 'v' : 'h';
-    const hovered = document.querySelector('#grid-place .cell:hover');
-    if (hovered) previewPlacement(Number(hovered.dataset.x), Number(hovered.dataset.y));
+    rotateSelectedShip();
   });
 
   $('#btn-reset-place').addEventListener('click', () => {
+    if (!$('#placement-waiting').hidden) return;
     resetTouchDrag();
-    const lastShipName = state.placementHistory.pop();
-    if (!lastShipName) return;
-    delete state.placedShips[lastShipName];
+    state.placedShips = {};
+    state.orientation = 'h';
+    state.selectedShip = state.shipsToPlace[0] ? state.shipsToPlace[0].name : null;
     renderPlacedShips();
-    const trayItem = document.querySelector(`.ship-tray-item[data-name="${lastShipName}"]`);
-    if (trayItem) trayItem.classList.remove('placed');
-    selectShip(lastShipName);
-    $('#btn-confirm-place').disabled = Object.keys(state.placedShips).length !== state.shipsToPlace.length;
+    renderShipRoster();
   });
 
   $('#btn-random-place').addEventListener('click', () => {
+    if (!$('#placement-waiting').hidden) return;
     resetTouchDrag();
     state.placedShips = {};
-    state.placementHistory = [];
     for (const ship of state.shipsToPlace) {
       let placed = false;
       let attempts = 0;
@@ -1814,16 +1999,17 @@
         const cells = computeCells(x, y, ship.size, orientation);
         if (cellsValid(cells, ship.name)) {
           state.placedShips[ship.name] = { cells };
-          state.placementHistory.push(ship.name);
           placed = true;
         }
       }
     }
+    state.selectedShip = state.shipsToPlace[3] ? state.shipsToPlace[3].name : state.shipsToPlace[0]?.name || null;
+    if (state.selectedShip && state.placedShips[state.selectedShip]) {
+      const cells = state.placedShips[state.selectedShip].cells;
+      state.orientation = cells.every((c) => c[1] === cells[0][1]) ? 'h' : 'v';
+    }
     renderPlacedShips();
-    $$('.ship-tray-item').forEach((el) => el.classList.add('placed'));
-    $$('.ship-tray-item').forEach((el) => el.classList.remove('selected'));
-    state.selectedShip = null;
-    $('#btn-confirm-place').disabled = Object.keys(state.placedShips).length !== state.shipsToPlace.length;
+    renderShipRoster();
   });
 
   $('#btn-confirm-place').addEventListener('click', () => {
@@ -1831,11 +2017,13 @@
     state.socket.emit('place_ships', { roomId: state.roomId, ships });
   });
 
-  // ---------------- Battle screen ----------------
+  // ---------------- Battle Screen (Page 6) ----------------
   function buildBattleScreen() {
     state.sunkOwn = new Set();
     state.sunkEnemy = new Set();
     state.revealedEnemyShips = [];
+    state.battle = { shots: 0, hits: 0, history: [] };
+
     buildAxisLabels('enemy-labels-x', 'enemy-labels-y');
     buildAxisLabels('own-labels-x', 'own-labels-y');
     buildAxisLabels('gameover-labels-x-enemy', 'gameover-labels-y-enemy');
@@ -1856,16 +2044,10 @@
 
     const ownGrid = $('#grid-own');
     ownGrid.innerHTML = '';
-    const ownCellShipMap = new Map();
-    Object.entries(state.placedShips).forEach(([name, ship]) => {
-      ship.cells.forEach(([x, y]) => ownCellShipMap.set(`${x},${y}`, { name, cells: ship.cells }));
-    });
     for (let y = 0; y < BOARD_SIZE; y++) {
       for (let x = 0; x < BOARD_SIZE; x++) {
         const cell = document.createElement('div');
-        cell.className = 'cell disabled';
-        const info = ownCellShipMap.get(`${x},${y}`);
-        if (info) applyShipClasses(cell, info.name, info.cells, x, y);
+        cell.className = 'cell';
         cell.dataset.x = x;
         cell.dataset.y = y;
         ownGrid.appendChild(cell);
@@ -1873,70 +2055,120 @@
     }
 
     $('#battle-log').innerHTML = '';
-    // Own ships use the same top-down SVG style as the Figma Make design.
+    updateBattleMetrics();
+    renderEnemyFleetTracker();
+    updateOwnFleetStatus();
+
     requestAnimationFrame(() => {
       Object.entries(state.placedShips).forEach(([name, ship]) => {
-        addShipVisual('grid-own', name, ship.cells, false);
+        addShipVisual('grid-own', name, ship.cells, 'normal');
       });
     });
   }
 
-  // Bàn "xem lại trận đấu" có cỡ ô riêng, nên không thể copy nguyên innerHTML
-  // (hình tàu được đặt bằng pixel theo cỡ ô của bàn gốc sẽ lệch). Ở đây chỉ
-  // chép lại các ô rồi vẽ lại hình tàu theo đúng cỡ ô của bàn đích.
-  function buildReviewBoard(destId, srcId, ships, sunkNames) {
-    const src = $(`#${srcId}`);
-    const dest = $(`#${destId}`);
-    if (!src || !dest) return;
-    dest.innerHTML = '';
-    src.querySelectorAll(':scope > .cell').forEach((cell) => {
-      const copy = cell.cloneNode(true);
-      copy.classList.add('disabled');
-      dest.appendChild(copy);
-    });
-    ships.forEach((ship) => {
-      addShipVisual(destId, ship.name, ship.cells, sunkNames && sunkNames.has(ship.name));
-    });
+  function updateBattleMetrics() {
+    const { shots, hits } = state.battle;
+    const acc = shots > 0 ? `${Math.round((hits / shots) * 100)}%` : '0%';
+    $('#battle-shots').textContent = String(shots);
+    $('#battle-hits').textContent = String(hits);
+    $('#battle-accuracy').textContent = acc;
+  }
+
+  function updateOwnFleetStatus() {
+    const total = state.shipsToPlace.length || 5;
+    const afloat = Math.max(0, total - state.sunkOwn.size);
+    $('#own-fleet-status').textContent = `${afloat}/${total} còn nổi`;
+  }
+
+  function renderEnemyFleetTracker() {
+    const list = $('#enemy-fleet-list');
+    const ships = state.shipsToPlace.length
+      ? state.shipsToPlace
+      : [
+          { name: 'Carrier', size: 5 },
+          { name: 'Battleship', size: 4 },
+          { name: 'Cruiser', size: 3 },
+          { name: 'Submarine', size: 3 },
+          { name: 'Destroyer', size: 2 },
+        ];
+
+    $('#enemy-fleet-status').textContent = `${state.sunkEnemy.size}/${ships.length} đã chìm`;
+    list.innerHTML = '';
+
+    for (const ship of ships) {
+      const isSunk = state.sunkEnemy.has(ship.name);
+      const row = document.createElement('div');
+      row.className = `enemy-fleet-row${isSunk ? ' is-sunk' : ''}`;
+      const squares = Array.from({ length: ship.size }, () => '<span class="fleet-sq"></span>').join('');
+      row.innerHTML = `
+        <div class="enemy-fleet-left">
+          <div class="fleet-squares" aria-hidden="true">${squares}</div>
+          <span class="enemy-fleet-name">${shipLabel(ship.name)} (${ship.size})</span>
+        </div>
+        <span class="enemy-fleet-tag">${isSunk ? 'ĐÃ CHÌM' : 'CÒN NỔI'}</span>
+      `;
+      list.appendChild(row);
+    }
   }
 
   function fireAt(x, y) {
     if (!state.myTurn) return;
     const cell = gridCell('grid-enemy', x, y);
-    if (cell && (cell.classList.contains('hit') || cell.classList.contains('miss'))) return;
+    if (cell && (cell.classList.contains('hit') || cell.classList.contains('miss') || cell.classList.contains('sunk-cell'))) {
+      return;
+    }
     state.socket.emit('fire', { roomId: state.roomId, x, y });
   }
 
-  function clearHitMarkers(gridId, cells) {
+  function markEnemyCellsSunk(cells) {
     if (!Array.isArray(cells)) return;
     cells.forEach(([x, y]) => {
-      const cell = gridCell(gridId, x, y);
+      const cell = gridCell('grid-enemy', x, y);
       if (!cell) return;
-      cell.classList.remove('hit', 'sunk');
-      cell.dataset.sunk = 'true';
+      cell.classList.remove('hit');
+      cell.classList.add('sunk-cell');
     });
   }
 
   function handleFireResult({ x, y, isHit, sunkShip, sunkShipCells, gameOver, firedBy, revealShips }) {
     const gridId = firedBy === 'you' ? 'grid-enemy' : 'grid-own';
     const cell = gridCell(gridId, x, y);
+
+    if (firedBy === 'you') {
+      state.battle.shots++;
+      if (isHit) state.battle.hits++;
+      updateBattleMetrics();
+    }
+
+    const turnNumber = state.battle.history.length + 1;
+    state.battle.history.push({
+      turn: turnNumber,
+      firedBy,
+      x,
+      y,
+      isHit,
+      sunkShip: sunkShip || null,
+      sunkShipCells: Array.isArray(sunkShipCells) ? sunkShipCells : null,
+    });
+
     if (cell) {
-      cell.classList.remove('ship-preview');
       cell.classList.add(isHit ? 'hit' : 'miss');
       showShotEffect(gridId, x, y, isHit);
     }
 
-    // When a ship is fully sunk, remove every persistent red hit marker from
-    // that ship before revealing the Figma-style ship graphic.
     if (sunkShip) {
       const cells = Array.isArray(sunkShipCells)
         ? sunkShipCells
         : (firedBy === 'opponent' ? state.placedShips[sunkShip]?.cells : null);
 
-      if (cells) {
-        clearHitMarkers(gridId, cells);
-        addShipVisual(gridId, sunkShip, cells, true);
-        if (firedBy === 'you') state.sunkEnemy.add(sunkShip);
-        else state.sunkOwn.add(sunkShip);
+      if (firedBy === 'you') {
+        state.sunkEnemy.add(sunkShip);
+        if (cells) markEnemyCellsSunk(cells);
+        renderEnemyFleetTracker();
+      } else {
+        state.sunkOwn.add(sunkShip);
+        if (cells) addShipVisual('grid-own', sunkShip, cells, 'sunk');
+        updateOwnFleetStatus();
       }
     }
 
@@ -1944,190 +2176,156 @@
 
     if (!gameOver) {
       if (!isHit) {
-        // Turn passes to the opponent only on a miss.
         state.myTurn = firedBy !== 'you';
-        // Delay the full-screen turn banner so the water-splash effect from
-        // the miss has time to play out first, instead of being covered.
         setTimeout(() => {
+          if (state.activeScreen !== 'screen-battle') return;
           if (state.myTurn) {
-            showTurnBanner('LƯỢT CỦA BẠN', 'Đến lượt bạn — chọn mục tiêu để khai hỏa', 'blue');
+            showTurnBanner('LƯỢT CỦA BẠN', 'Đến lượt bạn — chọn mục tiêu để khai hỏa', 'teal');
           } else {
-            showTurnBanner('LƯỢT ĐỐI THỦ', 'Đối thủ đang tấn công hạm đội của bạn...', 'orange');
+            showTurnBanner('LƯỢT ĐỐI THỦ', `${state.opponentName} đang tấn công hạm đội của bạn...`, 'orange');
           }
-        }, 400);
+        }, 380);
       } else if (firedBy === 'you') {
-        // A hit earns another shot.
         state.myTurn = true;
-        toast('Bắn trúng! Bắn tiếp.', 1600);
+        toast(sunkShip ? `Đánh chìm ${shipLabel(sunkShip)}! Tiếp tục khai hỏa.` : 'Bắn trúng! Tiếp tục khai hỏa.', 1600);
       }
       setTurnIndicator();
     } else {
-      // Fully reveal what this player's opponent had — every ship, even
-      // the ones never fired at — regardless of whether this player won.
-      if (Array.isArray(revealShips)) {
-        state.revealedEnemyShips = revealShips;
-        revealShips.forEach((ship) => {
-          // Only show a ship as "sunk" if this player actually hit every
-          // one of its cells — otherwise it's simply being revealed intact.
-          const fullySunkByMe = ship.cells.every(([sx, sy]) => {
-            const c = gridCell('grid-enemy', sx, sy);
-            return c && c.classList.contains('hit');
-          });
-
-          ship.cells.forEach(([sx, sy]) => {
-            const enemyCell = gridCell('grid-enemy', sx, sy);
-            if (enemyCell) applyShipClasses(enemyCell, ship.name, ship.cells, sx, sy);
-          });
-          if (fullySunkByMe) clearHitMarkers('grid-enemy', ship.cells);
-          addShipVisual('grid-enemy', ship.name, ship.cells, fullySunkByMe);
-        });
-      }
-
+      state.revealedEnemyShips = Array.isArray(revealShips) ? revealShips : [];
       const youWon = firedBy === 'you';
-      if (state.username) {
-        if (youWon) state.wins++; else state.losses++;
-        updateTopbar();
+      if (state.username && !state.isGuest) {
+        if (youWon) state.wins++;
+        else state.losses++;
+        updateUserViews();
       }
-      buildReviewBoard(
-        'gameover-grid-enemy',
-        'grid-enemy',
-        (state.revealedEnemyShips || []).map((sp) => ({ name: sp.name, cells: sp.cells })),
-        state.sunkEnemy
-      );
-      buildReviewBoard(
-        'gameover-grid-own',
-        'grid-own',
-        Object.entries(state.placedShips).map(([name, sp]) => ({ name, cells: sp.cells })),
-        state.sunkOwn
-      );
-      setTimeout(() => showGameOver(youWon), 900);
+      state.roomId = null;
+      setTimeout(() => showGameOver(youWon), 850);
     }
   }
 
-  // ================================================================
-  //  HÌNH VẼ TÀU (dùng chung cho: khay chọn tàu, bàn bố trí, bàn trận)
-  // ================================================================
-  // Vẽ một chiến hạm nhìn từ trên xuống bên trong khung ngang w x h
-  // (mũi tàu hướng sang phải). Mọi kích thước đều tính theo w/h nên
-  // cùng một hàm dùng được cho hình nhỏ xíu trong khay lẫn hình lớn
-  // trên bàn cờ.
-  function shipSvgMarkup(shipName, len, w, h, opts = {}) {
-    const p = shipPalette(shipName);
-    const uid = `sh${Math.random().toString(36).slice(2, 8)}`;
-    const k = h / 34;                       // hệ số nét vẽ theo cỡ ô
-    const sw = (n) => Math.max(0.3, n * k).toFixed(2);
-    const midY = h / 2;
-    const half = h * 0.29;                  // nửa bề ngang thân tàu
-    const stern = w * 0.03;
-    const bow = w * 0.985;                  // mũi nhọn
-    const taper = Math.min(h * 0.85, w * 0.42);
-    const shoulder = bow - taper;           // nơi thân bắt đầu vuốt nhọn
+  function logEntry({ x, y, isHit, sunkShip, firedBy }) {
+    const log = $('#battle-log');
+    const coord = coordLabel(x, y);
+    const isYou = firedBy === 'you';
+    const actorText = isYou ? 'BẠN' : opponentShortName();
 
-    // ---------- thân tàu: đuôi bo tròn, mũi nhọn ----------
-    const hull = `
-      M ${stern} ${midY - half * 0.74}
-      L ${shoulder} ${midY - half}
-      Q ${bow - taper * 0.3} ${midY - half * 0.52} ${bow} ${midY}
-      Q ${bow - taper * 0.3} ${midY + half * 0.52} ${shoulder} ${midY + half}
-      L ${stern} ${midY + half * 0.74}
-      Q ${stern - h * 0.075} ${midY} ${stern} ${midY - half * 0.74}
-      Z`;
-
-    // ---------- mặt boong sáng bên trong ----------
-    const dIn = half * 0.58;
-    const deck = `
-      M ${stern + w * 0.015} ${midY - dIn * 0.8}
-      L ${shoulder} ${midY - dIn}
-      Q ${bow - taper * 0.45} ${midY - dIn * 0.5} ${bow - taper * 0.18} ${midY}
-      Q ${bow - taper * 0.45} ${midY + dIn * 0.5} ${shoulder} ${midY + dIn}
-      L ${stern + w * 0.015} ${midY + dIn * 0.8}
-      Z`;
-
-    // ---------- lan can: vạch nhỏ dọc hai mạn ----------
-    const rails = [];
-    const railN = Math.max(4, Math.round(len * 3.2));
-    const railFrom = stern + w * 0.06;
-    const railTo = shoulder;
-    for (let i = 0; i < railN; i++) {
-      const rx = railFrom + (i * (railTo - railFrom)) / railN;
-      rails.push(
-        `<line x1="${rx}" y1="${midY - half * 0.9}" x2="${rx}" y2="${midY - half * 1.16}" stroke="${p.stripe}" stroke-width="${sw(0.9)}" opacity="0.85"/>` +
-        `<line x1="${rx}" y1="${midY + half * 0.9}" x2="${rx}" y2="${midY + half * 1.16}" stroke="${p.stripe}" stroke-width="${sw(0.9)}" opacity="0.85"/>`
-      );
+    const row = document.createElement('div');
+    row.className = 'log-row';
+    let msg = 'Trượt';
+    if (sunkShip) {
+      row.classList.add('log-sunk');
+      msg = `Đánh chìm ${shipLabel(sunkShip)}!`;
+    } else if (isHit) {
+      row.classList.add('log-hit');
+      msg = 'Trúng!';
+    } else {
+      row.classList.add('log-miss');
     }
 
-    // ---------- thượng tầng + ống khói + cột ----------
-    const supX = w * 0.44;
-    const supW = Math.min(w * 0.22, h * 0.9);
-    const supH = h * 0.44;
-    const funX = supX + supW * 0.72;
+    const actorEl = document.createElement('span');
+    actorEl.className = `log-actor${isYou ? ' is-you' : ''}`;
+    actorEl.textContent = actorText;
 
-    const superstructure = `
-      <rect x="${supX - supW / 2}" y="${midY - supH / 2}" width="${supW}" height="${supH}"
-            rx="${h * 0.05}" fill="${p.deck}" stroke="${p.hull}" stroke-width="${sw(0.8)}"/>
-      <rect x="${supX - supW / 2 + supW * 0.16}" y="${midY - supH / 2 + supH * 0.2}"
-            width="${supW * 0.68}" height="${supH * 0.24}" rx="${h * 0.02}"
-            fill="${p.window}" opacity="0.9"/>
-      <rect x="${funX - h * 0.07}" y="${midY - h * 0.115}" width="${h * 0.14}" height="${h * 0.23}"
-            rx="${h * 0.04}" fill="${p.hull}"/>
-      <line x1="${supX - supW * 0.1}" y1="${midY - supH / 2}" x2="${supX - supW * 0.1}" y2="${midY - h * 0.44}"
-            stroke="${p.hull}" stroke-width="${sw(1)}"/>
-      <line x1="${supX - supW * 0.1 - h * 0.1}" y1="${midY - h * 0.33}"
-            x2="${supX - supW * 0.1 + h * 0.1}" y2="${midY - h * 0.33}"
-            stroke="${p.hull}" stroke-width="${sw(0.8)}"/>`;
+    const coordEl = document.createElement('span');
+    coordEl.className = 'log-coord';
+    coordEl.textContent = coord;
 
-    // ---------- tháp pháo: 1 khẩu phía đuôi, 1-2 khẩu phía mũi ----------
-    const tr = h * 0.14;
-    const gun = (tx, dir) => `
-      <g>
-        <rect x="${dir > 0 ? tx : tx - h * 0.3}" y="${midY - h * 0.03}"
-              width="${h * 0.3}" height="${h * 0.06}" rx="${h * 0.03}" fill="${p.hull}"/>
-        <circle cx="${tx}" cy="${midY}" r="${tr}" fill="${p.deck}" stroke="${p.hull}" stroke-width="${sw(0.9)}"/>
-        <circle cx="${tx}" cy="${midY}" r="${tr * 0.42}" fill="${p.shadow}" opacity="0.55"/>
-      </g>`;
+    const msgEl = document.createElement('span');
+    msgEl.className = 'log-msg';
+    msgEl.textContent = msg;
 
-    const guns = [gun(stern + Math.max(h * 0.3, w * 0.13), -1)];
-    if (len >= 3) guns.push(gun(shoulder - h * 0.22, 1));
-    if (len >= 5) guns.push(gun(shoulder - h * 0.75, 1));
+    row.append(actorEl, coordEl, msgEl);
+    log.prepend(row);
+    log.scrollTop = 0;
+  }
 
-    const showDetail = h >= 13;
+  function setTurnIndicator() {
+    const el = $('#turn-indicator');
+    const txt = $('#turn-indicator-text');
+    const hint = $('#turn-hint');
+    const enemyCard = $('#enemy-board-card');
+
+    txt.textContent = state.myTurn ? 'LƯỢT CỦA BẠN' : 'LƯỢT ĐỐI THỦ';
+    el.classList.toggle('your-turn', state.myTurn);
+    el.classList.toggle('their-turn', !state.myTurn);
+    hint.textContent = state.myTurn
+      ? 'Chọn một ô trên vùng biển địch để khai hỏa.'
+      : `${state.opponentName} đang ngắm bắn hạm đội của bạn…`;
+    if (enemyCard) enemyCard.classList.toggle('active-turn', state.myTurn);
+  }
+
+  // ================================================================
+  //  MINIMALIST TACTICAL NAVAL SHIP SVG (Matches PDF Pages 5, 6, 7)
+  // ================================================================
+  function shipStylePalette(variant) {
+    if (variant === 'selected') {
+      return {
+        hull: '#ff7a1a',
+        stroke: '#ff9a4d',
+        spine: '#b84b06',
+        bridge: '#ffdfb8',
+      };
+    }
+    if (variant === 'sunk') {
+      return {
+        hull: '#8a340b',
+        stroke: '#ff7a1a',
+        spine: '#5c2005',
+        bridge: '#c95a24',
+      };
+    }
+    return {
+      hull: '#6e879e',
+      stroke: '#87a1b8',
+      spine: '#4a6176',
+      bridge: '#d7e2ec',
+    };
+  }
+
+  function shipSvgMarkup(shipName, len, w, h, opts = {}) {
+    const p = shipStylePalette(opts.variant || 'normal');
+    const padX = Math.max(3, h * 0.14);
+    const padY = Math.max(3, h * 0.17);
+    const left = padX;
+    const right = w - padX;
+    const top = padY;
+    const bottom = h - padY;
+    const midY = h / 2;
+    const hullH = bottom - top;
+    const r = Math.min(hullH * 0.38, 10);
+    const bowStart = Math.max(left + hullH * 0.6, right - Math.min(h * 0.72, w * 0.34));
+
+    // Rounded stern on left, tapered bow on right
+    const hullPath = `
+      M ${left + r} ${top}
+      L ${bowStart} ${top}
+      Q ${right - (right - bowStart) * 0.25} ${top + hullH * 0.12} ${right} ${midY}
+      Q ${right - (right - bowStart) * 0.25} ${bottom - hullH * 0.12} ${bowStart} ${bottom}
+      L ${left + r} ${bottom}
+      Q ${left} ${bottom} ${left} ${bottom - r}
+      L ${left} ${top + r}
+      Q ${left} ${top} ${left + r} ${top}
+      Z`;
+
+    const showDetails = h >= 28 && opts.variant !== 'sunk';
+    const bridgeW = Math.min(hullH * 0.75, w * 0.22);
+    const bridgeH = hullH * 0.56;
+    const bridgeX = left + (bowStart - left) * 0.44 - bridgeW / 2;
+    const bridgeY = midY - bridgeH / 2;
+    const strokeW = opts.variant === 'sunk' ? 1.5 : 1;
 
     return `
 <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"
      preserveAspectRatio="none"${opts.style ? ` style="${opts.style}"` : ''}>
-  <defs>
-    <linearGradient id="${uid}-h" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%"   stop-color="${p.stripe}"/>
-      <stop offset="22%"  stop-color="${p.deck}"/>
-      <stop offset="100%" stop-color="${p.shadow}"/>
-    </linearGradient>
-    <linearGradient id="${uid}-d" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%"   stop-color="${p.deck}"/>
-      <stop offset="100%" stop-color="${p.hull}"/>
-    </linearGradient>
-  </defs>
-
-  <path d="${hull}" fill="${p.shadow}" opacity="0.4" transform="translate(${1.2 * k},${2 * k})"/>
-  <path d="${hull}" fill="url(#${uid}-h)" stroke="${p.hull}" stroke-width="${sw(1.1)}" stroke-linejoin="round"/>
-  <path d="${deck}" fill="url(#${uid}-d)" opacity="0.9"/>
-  ${showDetail ? rails.join('') : ''}
-  ${showDetail ? guns.join('') : ''}
-  ${showDetail ? superstructure : ''}
-  <path d="${hull}" fill="none" stroke="${p.stripe}" stroke-width="${sw(0.7)}" opacity="0.45"/>
+  <path d="${hullPath}" fill="${p.hull}" stroke="${p.stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
+  ${showDetails ? `<line x1="${left + r}" y1="${midY}" x2="${right - 4}" y2="${midY}" stroke="${p.spine}" stroke-width="${Math.max(1.2, h * 0.045)}" stroke-linecap="round" opacity="0.65"/>` : ''}
+  ${showDetails ? `<rect x="${bridgeX}" y="${bridgeY}" width="${bridgeW}" height="${bridgeH}" rx="${Math.max(2, h * 0.06)}" fill="${p.bridge}"/>` : ''}
 </svg>`;
   }
 
-  // Hình tàu dùng trong khay chọn tàu (nhỏ, nằm ngang)
-  function shipThumb(shipName, len) {
-    const w = 14 + len * 18;
-    const h = 22;
-    return `<span class="ship-thumb">${shipSvgMarkup(shipName, len, w, h)}</span>`;
-  }
-
-  // Đo kích thước ô/khe/padding thật của một grid để đặt hình tàu cho khớp lưới
   function gridMetrics(grid) {
     const styles = getComputedStyle(grid);
-    const cellSize = parseFloat(styles.getPropertyValue('--cell-size')) || 34;
+    const cellSize = parseFloat(styles.getPropertyValue('--cell-size')) || 38;
     const rawGap = parseFloat(styles.getPropertyValue('--cell-gap'));
     const gap = Number.isFinite(rawGap) ? rawGap : 0;
     const rawPad = parseFloat(styles.paddingLeft);
@@ -2135,9 +2333,7 @@
     return { cellSize, gap, pad };
   }
 
-  // Tạo lớp phủ chứa hình tàu, trải đúng trên các ô mà tàu chiếm giữ.
-  // Lớp phủ không nhận chuột nên bàn cờ vẫn bấm được bình thường.
-  function makeShipVisual(grid, shipName, cells, extraClass) {
+  function makeShipVisual(grid, shipName, cells, extraClass, variant = 'normal') {
     const horizontal = cells.every(([, y]) => y === cells[0][1]);
     const minX = Math.min(...cells.map(([x]) => x));
     const minY = Math.min(...cells.map(([, y]) => y));
@@ -2150,12 +2346,10 @@
     const boxW = horizontal ? along : across;
     const boxH = horizontal ? across : along;
 
-    // SVG luôn vẽ nằm ngang rồi xoay 90° nếu tàu đặt dọc
-    const svgW = along;
-    const svgH = across;
-
     const visual = document.createElement('div');
     visual.className = `ship-visual${extraClass ? ` ${extraClass}` : ''}`;
+    if (variant === 'selected' && !extraClass) visual.classList.add('selected-ship');
+    if (variant === 'sunk') visual.classList.add('sunk-visual');
     visual.dataset.shipName = shipName;
     visual.style.left = `${pad + minX * (cellSize + gap)}px`;
     visual.style.top = `${pad + minY * (cellSize + gap)}px`;
@@ -2166,7 +2360,8 @@
       ? 'translate(-50%, -50%)'
       : 'translate(-50%, -50%) rotate(90deg)';
 
-    visual.innerHTML = shipSvgMarkup(shipName, len, svgW, svgH, {
+    visual.innerHTML = shipSvgMarkup(shipName, len, along, across, {
+      variant,
       style: `position:absolute; top:50%; left:50%; transform-origin:center center; transform:${transform};`,
     });
 
@@ -2174,7 +2369,7 @@
     return visual;
   }
 
-  function addShipVisual(gridId, shipName, cells, sunk) {
+  function addShipVisual(gridId, shipName, cells, variant = 'normal') {
     if (!Array.isArray(cells) || !cells.length) return;
     const grid = $(`#${gridId}`);
     if (!grid) return;
@@ -2182,8 +2377,7 @@
     const old = grid.querySelector(`.ship-visual[data-ship-name="${shipName}"]`);
     if (old) old.remove();
 
-    const visual = makeShipVisual(grid, shipName, cells, null);
-    if (sunk) visual.classList.add('sunk');
+    makeShipVisual(grid, shipName, cells, null, variant);
   }
 
   function clearShipVisuals(gridId, selector = '.ship-visual') {
@@ -2192,58 +2386,202 @@
     grid.querySelectorAll(selector).forEach((el) => el.remove());
   }
 
-  function shipPalette(name) {
-    const palettes = {
-      // Xám chì như ảnh mẫu; mỗi tàu lệch sắc độ một chút để phân biệt
-      Carrier:    { deck: '#78848c', hull: '#2b343a', stripe: '#cdd7dd', window: '#eef4f7', shadow: '#232c32' },
-      Battleship: { deck: '#6f7a82', hull: '#283137', stripe: '#c5cfd6', window: '#e8eff3', shadow: '#1f272d' },
-      Cruiser:    { deck: '#69767f', hull: '#242e35', stripe: '#bcc7cf', window: '#e3ecf1', shadow: '#1b242a' },
-      Submarine:  { deck: '#5c6971', hull: '#1e272c', stripe: '#aab6bd', window: '#dbe5ea', shadow: '#151c21' },
-      Destroyer:  { deck: '#737e86', hull: '#2d363c', stripe: '#c9d2d8', window: '#edf2f5', shadow: '#212a2f' },
-    };
-    return palettes[name] || palettes.Destroyer;
-  }
+  // ---------------- Game Over & Interactive Replay (Page 7) ----------------
+  const TROPHY_SVG = `
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+      <path d="M4 22h16"/>
+      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+    </svg>`;
 
-  function logEntry({ x, y, isHit, sunkShip, firedBy }) {
-    const log = $('#battle-log');
-    const coord = `${COL_LABELS[x]}${ROW_LABELS[y]}`;
-    const who = firedBy === 'you' ? 'Bạn' : 'Đối thủ';
-    const div = document.createElement('div');
-    if (sunkShip) {
-      div.className = 'log-sunk';
-      div.textContent = `${who} đánh chìm tàu ${shipLabel(sunkShip)} tại ${coord}!`;
-    } else if (isHit) {
-      div.className = 'log-hit';
-      div.textContent = `${who} bắn trúng tại ${coord}.`;
-    } else {
-      div.className = 'log-miss';
-      div.textContent = `${who} bắn trượt tại ${coord}.`;
-    }
-    log.appendChild(div);
-    log.scrollTop = log.scrollHeight;
-  }
+  const DEFEAT_SVG = `
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="15" y1="9" x2="9" y2="15"/>
+      <line x1="9" y1="9" x2="15" y2="15"/>
+    </svg>`;
 
-  function setTurnIndicator() {
-    const el = $('#turn-indicator');
-    el.textContent = state.myTurn ? 'LƯỢT CỦA BẠN' : 'LƯỢT ĐỐI THỦ';
-    el.classList.toggle('your-turn', state.myTurn);
-    el.classList.toggle('their-turn', !state.myTurn);
-  }
+  function showGameOver(youWon, customSub) {
+    const hero = $('#gameover-hero');
+    hero.classList.toggle('is-defeat', !youWon);
+    $('#gameover-icon').innerHTML = youWon ? TROPHY_SVG : DEFEAT_SVG;
+    $('#gameover-kicker').textContent = `TRẬN ĐẤU KẾT THÚC · VS ${String(state.opponentName || 'ĐỐI THỦ').toUpperCase()}`;
+    $('#gameover-title').textContent = youWon ? 'CHIẾN THẮNG!' : 'THẤT BẠI!';
+    $('#gameover-sub').textContent = customSub || (youWon
+      ? 'Hạm đội của bạn đã đánh chìm toàn bộ đối thủ. Một trận ra trò, thuyền trưởng.'
+      : 'Hạm đội của bạn đã bị đánh chìm hoàn toàn. Chỉnh đốn đội hình và tái đấu!');
 
-  function showGameOver(youWon) {
-    $('#gameover-icon').textContent = youWon ? '🏆' : '💥';
-    $('#gameover-title').textContent = youWon ? 'Chiến thắng!' : 'Thất bại';
-    $('#gameover-sub').textContent = youWon
-      ? 'Hạm đội của bạn đã đánh chìm toàn bộ đối thủ.'
-      : 'Hạm đội của bạn đã bị đánh chìm hoàn toàn.';
+    const { shots, hits, history } = state.battle;
+    const totalShips = state.shipsToPlace.length || 5;
+    const remaining = Math.max(0, totalShips - state.sunkOwn.size);
+    $('#go-shots').textContent = String(shots);
+    $('#go-hits').textContent = String(hits);
+    $('#go-accuracy').textContent = shots > 0 ? `${Math.round((hits / shots) * 100)}%` : '0%';
+    $('#go-remaining').textContent = `${remaining}/${totalShips}`;
+
+    const totalTurns = history.length;
+    state.replayTurn = totalTurns;
+    const slider = $('#replay-slider');
+    slider.min = '0';
+    slider.max = String(totalTurns);
+    slider.value = String(totalTurns);
+
     showScreen('screen-gameover');
+    requestAnimationFrame(() => {
+      buildReplayTimeline();
+      renderReplayAtTurn(totalTurns);
+    });
   }
+
+  function updateSliderTrackFill() {
+    const slider = $('#replay-slider');
+    const max = Number(slider.max) || 0;
+    const val = Number(slider.value) || 0;
+    const pct = max > 0 ? (val / max) * 100 : 100;
+    slider.style.background = `linear-gradient(to right, #ff7a1a 0%, #ff7a1a ${pct}%, #1b2d42 ${pct}%, #1b2d42 100%)`;
+  }
+
+  function renderReviewGridAtTurn(gridId, ships, shots) {
+    const grid = $(`#${gridId}`);
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const shotMap = new Map();
+    for (const s of shots) {
+      shotMap.set(`${s.x},${s.y}`, s.isHit);
+    }
+
+    for (let y = 0; y < BOARD_SIZE; y++) {
+      for (let x = 0; x < BOARD_SIZE; x++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.x = x;
+        cell.dataset.y = y;
+        const key = `${x},${y}`;
+        if (shotMap.has(key)) {
+          cell.classList.add(shotMap.get(key) ? 'hit' : 'miss');
+        }
+        grid.appendChild(cell);
+      }
+    }
+
+    let sunkCount = 0;
+    for (const ship of ships) {
+      const isSunkAtTurn = ship.cells.length > 0 && ship.cells.every(([cx, cy]) => shotMap.get(`${cx},${cy}`) === true);
+      if (isSunkAtTurn) sunkCount++;
+      addShipVisual(gridId, ship.name, ship.cells, isSunkAtTurn ? 'sunk' : 'normal');
+    }
+    return sunkCount;
+  }
+
+  function renderReplayAtTurn(turn) {
+    const total = state.battle.history.length;
+    const clamped = Math.max(0, Math.min(total, Number(turn) || 0));
+    state.replayTurn = clamped;
+
+    const slider = $('#replay-slider');
+    slider.value = String(clamped);
+    updateSliderTrackFill();
+
+    $('#replay-turn-label').textContent = `Lượt ${clamped} / ${total}`;
+    $('#btn-replay-first').disabled = clamped <= 0;
+    $('#btn-replay-prev').disabled = clamped <= 0;
+    $('#btn-replay-next').disabled = clamped >= total;
+    $('#btn-replay-last').disabled = clamped >= total;
+
+    const slice = state.battle.history.slice(0, clamped);
+    const enemyShots = slice.filter((m) => m.firedBy === 'you');
+    const ownShots = slice.filter((m) => m.firedBy === 'opponent');
+
+    const enemyShips = (state.revealedEnemyShips || []).map((sp) => ({ name: sp.name, cells: sp.cells }));
+    const ownShips = Object.entries(state.placedShips).map(([name, sp]) => ({ name, cells: sp.cells }));
+    const totalShips = state.shipsToPlace.length || 5;
+
+    const enemySunk = renderReviewGridAtTurn('gameover-grid-enemy', enemyShips, enemyShots);
+    const ownSunk = renderReviewGridAtTurn('gameover-grid-own', ownShips, ownShots);
+
+    $('#go-enemy-sunk-label').textContent = `${enemySunk}/${totalShips} đã chìm`;
+    $('#go-own-sunk-label').textContent = `${ownSunk}/${totalShips} đã chìm`;
+
+    // Sync timeline item highlights
+    $$('#gameover-timeline .timeline-item').forEach((item) => {
+      const t = Number(item.dataset.turn);
+      item.classList.toggle('is-active', t === clamped);
+      item.classList.toggle('is-future', t > clamped);
+    });
+  }
+
+  function buildReplayTimeline() {
+    const container = $('#gameover-timeline');
+    container.innerHTML = '';
+    const keyEvents = state.battle.history.filter((m) => Boolean(m.sunkShip));
+
+    if (keyEvents.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'timeline-empty';
+      p.textContent = 'Chưa có tàu nào bị đánh chìm trong trận đấu này.';
+      container.appendChild(p);
+      return;
+    }
+
+    const oppName = opponentShortName();
+    for (const ev of keyEvents) {
+      const isYou = ev.firedBy === 'you';
+      const coord = coordLabel(ev.x, ev.y);
+      const item = document.createElement('div');
+      item.className = 'timeline-item';
+      item.dataset.turn = String(ev.turn);
+      item.title = `Nhảy tới lượt ${ev.turn}`;
+
+      const dot = document.createElement('span');
+      dot.className = `timeline-dot${isYou ? ' is-you' : ''}`;
+
+      const turnEl = document.createElement('span');
+      turnEl.className = 'timeline-turn';
+      turnEl.textContent = `Lượt ${ev.turn}`;
+
+      const desc = document.createElement('div');
+      desc.className = 'timeline-desc';
+      if (isYou) {
+        desc.innerHTML = `<strong class="text-teal">Bạn</strong> đánh chìm ${shipLabel(ev.sunkShip)} địch tại ${coord}`;
+      } else {
+        desc.innerHTML = `<strong class="text-orange">${oppName === 'MÁY' ? 'Máy' : oppName}</strong> đánh chìm ${shipLabel(ev.sunkShip)} của bạn`;
+      }
+
+      item.append(dot, turnEl, desc);
+      item.addEventListener('click', () => renderReplayAtTurn(ev.turn));
+      container.appendChild(item);
+    }
+  }
+
+  $('#replay-slider').addEventListener('input', (e) => renderReplayAtTurn(Number(e.target.value)));
+  $('#btn-replay-first').addEventListener('click', () => renderReplayAtTurn(0));
+  $('#btn-replay-prev').addEventListener('click', () => renderReplayAtTurn(state.replayTurn - 1));
+  $('#btn-replay-next').addEventListener('click', () => renderReplayAtTurn(state.replayTurn + 1));
+  $('#btn-replay-last').addEventListener('click', () => renderReplayAtTurn(state.battle.history.length));
 
   $('#btn-play-again').addEventListener('click', () => {
+    if (!state.socket) {
+      resetToLobby();
+      return;
+    }
+    if (state.lastMode === 'ai') {
+      state.socket.emit('play_vs_ai');
+    } else if (state.lastMode === 'queue') {
+      state.socket.emit('join_queue');
+    } else {
+      resetToLobby();
+    }
+  });
+
+  $('#btn-back-lobby').addEventListener('click', () => {
     resetToLobby();
   });
 
-  // ---------------- Grid helpers ----------------
+  // ---------------- Grid Helpers ----------------
   function gridCell(gridId, x, y) {
     return document.querySelector(`#${gridId} .cell[data-x="${x}"][data-y="${y}"]`);
   }
@@ -2251,8 +2589,8 @@
   function buildAxisLabels(xId, yId) {
     const xEl = $(`#${xId}`);
     const yEl = $(`#${yId}`);
-    xEl.innerHTML = COL_LABELS.map((l) => `<span>${l}</span>`).join('');
-    yEl.innerHTML = ROW_LABELS.map((l) => `<span>${l}</span>`).join('');
+    if (xEl) xEl.innerHTML = COL_LABELS.map((l) => `<span>${l}</span>`).join('');
+    if (yEl) yEl.innerHTML = ROW_LABELS.map((l) => `<span>${l}</span>`).join('');
   }
 
   // ---------------- Boot ----------------
@@ -2271,8 +2609,19 @@
     };
   }
 
+  function consumeRoomQuery() {
+    const params = new URLSearchParams(window.location.search || '');
+    const code = (params.get('room') || '').trim().toUpperCase();
+    if (!code) return null;
+    params.delete('room');
+    const nextSearch = params.toString();
+    history.replaceState(null, '', window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + window.location.hash);
+    return code;
+  }
+
   (function boot() {
     loadOAuthProviders();
+    state.autoJoinRoomCode = consumeRoomQuery();
 
     const oauth = consumeOAuthHash();
     if (oauth && oauth.error) {
@@ -2285,8 +2634,7 @@
     }
 
     if (state.token) {
-      if (state.username) updateTopbar();
-      // Verify token still valid, then jump straight to lobby.
+      if (state.username) updateUserViews();
       fetch(`${apiBase()}/api/me`, { headers: { Authorization: `Bearer ${state.token}` } })
         .then((res) => (res.ok ? res.json() : Promise.reject()))
         .then((data) => {
@@ -2294,21 +2642,17 @@
           state.username = data.username;
           state.avatar = data.avatar || null;
           state.hasGoogle = Boolean(data.hasGoogle);
-          state.wins = data.wins;
-          state.losses = data.losses;
+          state.wins = data.wins || 0;
+          state.losses = data.losses || 0;
           localStorage.setItem('bs_username', data.username);
-          updateTopbar();
-          syncFriendsDockVisibility();
+          updateUserViews();
+          syncFriendsCardVisibility();
           fetchFriends();
           connectSocket();
           showScreen('screen-lobby');
 
           if (oauth && oauth.token) {
-            if (oauth.linked) {
-              toast('Đã liên kết Google thành công!', 4500);
-            } else {
-              toast('Đăng nhập bằng Google thành công!');
-            }
+            toast(oauth.linked ? 'Đã liên kết Google thành công!' : 'Đăng nhập bằng Google thành công!', 4000);
           }
         })
         .catch(() => {

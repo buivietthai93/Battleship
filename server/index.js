@@ -926,6 +926,40 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('surrender', ({ roomId } = {}) => {
+    const room = rooms.get(roomId);
+    if (!room) return;
+    const idx = room.players.indexOf(socket);
+    if (idx === -1) return;
+    const oppIdx = 1 - idx;
+
+    const winner = room.players[oppIdx].user;
+    const loser = room.players[idx].user;
+    if (winner && winner.id) {
+      winner.wins = (winner.wins || 0) + 1;
+      db.incrementWins(winner.id).catch((err) => {
+        console.error('[DB] Không cập nhật được trận thắng:', err);
+      });
+    }
+    if (loser && loser.id) {
+      loser.losses = (loser.losses || 0) + 1;
+      db.incrementLosses(loser.id).catch((err) => {
+        console.error('[DB] Không cập nhật được trận thua:', err);
+      });
+    }
+
+    room.players.forEach((p, i) => {
+      const oppBoard = room.boards[1 - i];
+      p.emit('game_surrendered', {
+        youWon: i === oppIdx,
+        surrenderedBy: i === idx ? 'you' : 'opponent',
+        revealShips: oppBoard ? oppBoard.ships : [],
+      });
+    });
+
+    cleanupFinishedRoom(roomId, room);
+  });
+
   socket.on('leave_game', ({ roomId }) => {
     const room = rooms.get(roomId);
     if (!room) return;
