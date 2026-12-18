@@ -1027,43 +1027,46 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('quick_chat', ({ roomId, text } = {}) => {
+  socket.on('battle_chat', ({ roomId, text } = {}) => {
     const room = rooms.get(roomId);
     if (!room) return;
     const idx = room.players.indexOf(socket);
     if (idx === -1) return;
 
-    const msg = String(text || '').trim().slice(0, 60);
+    const raw = typeof text === 'string' ? text : '';
+    const msg = raw.normalize('NFC').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 160);
     if (!msg) return;
 
     const now = Date.now();
-    if (socket.lastQuickChatAt && now - socket.lastQuickChatAt < 1200) return;
-    socket.lastQuickChatAt = now;
+    if (socket.lastChatAt && now - socket.lastChatAt < 600) return;
+    socket.lastChatAt = now;
 
     room.players.forEach((p, i) => {
       if (p.connected) {
-        p.emit('quick_chat', {
+        p.emit('battle_chat', {
           from: i === idx ? 'you' : 'opponent',
           username: socket.user.username,
           avatar: socket.user.avatar || null,
           text: msg,
+          ts: now,
         });
       }
     });
 
-    if (room.isBot && Math.random() < 0.45) {
+    if (room.isBot && Math.random() < 0.5) {
       setTimeout(() => {
         const activeRoom = rooms.get(roomId);
         if (!activeRoom || !socket.connected) return;
         const bot = activeRoom.players[1];
         const reply = BOT_CHAT_REPLIES[Math.floor(Math.random() * BOT_CHAT_REPLIES.length)];
-        socket.emit('quick_chat', {
+        socket.emit('battle_chat', {
           from: 'opponent',
           username: bot.user.username,
           avatar: bot.user.avatar,
           text: reply,
+          ts: Date.now(),
         });
-      }, 1100);
+      }, 1000);
     }
   });
 

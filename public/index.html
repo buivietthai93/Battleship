@@ -556,7 +556,7 @@
 
   <!-- ===================== PAGE 6: BATTLE SCREEN ===================== -->
   <section id="screen-battle" class="screen">
-    <div class="quick-chat-stage" id="quick-chat-stage" aria-live="polite"></div>
+    <div class="battle-chat-stage" id="battle-chat-stage" aria-live="polite"></div>
 
     <div class="card battle-hud">
       <div class="battle-hud-left">
@@ -619,14 +619,19 @@
           </div>
         </div>
 
-        <div class="quick-chat-bar" id="quick-chat-bar">
-          <span class="quick-chat-label" aria-hidden="true">💬</span>
-          <button type="button" class="qc-chip" data-msg="🎯 Bắn hay đấy!">🎯 Bắn hay đấy!</button>
-          <button type="button" class="qc-chip" data-msg="😅 Xém nữa!">😅 Xém nữa!</button>
-          <button type="button" class="qc-chip" data-msg="🔥 Chuẩn bị chìm đi!">🔥 Chuẩn bị chìm!</button>
-          <button type="button" class="qc-chip" data-msg="🍀 May quá!">🍀 May quá!</button>
-          <button type="button" class="qc-chip" data-msg="🫡 GG!">🫡 GG!</button>
-        </div>
+        <form id="battle-chat-form" class="battle-chat-form" autocomplete="off">
+          <input
+            type="text"
+            id="battle-chat-input"
+            lang="vi"
+            inputmode="text"
+            spellcheck="false"
+            maxlength="160"
+            placeholder="Nhắn tin cho đối thủ (hỗ trợ tiếng Việt có dấu)..."
+            aria-label="Nhắn tin cho đối thủ"
+          />
+          <button type="submit" class="btn-chat-send" id="btn-battle-chat-send">Gửi</button>
+        </form>
       </div>
 
       <div class="battle-sidebar">
@@ -655,10 +660,17 @@
         </div>
 
         <div class="card battle-log-card">
-          <div class="card-head-row">
-            <h3 class="board-card-title">NHẬT KÝ GIAO TRANH</h3>
+          <div class="battle-feed-tabs" role="tablist">
+            <button type="button" class="feed-tab-btn active" id="tab-battle-log" data-feed="log" role="tab" aria-selected="true">
+              NHẬT KÝ GIAO TRANH
+            </button>
+            <button type="button" class="feed-tab-btn" id="tab-battle-chat" data-feed="chat" role="tab" aria-selected="false">
+              <span>TIN NHẮN</span>
+              <span class="chat-unread-badge" id="chat-unread-badge" hidden>0</span>
+            </button>
           </div>
           <div class="battle-log" id="battle-log"></div>
+          <div class="battle-chat-messages" id="battle-chat-messages" hidden></div>
         </div>
       </div>
     </div>

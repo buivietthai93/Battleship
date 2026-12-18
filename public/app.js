@@ -47,6 +47,8 @@
     sunkEnemy: new Set(),
     revealedEnemyShips: [],
     activeScreen: 'screen-auth',
+    battleFeedTab: 'log',
+    unreadChatCount: 0,
     battle: {
       shots: 0,
       hits: 0,
@@ -59,7 +61,7 @@
   let queueTipInterval = null;
   let queueStartedAt = 0;
   let turnTimerInterval = null;
-  let quickChatCooldownTimer = null;
+  let chatSendCooldownUntil = 0;
 
   // ---------------- Utility ----------------
   const $ = (sel) => document.querySelector(sel);
@@ -109,7 +111,7 @@
     if (id !== 'screen-searching') stopQueueTimers();
     if (id !== 'screen-battle') {
       stopTurnCountdown();
-      const stage = $('#quick-chat-stage');
+      const stage = $('#battle-chat-stage');
       if (stage) stage.innerHTML = '';
     }
   }
@@ -208,9 +210,72 @@
     turnTimerInterval = setInterval(tick, 150);
   }
 
-  // ---------------- Quick Chat ----------------
-  function showQuickChatBubble({ from, username, avatar, text }) {
-    const stage = $('#quick-chat-stage');
+  // ---------------- Battle Text Chat (Full Vietnamese Unicode) ----------------
+  function setBattleFeedTab(tab) {
+    state.battleFeedTab = tab === 'chat' ? 'chat' : 'log';
+    const isChat = state.battleFeedTab === 'chat';
+
+    $('#tab-battle-log').classList.toggle('active', !isChat);
+    $('#tab-battle-log').setAttribute('aria-selected', String(!isChat));
+    $('#tab-battle-chat').classList.toggle('active', isChat);
+    $('#tab-battle-chat').setAttribute('aria-selected', String(isChat));
+
+    $('#battle-log').hidden = isChat;
+    const chatBox = $('#battle-chat-messages');
+    chatBox.hidden = !isChat;
+
+    if (isChat) {
+      state.unreadChatCount = 0;
+      $('#chat-unread-badge').hidden = true;
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+  }
+
+  $('#tab-battle-log').addEventListener('click', () => setBattleFeedTab('log'));
+  $('#tab-battle-chat').addEventListener('click', () => setBattleFeedTab('chat'));
+
+  function formatChatTime(ts) {
+    const d = ts ? new Date(ts) : new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  function appendBattleChatMessage({ from, username, text, ts }) {
+    const box = $('#battle-chat-messages');
+    if (!box || !text) return;
+
+    const isYou = from === 'you';
+    const row = document.createElement('div');
+    row.className = `chat-msg-row${isYou ? ' is-you' : ''}`;
+
+    const meta = document.createElement('div');
+    meta.className = 'chat-msg-meta';
+    const author = document.createElement('span');
+    author.className = 'chat-msg-author';
+    author.textContent = isYou ? 'Bạn' : (username || state.opponentName);
+    const time = document.createElement('span');
+    time.textContent = formatChatTime(ts);
+    meta.append(author, time);
+
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-msg-bubble';
+    bubble.textContent = text;
+
+    row.append(meta, bubble);
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+
+    if (!isYou && state.battleFeedTab !== 'chat') {
+      state.unreadChatCount++;
+      const badge = $('#chat-unread-badge');
+      badge.textContent = String(state.unreadChatCount);
+      badge.hidden = false;
+    }
+  }
+
+  function showBattleChatBubble({ from, username, avatar, text }) {
+    const stage = $('#battle-chat-stage');
     if (!stage || !text) return;
 
     while (stage.children.length >= 2) {
@@ -237,22 +302,29 @@
 
     setTimeout(() => {
       if (bubble.parentNode) bubble.remove();
-    }, 3600);
+    }, 4500);
   }
 
-  $$('.qc-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      if (!state.socket || !state.roomId) return;
-      const text = chip.dataset.msg;
-      if (!text) return;
+  let chatComposing = false;
+  const chatInputEl = $('#battle-chat-input');
+  chatInputEl.addEventListener('compositionstart', () => { chatComposing = true; });
+  chatInputEl.addEventListener('compositionend', () => { chatComposing = false; });
 
-      state.socket.emit('quick_chat', { roomId: state.roomId, text });
-      $$('.qc-chip').forEach((c) => { c.disabled = true; });
-      clearTimeout(quickChatCooldownTimer);
-      quickChatCooldownTimer = setTimeout(() => {
-        $$('.qc-chip').forEach((c) => { c.disabled = false; });
-      }, 1300);
-    });
+  $('#battle-chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (chatComposing) return;
+    if (!state.socket || !state.roomId) return;
+
+    const text = chatInputEl.value.normalize('NFC').trim();
+    if (!text) return;
+
+    const now = Date.now();
+    if (now < chatSendCooldownUntil) return;
+    chatSendCooldownUntil = now + 600;
+
+    state.socket.emit('battle_chat', { roomId: state.roomId, text });
+    chatInputEl.value = '';
+    chatInputEl.focus();
   });
 
   // ---------------- Battle Effects ----------------
@@ -1667,9 +1739,10 @@
 
     s.on('fire_result', (result) => handleFireResult(result));
 
-    s.on('quick_chat', (payload) => {
+    s.on('battle_chat', (payload) => {
       if (state.activeScreen === 'screen-battle') {
-        showQuickChatBubble(payload);
+        appendBattleChatMessage(payload);
+        showBattleChatBubble(payload);
       }
     });
 
@@ -2184,6 +2257,9 @@
   $('#btn-rotate').addEventListener('click', rotateSelectedShip);
 
   document.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.key.toLowerCase() !== 'r') return;
     if (state.activeScreen !== 'screen-placement') return;
     if (!state.selectedShip) return;
@@ -2271,6 +2347,12 @@
     }
 
     $('#battle-log').innerHTML = '';
+    $('#battle-chat-messages').innerHTML = '';
+    $('#battle-chat-input').value = '';
+    $('#battle-chat-stage').innerHTML = '';
+    state.unreadChatCount = 0;
+    $('#chat-unread-badge').hidden = true;
+    setBattleFeedTab('log');
     updateBattleMetrics();
     renderEnemyFleetTracker();
     updateOwnFleetStatus();

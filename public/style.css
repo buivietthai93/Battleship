@@ -3678,7 +3678,7 @@ main {
   transition: width 0.2s linear;
 }
 
-/* Quick Chat Bar inside enemy card */
+/* Battle Chat Input Form inside enemy card */
 .battle-enemy-footer {
   display: flex;
   align-items: center;
@@ -3690,50 +3690,185 @@ main {
   margin-top: 0;
 }
 
-.quick-chat-bar {
+.battle-chat-form {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid #15263a;
 }
 
-.quick-chat-label {
-  font-size: 13px;
-  opacity: 0.75;
-  margin-right: 2px;
-}
-
-.qc-chip {
-  padding: 5px 9px;
-  border-radius: 999px;
+.battle-chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 9px;
   border: 1px solid var(--border);
-  background: var(--bg-2);
-  color: var(--text-muted);
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+  background: #07101a;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.35;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.qc-chip:hover:not(:disabled) {
-  border-color: var(--teal-border);
-  background: rgba(32, 211, 168, 0.1);
-  color: var(--text);
+.battle-chat-form input::placeholder {
+  color: var(--text-dim);
+}
+
+.battle-chat-form input:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px rgba(32, 211, 168, 0.14);
+}
+
+.btn-chat-send {
+  padding: 8px 15px;
+  border-radius: 9px;
+  border: none;
+  background: var(--teal);
+  color: #061316;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 0.14s ease, transform 0.12s ease;
+}
+
+.btn-chat-send:hover:not(:disabled) {
+  filter: brightness(1.08);
   transform: translateY(-1px);
 }
 
-.qc-chip:disabled {
-  opacity: 0.5;
+.btn-chat-send:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-/* Floating Quick Chat Speech Bubbles */
-.quick-chat-stage {
+/* Feed Tabs (Nhật ký giao tranh / Tin nhắn) */
+.battle-feed-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #15263a;
+  padding-bottom: 8px;
+}
+
+.feed-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.feed-tab-btn:hover {
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.feed-tab-btn.active {
+  color: var(--text);
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+
+.chat-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #08111b;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.battle-chat-messages {
+  max-height: clamp(115px, 23vh, 200px);
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 4px;
+}
+
+.battle-chat-messages:empty::after {
+  content: 'Chưa có tin nhắn nào. Nhập tin nhắn bên dưới bản đồ để trò chuyện với đối thủ.';
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.chat-msg-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.chat-msg-row.is-you {
+  align-items: flex-end;
+}
+
+.chat-msg-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  padding: 0 4px;
+}
+
+.chat-msg-author {
+  font-weight: 600;
+  color: var(--orange);
+}
+
+.chat-msg-row.is-you .chat-msg-author {
+  color: var(--teal);
+}
+
+.chat-msg-bubble {
+  max-width: 88%;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  border: 1px solid #1b2f45;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.chat-msg-row.is-you .chat-msg-bubble {
+  background: rgba(32, 211, 168, 0.12);
+  border-color: rgba(32, 211, 168, 0.34);
+}
+
+/* Floating Chat Speech Bubbles */
+.battle-chat-stage {
   position: fixed;
-  top: 62px;
+  top: 58px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 95;
@@ -3742,21 +3877,23 @@ main {
   align-items: center;
   gap: 8px;
   pointer-events: none;
-  width: min(440px, 92vw);
+  width: min(460px, 92vw);
 }
 
 .qc-bubble {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  max-width: 100%;
   padding: 8px 14px 8px 9px;
-  border-radius: 999px;
+  border-radius: 14px;
   background: rgba(12, 23, 36, 0.96);
   border: 1px solid var(--teal-border);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   color: var(--text);
+  font-family: var(--font-body);
   font-size: 13px;
-  animation: qcPopIn 0.22s ease, qcFadeOut 0.35s ease 3.2s forwards;
+  animation: qcPopIn 0.22s ease, qcFadeOut 0.35s ease 4.1s forwards;
 }
 
 .qc-bubble.from-opponent {
@@ -3769,6 +3906,7 @@ main {
   font-weight: 700;
   color: var(--teal);
   text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .qc-bubble.from-opponent .qc-bubble-who {
@@ -3778,6 +3916,7 @@ main {
 .qc-bubble-text {
   color: var(--text);
   font-weight: 500;
+  word-break: break-word;
 }
 
 @keyframes qcPopIn {
