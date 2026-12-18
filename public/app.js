@@ -205,40 +205,55 @@
         <span class="explosion-ring r1"></span>
         <span class="explosion-ring r2"></span>
         <span class="explosion-ring r3"></span>
+        <span class="explosion-core"></span>
+        <span class="explosion-hit-x">×</span>
       `;
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2 + Math.random() * 0.25;
-        const d = 18 + Math.random() * 34;
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2 + Math.random() * 0.2;
+        const d = 22 + Math.random() * 42;
         effect.appendChild(makeParticle('explosion-particle', {
           '--ex': `${Math.cos(a) * d}px`,
           '--ey': `${Math.sin(a) * d}px`,
-          '--delay': `${Math.random() * 0.08}s`,
-          '--dur': `${0.42 + Math.random() * 0.35}s`,
-          '--size': `${3 + Math.random() * 5}px`,
+          '--delay': `${Math.random() * 0.1}s`,
+          '--dur': `${0.5 + Math.random() * 0.4}s`,
+          '--size': `${3 + Math.random() * 7}px`,
+        }));
+      }
+      for (let i = 0; i < 8; i++) {
+        effect.appendChild(makeParticle('explosion-smoke', {
+          '--sx': `${(i - 3.5) * 9}px`,
+          '--delay': `${0.05 + i * 0.07}s`,
+          '--size': `${16 + Math.random() * 18}px`,
         }));
       }
     } else {
       effect.innerHTML = `
+        <span class="splash-column main"></span>
+        <span class="splash-column left"></span>
+        <span class="splash-column right"></span>
         <span class="splash-ring sr1"></span>
         <span class="splash-ring sr2"></span>
+        <span class="splash-ring sr3"></span>
+        <span class="splash-foam"></span>
       `;
-      const colors = ['#7ec8f0', '#20d3a8', '#94a3b8'];
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
-        const d = 10 + Math.random() * 20;
+      const colors = ['#7ec8f0', '#5ab0e0', '#9adcff', '#4a9fd4', '#b8eaff'];
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+        const d = 15 + Math.random() * 30;
         effect.appendChild(makeParticle('splash-drop', {
           '--tx': `${Math.cos(a) * d}px`,
-          '--ty': `${Math.sin(a) * d}px`,
-          '--delay': `${Math.random() * 0.1}s`,
-          '--dur': `${0.45 + Math.random() * 0.3}s`,
-          '--size': `${2 + Math.random() * 3}px`,
+          '--ty': `${-(30 + Math.random() * 50)}px`,
+          '--delay': `${Math.random() * 0.15}s`,
+          '--dur': `${0.6 + Math.random() * 0.4}s`,
+          '--size': `${2 + Math.random() * 5}px`,
           '--drop-color': colors[i % colors.length],
         }));
       }
     }
 
     grid.appendChild(effect);
-    setTimeout(() => effect.remove(), isHit ? 1050 : 850);
+    const duration = isHit ? 1450 : 1150;
+    setTimeout(() => effect.remove(), duration);
   }
 
   // ---------------- Auth Screen ----------------
@@ -1744,14 +1759,13 @@
       else item.classList.add('unplaced');
       item.dataset.name = ship.name;
 
-      const blocks = Array.from({ length: ship.size }, () => '<span class="ship-block-sq"></span>').join('');
       const subText = placed
         ? shipCoordSummary(placed.cells)
         : 'Chưa đặt · bấm lên hải đồ để xếp';
 
       item.innerHTML = `
         <div class="ship-item-left">
-          <div class="ship-blocks" aria-hidden="true">${blocks}</div>
+          ${shipThumb(ship.name, ship.size)}
           <div class="ship-item-meta">
             <span class="ship-tray-name">${shipLabel(ship.name)} (${ship.size})</span>
             <span class="ship-tray-sub">${subText}</span>
@@ -2127,6 +2141,7 @@
       if (!cell) return;
       cell.classList.remove('hit');
       cell.classList.add('sunk-cell');
+      cell.dataset.sunk = 'true';
     });
   }
 
@@ -2163,7 +2178,10 @@
 
       if (firedBy === 'you') {
         state.sunkEnemy.add(sunkShip);
-        if (cells) markEnemyCellsSunk(cells);
+        if (cells) {
+          markEnemyCellsSunk(cells);
+          addShipVisual('grid-enemy', sunkShip, cells, 'sunk');
+        }
         renderEnemyFleetTracker();
       } else {
         state.sunkOwn.add(sunkShip);
@@ -2255,72 +2273,124 @@
   }
 
   // ================================================================
-  //  MINIMALIST TACTICAL NAVAL SHIP SVG (Matches PDF Pages 5, 6, 7)
+  //  HÌNH VẼ TÀU CHI TIẾT (giữ nguyên thiết kế tàu gốc)
   // ================================================================
-  function shipStylePalette(variant) {
-    if (variant === 'selected') {
-      return {
-        hull: '#ff7a1a',
-        stroke: '#ff9a4d',
-        spine: '#b84b06',
-        bridge: '#ffdfb8',
-      };
-    }
-    if (variant === 'sunk') {
-      return {
-        hull: '#8a340b',
-        stroke: '#ff7a1a',
-        spine: '#5c2005',
-        bridge: '#c95a24',
-      };
-    }
-    return {
-      hull: '#6e879e',
-      stroke: '#87a1b8',
-      spine: '#4a6176',
-      bridge: '#d7e2ec',
+  function shipPalette(name) {
+    const palettes = {
+      Carrier:    { deck: '#78848c', hull: '#2b343a', stripe: '#cdd7dd', window: '#eef4f7', shadow: '#232c32' },
+      Battleship: { deck: '#6f7a82', hull: '#283137', stripe: '#c5cfd6', window: '#e8eff3', shadow: '#1f272d' },
+      Cruiser:    { deck: '#69767f', hull: '#242e35', stripe: '#bcc7cf', window: '#e3ecf1', shadow: '#1b242a' },
+      Submarine:  { deck: '#5c6971', hull: '#1e272c', stripe: '#aab6bd', window: '#dbe5ea', shadow: '#151c21' },
+      Destroyer:  { deck: '#737e86', hull: '#2d363c', stripe: '#c9d2d8', window: '#edf2f5', shadow: '#212a2f' },
     };
+    return palettes[name] || palettes.Destroyer;
   }
 
   function shipSvgMarkup(shipName, len, w, h, opts = {}) {
-    const p = shipStylePalette(opts.variant || 'normal');
-    const padX = Math.max(3, h * 0.14);
-    const padY = Math.max(3, h * 0.17);
-    const left = padX;
-    const right = w - padX;
-    const top = padY;
-    const bottom = h - padY;
+    const p = shipPalette(shipName);
+    const uid = `sh${Math.random().toString(36).slice(2, 8)}`;
+    const k = h / 34;
+    const sw = (n) => Math.max(0.3, n * k).toFixed(2);
     const midY = h / 2;
-    const hullH = bottom - top;
-    const r = Math.min(hullH * 0.38, 10);
-    const bowStart = Math.max(left + hullH * 0.6, right - Math.min(h * 0.72, w * 0.34));
+    const half = h * 0.29;
+    const stern = w * 0.03;
+    const bow = w * 0.985;
+    const taper = Math.min(h * 0.85, w * 0.42);
+    const shoulder = bow - taper;
 
-    // Rounded stern on left, tapered bow on right
-    const hullPath = `
-      M ${left + r} ${top}
-      L ${bowStart} ${top}
-      Q ${right - (right - bowStart) * 0.25} ${top + hullH * 0.12} ${right} ${midY}
-      Q ${right - (right - bowStart) * 0.25} ${bottom - hullH * 0.12} ${bowStart} ${bottom}
-      L ${left + r} ${bottom}
-      Q ${left} ${bottom} ${left} ${bottom - r}
-      L ${left} ${top + r}
-      Q ${left} ${top} ${left + r} ${top}
+    const hull = `
+      M ${stern} ${midY - half * 0.74}
+      L ${shoulder} ${midY - half}
+      Q ${bow - taper * 0.3} ${midY - half * 0.52} ${bow} ${midY}
+      Q ${bow - taper * 0.3} ${midY + half * 0.52} ${shoulder} ${midY + half}
+      L ${stern} ${midY + half * 0.74}
+      Q ${stern - h * 0.075} ${midY} ${stern} ${midY - half * 0.74}
       Z`;
 
-    const showDetails = h >= 28 && opts.variant !== 'sunk';
-    const bridgeW = Math.min(hullH * 0.75, w * 0.22);
-    const bridgeH = hullH * 0.56;
-    const bridgeX = left + (bowStart - left) * 0.44 - bridgeW / 2;
-    const bridgeY = midY - bridgeH / 2;
-    const strokeW = opts.variant === 'sunk' ? 1.5 : 1;
+    const dIn = half * 0.58;
+    const deck = `
+      M ${stern + w * 0.015} ${midY - dIn * 0.8}
+      L ${shoulder} ${midY - dIn}
+      Q ${bow - taper * 0.45} ${midY - dIn * 0.5} ${bow - taper * 0.18} ${midY}
+      Q ${bow - taper * 0.45} ${midY + dIn * 0.5} ${shoulder} ${midY + dIn}
+      L ${stern + w * 0.015} ${midY + dIn * 0.8}
+      Z`;
+
+    const rails = [];
+    const railN = Math.max(4, Math.round(len * 3.2));
+    const railFrom = stern + w * 0.06;
+    const railTo = shoulder;
+    for (let i = 0; i < railN; i++) {
+      const rx = railFrom + (i * (railTo - railFrom)) / railN;
+      rails.push(
+        `<line x1="${rx}" y1="${midY - half * 0.9}" x2="${rx}" y2="${midY - half * 1.16}" stroke="${p.stripe}" stroke-width="${sw(0.9)}" opacity="0.85"/>` +
+        `<line x1="${rx}" y1="${midY + half * 0.9}" x2="${rx}" y2="${midY + half * 1.16}" stroke="${p.stripe}" stroke-width="${sw(0.9)}" opacity="0.85"/>`
+      );
+    }
+
+    const supX = w * 0.44;
+    const supW = Math.min(w * 0.22, h * 0.9);
+    const supH = h * 0.44;
+    const funX = supX + supW * 0.72;
+
+    const superstructure = `
+      <rect x="${supX - supW / 2}" y="${midY - supH / 2}" width="${supW}" height="${supH}"
+            rx="${h * 0.05}" fill="${p.deck}" stroke="${p.hull}" stroke-width="${sw(0.8)}"/>
+      <rect x="${supX - supW / 2 + supW * 0.16}" y="${midY - supH / 2 + supH * 0.2}"
+            width="${supW * 0.68}" height="${supH * 0.24}" rx="${h * 0.02}"
+            fill="${p.window}" opacity="0.9"/>
+      <rect x="${funX - h * 0.07}" y="${midY - h * 0.115}" width="${h * 0.14}" height="${h * 0.23}"
+            rx="${h * 0.04}" fill="${p.hull}"/>
+      <line x1="${supX - supW * 0.1}" y1="${midY - supH / 2}" x2="${supX - supW * 0.1}" y2="${midY - h * 0.44}"
+            stroke="${p.hull}" stroke-width="${sw(1)}"/>
+      <line x1="${supX - supW * 0.1 - h * 0.1}" y1="${midY - h * 0.33}"
+            x2="${supX - supW * 0.1 + h * 0.1}" y2="${midY - h * 0.33}"
+            stroke="${p.hull}" stroke-width="${sw(0.8)}"/>`;
+
+    const tr = h * 0.14;
+    const gun = (tx, dir) => `
+      <g>
+        <rect x="${dir > 0 ? tx : tx - h * 0.3}" y="${midY - h * 0.03}"
+              width="${h * 0.3}" height="${h * 0.06}" rx="${h * 0.03}" fill="${p.hull}"/>
+        <circle cx="${tx}" cy="${midY}" r="${tr}" fill="${p.deck}" stroke="${p.hull}" stroke-width="${sw(0.9)}"/>
+        <circle cx="${tx}" cy="${midY}" r="${tr * 0.42}" fill="${p.shadow}" opacity="0.55"/>
+      </g>`;
+
+    const guns = [gun(stern + Math.max(h * 0.3, w * 0.13), -1)];
+    if (len >= 3) guns.push(gun(shoulder - h * 0.22, 1));
+    if (len >= 5) guns.push(gun(shoulder - h * 0.75, 1));
+
+    const showDetail = h >= 13;
 
     return `
 <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"
      preserveAspectRatio="none"${opts.style ? ` style="${opts.style}"` : ''}>
-  <path d="${hullPath}" fill="${p.hull}" stroke="${p.stroke}" stroke-width="${strokeW}" stroke-linejoin="round"/>
-  ${showDetails ? `<line x1="${left + r}" y1="${midY}" x2="${right - 4}" y2="${midY}" stroke="${p.spine}" stroke-width="${Math.max(1.2, h * 0.045)}" stroke-linecap="round" opacity="0.65"/>` : ''}
-  ${showDetails ? `<rect x="${bridgeX}" y="${bridgeY}" width="${bridgeW}" height="${bridgeH}" rx="${Math.max(2, h * 0.06)}" fill="${p.bridge}"/>` : ''}
+  <defs>
+    <linearGradient id="${uid}-h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="${p.stripe}"/>
+      <stop offset="22%"  stop-color="${p.deck}"/>
+      <stop offset="100%" stop-color="${p.shadow}"/>
+    </linearGradient>
+    <linearGradient id="${uid}-d" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="${p.deck}"/>
+      <stop offset="100%" stop-color="${p.hull}"/>
+    </linearGradient>
+  </defs>
+
+  <path d="${hull}" fill="${p.shadow}" opacity="0.4" transform="translate(${1.2 * k},${2 * k})"/>
+  <path d="${hull}" fill="url(#${uid}-h)" stroke="${p.hull}" stroke-width="${sw(1.1)}" stroke-linejoin="round"/>
+  <path d="${deck}" fill="url(#${uid}-d)" opacity="0.9"/>
+  ${showDetail ? rails.join('') : ''}
+  ${showDetail ? guns.join('') : ''}
+  ${showDetail ? superstructure : ''}
+  <path d="${hull}" fill="none" stroke="${p.stripe}" stroke-width="${sw(0.7)}" opacity="0.45"/>
 </svg>`;
+  }
+
+  function shipThumb(shipName, len) {
+    const w = 14 + len * 15;
+    const h = 22;
+    return `<span class="ship-thumb">${shipSvgMarkup(shipName, len, w, h)}</span>`;
   }
 
   function gridMetrics(grid) {
@@ -2349,7 +2419,7 @@
     const visual = document.createElement('div');
     visual.className = `ship-visual${extraClass ? ` ${extraClass}` : ''}`;
     if (variant === 'selected' && !extraClass) visual.classList.add('selected-ship');
-    if (variant === 'sunk') visual.classList.add('sunk-visual');
+    if (variant === 'sunk') visual.classList.add('sunk');
     visual.dataset.shipName = shipName;
     visual.style.left = `${pad + minX * (cellSize + gap)}px`;
     visual.style.top = `${pad + minY * (cellSize + gap)}px`;
@@ -2361,7 +2431,6 @@
       : 'translate(-50%, -50%) rotate(90deg)';
 
     visual.innerHTML = shipSvgMarkup(shipName, len, along, across, {
-      variant,
       style: `position:absolute; top:50%; left:50%; transform-origin:center center; transform:${transform};`,
     });
 
