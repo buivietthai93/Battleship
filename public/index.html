@@ -669,7 +669,7 @@
                 <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
                 <path d="M3 3v5h5"/>
               </svg>
-              <span>CHƠI VÁN KHÁC</span>
+              <span id="btn-play-again-label">CHƠI LẠI</span>
             </button>
             <button type="button" class="btn-outline" id="btn-back-lobby">Về phòng chờ</button>
           </div>
@@ -866,6 +866,30 @@
     <div class="modal-footer">
       <button type="button" class="btn-outline" id="btn-cancel-surrender">Tiếp tục chiến đấu</button>
       <button type="button" class="btn-danger-solid" id="btn-confirm-surrender">Đầu hàng</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== REMATCH INVITE MODAL (CENTER SCREEN) ===================== -->
+<div class="modal-backdrop rematch-backdrop" id="rematch-modal" hidden>
+  <div class="modal-card rematch-modal-card" role="dialog" aria-modal="true" aria-labelledby="rematch-modal-title">
+    <div class="rematch-modal-body">
+      <div class="rematch-avatar-ring">
+        <span class="avatar-circle avatar-room opponent" id="rematch-from-avatar">D</span>
+      </div>
+      <div class="kicker rematch-kicker">// LỜI MỜI TÁI ĐẤU</div>
+      <h3 class="rematch-modal-title" id="rematch-modal-title">CHƠI LẠI VÁN MỚI?</h3>
+      <p class="rematch-modal-desc">
+        <strong class="text-orange" id="rematch-from-name">Đối thủ</strong> muốn mời bạn tái đấu ngay bây giờ.
+      </p>
+      <div class="rematch-from-stats" id="rematch-from-stats"></div>
+      <div class="rematch-modal-actions">
+        <button type="button" class="btn-outline" id="btn-decline-rematch">Từ chối</button>
+        <button type="button" class="btn-primary" id="btn-accept-rematch">
+          <span>CHẤP NHẬN &amp; VÀO TRẬN</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>

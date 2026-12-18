@@ -27,6 +27,10 @@
     socket: null,
     roomId: null,
     lastMode: 'ai', // 'ai' | 'queue' | 'private'
+    lastMatchId: null,
+    lastMatchIsBot: false,
+    rematchPending: false,
+    incomingRematch: null,
     autoJoinRoomCode: null,
     pendingRoomCode: null,
     privateRoom: null, // { code, isHost, self, opponent }
@@ -378,6 +382,7 @@
     closeInviteModal();
     closeAvatarModal();
     closeSurrenderModal();
+    closeRematchModal();
     $('#room-invite-stack').innerHTML = '';
     showScreen('screen-auth');
   });
@@ -1296,6 +1301,54 @@
     }, 45000);
   }
 
+  // ---------------- Rematch Invite Modal (Center Screen) ----------------
+  function setRematchButtonState(pending) {
+    state.rematchPending = Boolean(pending);
+    const btn = $('#btn-play-again');
+    const lbl = $('#btn-play-again-label');
+    if (btn) btn.disabled = state.rematchPending;
+    if (lbl) lbl.textContent = state.rematchPending ? 'ĐANG CHỜ ĐỐI THỦ...' : 'CHƠI LẠI';
+  }
+
+  function openRematchModal(invite) {
+    if (!invite || !invite.matchId) return;
+    state.incomingRematch = invite;
+    $('#rematch-from-name').textContent = invite.fromUsername || 'Đối thủ';
+    renderAvatarElement($('#rematch-from-avatar'), invite.fromAvatar, invite.fromUsername);
+    const statsEl = $('#rematch-from-stats');
+    if (typeof invite.fromWins === 'number' && typeof invite.fromLosses === 'number') {
+      statsEl.textContent = `${invite.fromWins} thắng · ${invite.fromLosses} thua`;
+      statsEl.hidden = false;
+    } else {
+      statsEl.hidden = true;
+    }
+    $('#rematch-modal').hidden = false;
+  }
+
+  function closeRematchModal() {
+    state.incomingRematch = null;
+    const modal = $('#rematch-modal');
+    if (modal) modal.hidden = true;
+  }
+
+  $('#btn-accept-rematch').addEventListener('click', () => {
+    const invite = state.incomingRematch;
+    if (!invite || !state.socket) {
+      closeRematchModal();
+      return;
+    }
+    state.socket.emit('respond_rematch', { matchId: invite.matchId, accept: true });
+    closeRematchModal();
+  });
+
+  $('#btn-decline-rematch').addEventListener('click', () => {
+    const invite = state.incomingRematch;
+    if (invite && state.socket) {
+      state.socket.emit('respond_rematch', { matchId: invite.matchId, accept: false });
+    }
+    closeRematchModal();
+  });
+
   // ---------------- Surrender Modal ----------------
   function openSurrenderModal() {
     if (!state.roomId) return;
@@ -1451,7 +1504,11 @@
 
     s.on('matched', ({ roomId, ships, opponent, opponentAvatar }) => {
       stopQueueTimers();
+      closeRematchModal();
+      setRematchButtonState(false);
       state.roomId = roomId;
+      state.lastMatchId = null;
+      state.lastMatchIsBot = false;
       state.pendingRoomCode = null;
       state.privateRoom = null;
       state.opponentName = opponent || 'Đối thủ';
@@ -1505,9 +1562,11 @@
 
     s.on('fire_result', (result) => handleFireResult(result));
 
-    s.on('game_surrendered', ({ youWon, surrenderedBy, revealShips }) => {
+    s.on('game_surrendered', ({ youWon, surrenderedBy, revealShips, matchId, isBot }) => {
       closeSurrenderModal();
       state.revealedEnemyShips = Array.isArray(revealShips) ? revealShips : [];
+      state.lastMatchId = matchId || null;
+      state.lastMatchIsBot = Boolean(isBot);
       if (state.username && !state.isGuest) {
         if (youWon) state.wins++;
         else state.losses++;
@@ -1518,6 +1577,37 @@
         ? 'Bạn đã quyết định đầu hàng. Rút quân để tái tổ chức hạm đội.'
         : `${state.opponentName} đã đầu hàng! Chiến thắng thuộc về bạn.`;
       showGameOver(youWon, customSub);
+    });
+
+    s.on('rematch_sent', ({ opponent }) => {
+      setRematchButtonState(true);
+      toast(`Đã gửi lời mời chơi lại tới ${opponent || state.opponentName}!`);
+    });
+
+    s.on('rematch_invite', (invite) => {
+      openRematchModal(invite);
+    });
+
+    s.on('rematch_declined', ({ byUsername }) => {
+      setRematchButtonState(false);
+      toast(`${byUsername || state.opponentName} đã từ chối lời mời chơi lại.`);
+    });
+
+    s.on('rematch_unavailable', ({ matchId, message }) => {
+      setRematchButtonState(false);
+      if (state.incomingRematch && state.incomingRematch.matchId === matchId) {
+        closeRematchModal();
+      }
+      if (state.lastMatchId === matchId) {
+        state.lastMatchId = null;
+      }
+      if (message) toast(message);
+    });
+
+    s.on('rematch_closed', ({ matchId }) => {
+      if (!matchId || (state.incomingRematch && state.incomingRematch.matchId === matchId)) {
+        closeRematchModal();
+      }
     });
 
     s.on('opponent_left', () => {
@@ -2145,7 +2235,7 @@
     });
   }
 
-  function handleFireResult({ x, y, isHit, sunkShip, sunkShipCells, gameOver, firedBy, revealShips }) {
+  function handleFireResult({ x, y, isHit, sunkShip, sunkShipCells, gameOver, firedBy, revealShips, matchId, isBot }) {
     const gridId = firedBy === 'you' ? 'grid-enemy' : 'grid-own';
     const cell = gridCell(gridId, x, y);
 
@@ -2210,6 +2300,8 @@
       setTurnIndicator();
     } else {
       state.revealedEnemyShips = Array.isArray(revealShips) ? revealShips : [];
+      state.lastMatchId = matchId || null;
+      state.lastMatchIsBot = Boolean(isBot);
       const youWon = firedBy === 'you';
       if (state.username && !state.isGuest) {
         if (youWon) state.wins++;
@@ -2474,6 +2566,7 @@
     </svg>`;
 
   function showGameOver(youWon, customSub) {
+    setRematchButtonState(false);
     const hero = $('#gameover-hero');
     hero.classList.toggle('is-defeat', !youWon);
     $('#gameover-icon').innerHTML = youWon ? TROPHY_SVG : DEFEAT_SVG;
@@ -2637,9 +2730,16 @@
       resetToLobby();
       return;
     }
-    if (state.lastMode === 'ai') {
+    if (state.lastMatchIsBot || state.lastMode === 'ai') {
       state.socket.emit('play_vs_ai');
-    } else if (state.lastMode === 'queue') {
+      return;
+    }
+    if (state.lastMatchId) {
+      if (state.rematchPending) return;
+      state.socket.emit('request_rematch', { matchId: state.lastMatchId });
+      return;
+    }
+    if (state.lastMode === 'queue') {
       state.socket.emit('join_queue');
     } else {
       resetToLobby();

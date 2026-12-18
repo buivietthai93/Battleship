@@ -26,6 +26,7 @@ const io = new Server(server, { cors: { origin: '*' } });
 let queue = []; // sockets waiting for an opponent
 const rooms = new Map(); // roomId -> active battle room state
 const codeRooms = new Map(); // roomCode -> { code, host: socket, guest: socket | null }
+const rematchOffers = new Map(); // matchId -> { players: [s1, s2], pendingBy: number | null, timeout }
 const onlineUsers = new Map(); // userId -> Set<socket>
 
 function emitToUser(userId, event, payload) {
@@ -557,6 +558,43 @@ function scheduleBotShot(roomId) {
   }, delay);
 }
 
+function registerRematchOffer(matchId, room) {
+  if (!room || room.isBot) return;
+  const [p1, p2] = room.players;
+  if (!p1 || !p2) return;
+  const old = rematchOffers.get(matchId);
+  if (old && old.timeout) clearTimeout(old.timeout);
+
+  const timeout = setTimeout(() => {
+    rematchOffers.delete(matchId);
+  }, 5 * 60 * 1000);
+
+  rematchOffers.set(matchId, {
+    players: [p1, p2],
+    pendingBy: null,
+    timeout,
+  });
+}
+
+function deleteRematchOffer(matchId) {
+  const offer = rematchOffers.get(matchId);
+  if (!offer) return;
+  if (offer.timeout) clearTimeout(offer.timeout);
+  rematchOffers.delete(matchId);
+}
+
+function clearRematchOffersForSocket(socket, notifyReason = null) {
+  for (const [matchId, offer] of rematchOffers.entries()) {
+    const idx = offer.players.indexOf(socket);
+    if (idx === -1) continue;
+    const other = offer.players[1 - idx];
+    if (notifyReason && other && other.connected) {
+      other.emit('rematch_unavailable', { matchId, message: notifyReason });
+    }
+    deleteRematchOffer(matchId);
+  }
+}
+
 function cleanupFinishedRoom(roomId, room) {
   rooms.delete(roomId);
   if (!room) return;
@@ -604,6 +642,8 @@ function resolveShot(room, roomId, shooterIdx, x, y) {
       gameOver,
       firedBy: i === shooterIdx ? 'you' : 'opponent',
       revealShips,
+      matchId: gameOver ? roomId : null,
+      isBot: Boolean(room.isBot),
     });
   });
 
@@ -622,6 +662,7 @@ function resolveShot(room, roomId, shooterIdx, x, y) {
         console.error('[DB] Không cập nhật được trận thua:', err);
       });
     }
+    registerRematchOffer(roomId, room);
     cleanupFinishedRoom(roomId, room);
   } else if (!isHit) {
     room.turn = oppIdx;
@@ -954,10 +995,131 @@ io.on('connection', (socket) => {
         youWon: i === oppIdx,
         surrenderedBy: i === idx ? 'you' : 'opponent',
         revealShips: oppBoard ? oppBoard.ships : [],
+        matchId: roomId,
+        isBot: Boolean(room.isBot),
       });
     });
 
+    registerRematchOffer(roomId, room);
     cleanupFinishedRoom(roomId, room);
+  });
+
+  socket.on('request_rematch', ({ matchId } = {}) => {
+    const offer = rematchOffers.get(matchId);
+    if (!offer) {
+      socket.emit('rematch_unavailable', {
+        matchId,
+        message: 'Phiên tái đấu đã hết hạn hoặc đối thủ đã rời đi.',
+      });
+      return;
+    }
+
+    const idx = offer.players.indexOf(socket);
+    if (idx === -1) return;
+    const oppIdx = 1 - idx;
+    const opp = offer.players[oppIdx];
+
+    if (!opp || !opp.connected) {
+      deleteRematchOffer(matchId);
+      socket.emit('rematch_unavailable', {
+        matchId,
+        message: 'Đối thủ đã thoát hoặc ngoại tuyến.',
+      });
+      return;
+    }
+
+    if (opp.roomId && rooms.has(opp.roomId)) {
+      socket.emit('rematch_unavailable', {
+        matchId,
+        message: `${opp.user.username} đang trong một trận đấu khác.`,
+      });
+      return;
+    }
+
+    if (socket.roomId && rooms.has(socket.roomId)) {
+      socket.emit('rematch_unavailable', {
+        matchId,
+        message: 'Bạn đang ở trong một trận đấu khác.',
+      });
+      return;
+    }
+
+    // If opponent already requested rematch, start immediately!
+    if (offer.pendingBy === oppIdx) {
+      const [p1, p2] = offer.players;
+      deleteRematchOffer(matchId);
+      queue = queue.filter((s) => s !== p1 && s !== p2);
+      leaveAnyPrivateLobby(p1, { notifyOther: true });
+      leaveAnyPrivateLobby(p2, { notifyOther: true });
+      p1.emit('rematch_closed', { matchId });
+      p2.emit('rematch_closed', { matchId });
+      startGameBetween(p1, p2);
+      return;
+    }
+
+    offer.pendingBy = idx;
+    socket.emit('rematch_sent', {
+      matchId,
+      opponent: opp.user.username,
+    });
+    opp.emit('rematch_invite', {
+      matchId,
+      fromUsername: socket.user.username,
+      fromAvatar: socket.user.avatar || null,
+      fromWins: socket.user.wins || 0,
+      fromLosses: socket.user.losses || 0,
+    });
+  });
+
+  socket.on('respond_rematch', ({ matchId, accept } = {}) => {
+    const offer = rematchOffers.get(matchId);
+    if (!offer) {
+      socket.emit('rematch_closed', { matchId });
+      if (accept) {
+        socket.emit('error_msg', { message: 'Lời mời chơi lại đã hết hạn.' });
+      }
+      return;
+    }
+
+    const idx = offer.players.indexOf(socket);
+    if (idx === -1) return;
+    const oppIdx = 1 - idx;
+    const opp = offer.players[oppIdx];
+
+    if (!accept) {
+      offer.pendingBy = null;
+      socket.emit('rematch_closed', { matchId });
+      if (opp && opp.connected) {
+        opp.emit('rematch_declined', {
+          matchId,
+          byUsername: socket.user.username,
+        });
+      }
+      return;
+    }
+
+    if (!opp || !opp.connected) {
+      deleteRematchOffer(matchId);
+      socket.emit('rematch_closed', { matchId });
+      socket.emit('error_msg', { message: 'Đối thủ đã thoát.' });
+      return;
+    }
+
+    if ((opp.roomId && rooms.has(opp.roomId)) || (socket.roomId && rooms.has(socket.roomId))) {
+      deleteRematchOffer(matchId);
+      socket.emit('rematch_closed', { matchId });
+      socket.emit('error_msg', { message: 'Không thể vào trận lúc này.' });
+      return;
+    }
+
+    const [p1, p2] = offer.players;
+    deleteRematchOffer(matchId);
+    queue = queue.filter((s) => s !== p1 && s !== p2);
+    leaveAnyPrivateLobby(p1, { notifyOther: true });
+    leaveAnyPrivateLobby(p2, { notifyOther: true });
+    p1.emit('rematch_closed', { matchId });
+    p2.emit('rematch_closed', { matchId });
+    startGameBetween(p1, p2);
   });
 
   socket.on('leave_game', ({ roomId }) => {
@@ -972,6 +1134,7 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     queue = queue.filter((s) => s !== socket);
     leaveAnyPrivateLobby(socket, { notifyOther: true });
+    clearRematchOffersForSocket(socket, `${socket.user.username} đã thoát.`);
 
     if (socket.roomId) {
       const rid = socket.roomId;
