@@ -1904,7 +1904,7 @@ main {
 .board-labels-x {
   display: grid;
   grid-template-columns: repeat(10, var(--cell-size));
-  margin-left: calc(var(--label-size) * 2.1);
+  margin-left: calc(var(--label-size) * 1.7 + 6px);
   margin-bottom: 6px;
 }
 
@@ -1927,6 +1927,7 @@ main {
   grid-template-rows: repeat(10, var(--cell-size));
   width: calc(var(--label-size) * 1.7);
   margin-right: 5px;
+  padding-top: 1px;
 }
 
 .board-labels-y span {
@@ -1958,9 +1959,12 @@ main {
 .cell:nth-child(10n) { border-right: 0; }
 .cell:nth-child(n+91) { border-bottom: 0; }
 
-.grid-place {
+.board-wrap-place {
   --cell-size: 40px;
   --label-size: 11px;
+}
+
+.grid-place {
   touch-action: none;
   -webkit-user-select: none;
 }
@@ -2012,6 +2016,8 @@ main {
 }
 
 .ship-visual svg {
+  width: 100%;
+  height: 100%;
   display: block;
   overflow: visible;
 }
@@ -2053,10 +2059,6 @@ main {
 }
 
 /* Markers: Miss, Hit, Sunk */
-.cell.miss {
-  z-index: 2;
-}
-
 .cell.miss::before {
   content: '';
   position: absolute;
@@ -2065,6 +2067,7 @@ main {
   border: 2px solid #5ab0e0;
   animation: splashRipple 0.6s ease-out forwards;
   pointer-events: none;
+  z-index: 7;
 }
 
 .cell.miss::after {
@@ -2091,7 +2094,6 @@ main {
 
 .cell.hit {
   background: radial-gradient(circle, rgba(255, 122, 26, 0.28) 0%, rgba(255, 122, 26, 0.05) 72%, transparent 100%);
-  z-index: 2;
 }
 
 .cell.hit::before {
@@ -2102,6 +2104,7 @@ main {
   background: radial-gradient(circle, #fff2c4 0%, #e03b2c 40%, transparent 72%);
   animation: hitBurst 0.55s ease-out forwards;
   pointer-events: none;
+  z-index: 7;
 }
 
 .cell.hit:not([data-sunk="true"])::after {
@@ -4180,7 +4183,7 @@ main {
   padding: 14px 18px 16px 12px;
 }
 
-.grid-place {
+.board-wrap-place {
   --cell-size: clamp(27px, min(4.8vh, 37px), 37px);
 }
 
@@ -4439,10 +4442,10 @@ main {
     grid-column: 1 / -1;
   }
   .board-wrap-battle {
-    --cell-size: 35px;
+    --cell-size: clamp(26px, min(4.9vh, 35px), 35px);
   }
-  .grid-place {
-    --cell-size: 35px;
+  .board-wrap-place {
+    --cell-size: clamp(27px, min(4.8vh, 35px), 35px);
   }
 }
 
@@ -4496,7 +4499,7 @@ main {
   .room-code-panel {
     align-items: flex-start;
   }
-  .grid-place,
+  .board-wrap-place,
   .board-wrap-battle {
     --cell-size: min(8.2vw, 34px);
   }

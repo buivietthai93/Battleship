@@ -2660,9 +2660,23 @@
     if (len >= 5) guns.push(gun(shoulder - h * 0.75, 1));
 
     const showDetail = h >= 13;
+    const isVertical = Boolean(opts.vertical);
+    const vbW = isVertical ? h : w;
+    const vbH = isVertical ? w : h;
+    const svgW = opts.responsive ? '100%' : w;
+    const svgH = opts.responsive ? '100%' : h;
+
+    const body = `
+  <path d="${hull}" fill="${p.shadow}" opacity="0.4" transform="translate(${1.2 * k},${2 * k})"/>
+  <path d="${hull}" fill="url(#${uid}-h)" stroke="${p.hull}" stroke-width="${sw(1.1)}" stroke-linejoin="round"/>
+  <path d="${deck}" fill="url(#${uid}-d)" opacity="0.9"/>
+  ${showDetail ? rails.join('') : ''}
+  ${showDetail ? guns.join('') : ''}
+  ${showDetail ? superstructure : ''}
+  <path d="${hull}" fill="none" stroke="${p.stripe}" stroke-width="${sw(0.7)}" opacity="0.45"/>`;
 
     return `
-<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"
+<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${vbW} ${vbH}" aria-hidden="true"
      preserveAspectRatio="none"${opts.style ? ` style="${opts.style}"` : ''}>
   <defs>
     <linearGradient id="${uid}-h" x1="0" y1="0" x2="0" y2="1">
@@ -2675,14 +2689,7 @@
       <stop offset="100%" stop-color="${p.hull}"/>
     </linearGradient>
   </defs>
-
-  <path d="${hull}" fill="${p.shadow}" opacity="0.4" transform="translate(${1.2 * k},${2 * k})"/>
-  <path d="${hull}" fill="url(#${uid}-h)" stroke="${p.hull}" stroke-width="${sw(1.1)}" stroke-linejoin="round"/>
-  <path d="${deck}" fill="url(#${uid}-d)" opacity="0.9"/>
-  ${showDetail ? rails.join('') : ''}
-  ${showDetail ? guns.join('') : ''}
-  ${showDetail ? superstructure : ''}
-  <path d="${hull}" fill="none" stroke="${p.stripe}" stroke-width="${sw(0.7)}" opacity="0.45"/>
+  ${isVertical ? `<g transform="translate(${h}, 0) rotate(90)">${body}</g>` : body}
 </svg>`;
   }
 
@@ -2692,45 +2699,28 @@
     return `<span class="ship-thumb">${shipSvgMarkup(shipName, len, w, h)}</span>`;
   }
 
-  function gridMetrics(grid) {
-    const styles = getComputedStyle(grid);
-    const cellSize = parseFloat(styles.getPropertyValue('--cell-size')) || 38;
-    const rawGap = parseFloat(styles.getPropertyValue('--cell-gap'));
-    const gap = Number.isFinite(rawGap) ? rawGap : 0;
-    const rawPad = parseFloat(styles.paddingLeft);
-    const pad = Number.isFinite(rawPad) ? rawPad : 0;
-    return { cellSize, gap, pad };
-  }
-
   function makeShipVisual(grid, shipName, cells, extraClass, variant = 'normal') {
     const horizontal = cells.every(([, y]) => y === cells[0][1]);
     const minX = Math.min(...cells.map(([x]) => x));
     const minY = Math.min(...cells.map(([, y]) => y));
     const len = cells.length;
-    const { cellSize, gap, pad } = gridMetrics(grid);
-
-    const along = len * cellSize + (len - 1) * gap;
-    const across = cellSize;
-
-    const boxW = horizontal ? along : across;
-    const boxH = horizontal ? across : along;
 
     const visual = document.createElement('div');
     visual.className = `ship-visual${extraClass ? ` ${extraClass}` : ''}`;
     if (variant === 'selected' && !extraClass) visual.classList.add('selected-ship');
     if (variant === 'sunk') visual.classList.add('sunk');
     visual.dataset.shipName = shipName;
-    visual.style.left = `${pad + minX * (cellSize + gap)}px`;
-    visual.style.top = `${pad + minY * (cellSize + gap)}px`;
-    visual.style.width = `${boxW}px`;
-    visual.style.height = `${boxH}px`;
 
-    const transform = horizontal
-      ? 'translate(-50%, -50%)'
-      : 'translate(-50%, -50%) rotate(90deg)';
+    const cellPct = 100 / BOARD_SIZE;
+    visual.style.left = `${minX * cellPct}%`;
+    visual.style.top = `${minY * cellPct}%`;
+    visual.style.width = `${(horizontal ? len : 1) * cellPct}%`;
+    visual.style.height = `${(horizontal ? 1 : len) * cellPct}%`;
 
-    visual.innerHTML = shipSvgMarkup(shipName, len, along, across, {
-      style: `position:absolute; top:50%; left:50%; transform-origin:center center; transform:${transform};`,
+    const unit = 40;
+    visual.innerHTML = shipSvgMarkup(shipName, len, len * unit, unit, {
+      vertical: !horizontal,
+      responsive: true,
     });
 
     grid.appendChild(visual);
