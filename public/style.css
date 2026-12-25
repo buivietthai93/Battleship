@@ -4621,6 +4621,38 @@ main {
   border-color: var(--teal-border);
 }
 
+.hub-game-chess:hover {
+  border-color: #769656;
+}
+
+.visual-chess {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(118, 150, 86, 0.28), transparent 66%),
+    var(--bg-2);
+}
+
+.mini-chess-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 29px);
+  grid-template-rows: repeat(4, 29px);
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid #2c3e50;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+}
+
+.mch-sq {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.mch-sq.l { background: #eeeed2; color: #1f2937; }
+.mch-sq.d { background: #769656; color: #111827; }
+.mch-sq.hi { background: #baca44; }
+
 .visual-caro {
   background:
     radial-gradient(circle at 75% 75%, rgba(32, 211, 168, 0.2), transparent 62%),
@@ -4807,44 +4839,6 @@ main {
   justify-content: center;
   gap: 8px;
   font-weight: 700;
-}
-
-.hub-coming-soon {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 22px;
-  border-style: dashed;
-  border-color: var(--border-strong);
-  background: rgba(12, 23, 36, 0.55);
-}
-
-.hub-coming-icon {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  color: var(--teal);
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.hub-coming-title {
-  margin: 4px 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.hub-coming-desc {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-muted);
 }
 
 .hub-lb-card {

@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DRAKENGAME — Cổng game trực tuyến | Cờ Caro · 2048 · Hải Chiến</title>
+<title>DRAKENGAME — Cổng game trực tuyến | Cờ Vua · Cờ Caro · 2048 · Hải Chiến</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="game2048.css" />
 <link rel="stylesheet" href="caro.css" />
+<link rel="stylesheet" href="chess.css" />
 </head>
 <body>
 
@@ -178,6 +179,36 @@
     <div class="hub-grid">
       <div class="hub-main">
         <div class="hub-games-grid">
+          <!-- Game Card: Cờ Vua -->
+          <article class="card hub-game-card hub-game-chess">
+            <div class="hub-card-visual visual-chess" aria-hidden="true">
+              <div class="mini-chess-grid">
+                <span class="mch-sq l">♜</span><span class="mch-sq d">♞</span><span class="mch-sq l">♝</span><span class="mch-sq d">♛</span>
+                <span class="mch-sq d">♟</span><span class="mch-sq l">♟</span><span class="mch-sq d"></span><span class="mch-sq l">♟</span>
+                <span class="mch-sq l"></span><span class="mch-sq d hi">♗</span><span class="mch-sq l">♙</span><span class="mch-sq d"></span>
+                <span class="mch-sq d">♖</span><span class="mch-sq l">♘</span><span class="mch-sq d">♕</span><span class="mch-sq l">♔</span>
+              </div>
+            </div>
+            <div class="hub-card-body">
+              <div class="hub-card-tags">
+                <span class="hub-badge badge-new">MỚI</span>
+                <span class="hub-badge badge-teal">1V1 · AI</span>
+              </div>
+              <h2 class="hub-game-title">CỜ VUA</h2>
+              <p class="hub-game-desc">
+                Cờ vua chuẩn luật quốc tế FIDE (nhập thành, bắt tốt qua đường, phong cấp) — đấu 1v1 tính giờ hoặc luyện với AI.
+              </p>
+              <div class="hub-game-meta">
+                <span>Chiến tích: <strong class="text-teal" id="hub-chess-record">0T · 0H · 0B</strong></span>
+                <span>Tỉ lệ thắng: <strong id="hub-chess-winrate">—</strong></span>
+              </div>
+              <button type="button" class="btn-primary btn-full hub-play-btn" id="btn-open-chess">
+                <span>CHƠI CỜ VUA</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+
           <!-- Game Card: Cờ Caro 1v1 -->
           <article class="card hub-game-card hub-game-caro">
             <div class="hub-card-visual visual-caro" aria-hidden="true">
@@ -277,16 +308,6 @@
               </button>
             </div>
           </article>
-        </div>
-
-        <!-- Coming soon teaser -->
-        <div class="card hub-coming-soon">
-          <div class="hub-coming-icon" aria-hidden="true">+</div>
-          <div>
-            <div class="kicker">// SẮP RA MẮT TRÊN DRAKENGAME</div>
-            <h3 class="hub-coming-title">Thêm nhiều trò chơi mới đang được phát triển</h3>
-            <p class="hub-coming-desc">Toàn bộ tài khoản, hồ sơ và bạn bè của bạn sẽ dùng chung cho mọi trò chơi trên DrakenGame.</p>
-          </div>
         </div>
       </div>
 
@@ -929,6 +950,289 @@
             </div>
             <form id="caro-chat-form" class="caro-chat-form" autocomplete="off">
               <input type="text" id="caro-chat-input" maxlength="140" placeholder="Nhắn tin..." autocomplete="off" />
+              <button type="submit" class="btn-chat-send">Gửi</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 1.95: GAME CỜ VUA SCREEN ===================== -->
+  <section id="screen-chess" class="screen">
+    <div class="caro-header">
+      <div>
+        <div class="kicker">// DRAKENGAME · CỜ VUA CHUẨN FIDE</div>
+        <h1 class="page-heading-lg">CỜ VUA</h1>
+        <p class="page-sub">Đấu 1v1 trực tuyến có đồng hồ tính giờ, tạo phòng cùng bạn bè hoặc luyện tập với máy AI.</p>
+      </div>
+
+      <div class="caro-header-stats">
+        <div class="caro-stat-pill">
+          <span>Chiến tích Cờ Vua</span>
+          <strong class="text-teal" id="chess-my-record">0T · 0H · 0B</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 1: Lobby -->
+    <div id="chess-view-lobby" class="chess-lobby-grid">
+      <div class="card caro-match-card">
+        <div>
+          <div class="eyebrow-orange">XẾP TRẬN NGẪU NHIÊN · 1 VS 1</div>
+          <h2>TÌM TRẬN CỜ VUA</h2>
+          <p>Chọn thời gian thi đấu mỗi bên rồi bấm Tìm trận để ghép với kỳ thủ trực tuyến cùng mức thời gian.</p>
+        </div>
+
+        <div>
+          <div class="g2048-room-mode-label" style="margin-bottom:8px;">Thời gian mỗi bên:</div>
+          <div class="chess-time-picker" id="chess-time-picker">
+            <button type="button" class="chess-chip" data-chess-mins="3">⚡ 3 phút</button>
+            <button type="button" class="chess-chip" data-chess-mins="5">⚡ 5 phút</button>
+            <button type="button" class="chess-chip active" data-chess-mins="10">⏱️ 10 phút</button>
+            <button type="button" class="chess-chip" data-chess-mins="15">⏱️ 15 phút</button>
+          </div>
+        </div>
+
+        <div class="g2048-solo-actions">
+          <button type="button" class="btn-primary btn-find-match" id="chess-btn-queue">
+            <span>TÌM TRẬN NGAY</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="btn-outline-teal g2048-btn" id="chess-btn-create">
+            <span>Tạo phòng riêng</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="chess-lobby-right">
+        <div class="card caro-room-panel-card">
+          <div>
+            <div class="kicker">// VÀO PHÒNG BẠN BÈ</div>
+            <h2>NHẬP MÃ PHÒNG</h2>
+            <p>Nhập mã 5 ký tự từ bạn bè để vào ngay bàn Cờ Vua riêng.</p>
+          </div>
+          <form id="chess-join-form" class="caro-join-row">
+            <input type="text" id="chess-code-input" placeholder="MÃ PHÒNG" maxlength="5" autocomplete="off" />
+            <button type="submit" class="btn-primary g2048-btn" id="chess-btn-join">Vào phòng</button>
+          </form>
+        </div>
+
+        <div class="card chess-ai-card">
+          <div class="kicker">// LUYỆN TẬP VỚI MÁY</div>
+          <h3>CHƠI VỚI AI</h3>
+          <div class="chess-ai-controls">
+            <div class="chess-time-picker" id="chess-ai-diff-picker">
+              <button type="button" class="chess-chip is-teal" data-ai-diff="easy">Dễ</button>
+              <button type="button" class="chess-chip is-teal active" data-ai-diff="medium">Trung bình</button>
+              <button type="button" class="chess-chip is-teal" data-ai-diff="hard">Khó</button>
+            </div>
+            <div class="chess-time-picker" id="chess-ai-color-picker">
+              <button type="button" class="chess-chip active" data-ai-color="w">Quân Trắng</button>
+              <button type="button" class="chess-chip" data-ai-color="b">Quân Đen</button>
+            </div>
+          </div>
+          <button type="button" class="btn-outline-teal btn-full g2048-btn" id="chess-btn-play-ai">
+            <span>Bắt đầu đấu với AI</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 2: Searching -->
+    <div id="chess-view-searching" class="card caro-searching-card" hidden>
+      <div class="eyebrow-row searching-eyebrow">
+        <span class="live-dot"></span>
+        <span id="chess-queue-label">ĐANG TÌM ĐỐI THỦ CỜ VUA · 10 PHÚT</span>
+      </div>
+      <h2 class="searching-title">ĐANG GHÉP TRẬN CỜ VUA...</h2>
+      <p class="searching-sub">Giữ trang này mở. Ván cờ sẽ bắt đầu ngay khi tìm thấy kỳ thủ phù hợp.</p>
+      <div class="searching-controls">
+        <div class="timer-box">
+          <span class="timer-lbl">Thời gian chờ</span>
+          <strong class="timer-val" id="chess-queue-timer">00:00</strong>
+        </div>
+        <button type="button" class="btn-outline btn-cancel-queue" id="chess-btn-cancel-queue">
+          <span aria-hidden="true">×</span>
+          <span>Hủy tìm trận</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- State 3: Private Waiting Room -->
+    <div id="chess-view-room" class="card room-card" hidden>
+      <div class="room-top">
+        <div class="room-top-left">
+          <div class="kicker">// PHÒNG RIÊNG CỜ VUA</div>
+          <h2 class="room-heading" id="chess-room-heading">CHỜ ĐỐI THỦ VÀO PHÒNG</h2>
+          <p class="page-sub" id="chess-room-sub">Gửi mã phòng bên phải cho bạn bè để cùng đấu Cờ Vua.</p>
+        </div>
+
+        <div class="room-code-panel">
+          <div class="room-code-caption">MÃ PHÒNG CỜ VUA</div>
+          <div class="room-code-tiles" id="chess-room-code" title="Bấm để sao chép mã phòng">
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+          </div>
+          <div class="room-code-actions">
+            <button type="button" class="btn-mini-outline" id="chess-btn-copy-code">Sao chép mã</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="g2048-room-mode-bar">
+        <span class="g2048-room-mode-label">Thời gian mỗi bên:</span>
+        <div class="g2048-room-mode-switch" id="chess-room-time-switch">
+          <button type="button" class="g2048-room-mode-btn" data-room-mins="3">3 phút</button>
+          <button type="button" class="g2048-room-mode-btn" data-room-mins="5">5 phút</button>
+          <button type="button" class="g2048-room-mode-btn active" data-room-mins="10">10 phút</button>
+          <button type="button" class="g2048-room-mode-btn" data-room-mins="15">15 phút</button>
+        </div>
+      </div>
+
+      <div class="room-duel">
+        <div class="room-slot slot-self">
+          <span class="slot-role-pill" id="chess-room-self-role">CHỦ PHÒNG · BẠN</span>
+          <div class="avatar-circle avatar-room" id="chess-room-self-avatar">D</div>
+          <div class="slot-name" id="chess-room-self-name">—</div>
+          <div class="slot-stats" id="chess-room-self-stats">0T · 0H · 0B</div>
+          <div class="slot-status">✓ Đã sẵn sàng</div>
+        </div>
+
+        <div class="room-vs-circle" aria-hidden="true">VS</div>
+
+        <div class="room-slot slot-invite-btn g2048-room-wait-slot" id="chess-room-wait-slot">
+          <span class="slot-plus-circle" aria-hidden="true">⏳</span>
+          <span class="slot-invite-title">Đang chờ đối thủ</span>
+          <span class="slot-invite-hint">Gửi mã <strong class="text-orange" id="chess-room-code-inline">-----</strong> cho bạn bè nhập vào mục Cờ Vua</span>
+        </div>
+
+        <div class="room-slot slot-opponent" id="chess-room-opp-card" hidden>
+          <button type="button" class="slot-kick-btn" id="chess-room-kick" title="Mời đối thủ ra khỏi phòng" hidden>×</button>
+          <span class="slot-role-pill opponent" id="chess-room-opp-role">ĐỐI THỦ</span>
+          <div class="avatar-circle avatar-room opponent" id="chess-room-opp-avatar">D</div>
+          <div class="slot-name" id="chess-room-opp-name">—</div>
+          <div class="slot-stats" id="chess-room-opp-stats">0T · 0H · 0B</div>
+          <div class="slot-status">✓ Đã vào phòng</div>
+        </div>
+      </div>
+
+      <div class="room-footer">
+        <div class="room-footer-status">
+          <span id="chess-room-status-text">Cần đủ 2 người chơi để bắt đầu (1/2)</span>
+        </div>
+        <div class="room-footer-btns">
+          <button type="button" class="btn-danger-outline" id="chess-btn-leave-room">Hủy phòng</button>
+          <button type="button" class="btn-start-room" id="chess-btn-start-room" disabled>
+            <span>BẮT ĐẦU VÁN CỜ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 4: Active Chess Match -->
+    <div id="chess-view-match" hidden>
+      <!-- Result Banner (keeps final board visible!) -->
+      <div class="card caro-result-banner" id="chess-result-banner" hidden>
+        <div class="caro-result-copy">
+          <h2 id="chess-result-title">CHIẾN THẮNG!</h2>
+          <p id="chess-result-desc">Chiếu bí!</p>
+          <p class="g2048-rematch-notice" id="chess-rematch-notice" hidden></p>
+        </div>
+        <div class="caro-result-actions">
+          <button type="button" class="btn-primary g2048-btn" id="chess-btn-rematch">Tái đấu</button>
+          <button type="button" class="btn-outline g2048-btn" id="chess-btn-back-lobby">Về sảnh Cờ Vua</button>
+        </div>
+      </div>
+
+      <!-- Incoming Draw Offer Bar -->
+      <div class="card chess-draw-bar" id="chess-draw-offer-bar" hidden>
+        <span id="chess-draw-offer-text">Đối thủ đề nghị hòa ván cờ này.</span>
+        <div class="caro-result-actions">
+          <button type="button" class="btn-primary g2048-btn" id="chess-btn-accept-draw">Đồng ý hòa</button>
+          <button type="button" class="btn-outline g2048-btn" id="chess-btn-decline-draw">Từ chối</button>
+        </div>
+      </div>
+
+      <div class="chess-match-layout">
+        <div class="chess-board-column">
+          <!-- Top Player (Opponent) -->
+          <div class="chess-player-strip" id="chess-strip-top">
+            <div class="chess-player-left">
+              <span class="avatar-circle avatar-sm opponent" id="chess-top-avatar">D</span>
+              <div class="chess-player-meta">
+                <div class="chess-player-name-row">
+                  <span class="chess-player-name" id="chess-top-name">Đối thủ</span>
+                  <span class="chess-color-tag is-black" id="chess-top-color">ĐEN</span>
+                </div>
+                <div class="chess-captured-row" id="chess-top-captured"></div>
+              </div>
+            </div>
+            <div class="chess-clock" id="chess-top-clock">10:00</div>
+          </div>
+
+          <!-- 8x8 Chess.com-style Board -->
+          <div class="chess-board-shell">
+            <div class="chess-board" id="chess-board" aria-label="Bàn cờ vua 8x8"></div>
+
+            <!-- Pawn Promotion Picker -->
+            <div class="chess-promo-overlay" id="chess-promo-overlay" hidden>
+              <div class="chess-promo-title">CHỌN QUÂN PHONG CẤP</div>
+              <div class="chess-promo-choices" id="chess-promo-choices"></div>
+              <button type="button" class="btn-outline g2048-btn" id="chess-promo-cancel">Hủy</button>
+            </div>
+          </div>
+
+          <!-- Bottom Player (Self) -->
+          <div class="chess-player-strip" id="chess-strip-bottom">
+            <div class="chess-player-left">
+              <span class="avatar-circle avatar-sm" id="chess-bottom-avatar">D</span>
+              <div class="chess-player-meta">
+                <div class="chess-player-name-row">
+                  <span class="chess-player-name" id="chess-bottom-name">Bạn</span>
+                  <span class="chess-color-tag" id="chess-bottom-color">TRẮNG</span>
+                </div>
+                <div class="chess-captured-row" id="chess-bottom-captured"></div>
+              </div>
+            </div>
+            <div class="chess-clock" id="chess-bottom-clock">10:00</div>
+          </div>
+        </div>
+
+        <aside class="chess-side">
+          <div class="card chess-actions-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm" id="chess-turn-status">Lượt quân Trắng</h3>
+              <span class="g2048-goal-pill" id="chess-series-pill">0 — 0</span>
+            </div>
+            <div class="chess-action-btns">
+              <button type="button" class="btn-outline g2048-btn" id="chess-btn-flip">⇅ Lật bàn</button>
+              <button type="button" class="btn-outline g2048-btn" id="chess-btn-offer-draw">½ Cầu hòa</button>
+              <button type="button" class="btn-surrender g2048-btn" id="chess-btn-resign">Đầu hàng</button>
+            </div>
+          </div>
+
+          <div class="card chess-moves-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm">Biên bản nước đi</h3>
+              <span class="board-card-meta" id="chess-move-count">0 nước</span>
+            </div>
+            <div class="chess-moves-list" id="chess-moves-list">
+              <p class="caro-chat-empty">Chưa có nước đi nào.</p>
+            </div>
+          </div>
+
+          <div class="card caro-chat-card" id="chess-chat-card">
+            <h3 class="card-title-sm">Trò chuyện</h3>
+            <div class="caro-chat-messages" id="chess-chat-messages">
+              <p class="caro-chat-empty">Gửi lời chào tới đối thủ của bạn!</p>
+            </div>
+            <form id="chess-chat-form" class="caro-chat-form" autocomplete="off">
+              <input type="text" id="chess-chat-input" maxlength="140" placeholder="Nhắn tin..." autocomplete="off" />
               <button type="submit" class="btn-chat-send">Gửi</button>
             </form>
           </div>
@@ -1716,6 +2020,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="game2048.js"></script>
 <script src="caro.js"></script>
+<script src="chess.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -77,6 +77,9 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         best2048Tile: user.best_2048_tile || 0,
         caroWins: user.caro_wins || 0,
         caroLosses: user.caro_losses || 0,
+        chessWins: user.chess_wins || 0,
+        chessLosses: user.chess_losses || 0,
+        chessDraws: user.chess_draws || 0,
       });
     } catch (err) {
       if (err && (err.code === 'USER_EXISTS' || err.code === '23505')) {
@@ -124,6 +127,9 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         best2048Tile: user.best_2048_tile || 0,
         caroWins: user.caro_wins || 0,
         caroLosses: user.caro_losses || 0,
+        chessWins: user.chess_wins || 0,
+        chessLosses: user.chess_losses || 0,
+        chessDraws: user.chess_draws || 0,
       });
     } catch (err) {
       console.error('[AUTH] Lỗi đăng nhập:', err);
@@ -156,6 +162,9 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         best2048Tile: user.best_2048_tile || 0,
         caroWins: user.caro_wins || 0,
         caroLosses: user.caro_losses || 0,
+        chessWins: user.chess_wins || 0,
+        chessLosses: user.chess_losses || 0,
+        chessDraws: user.chess_draws || 0,
       });
     } catch (err) {
       console.error('[AUTH] Lỗi lấy thông tin tài khoản:', err);

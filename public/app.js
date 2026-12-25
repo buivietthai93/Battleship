@@ -28,6 +28,9 @@
     best2048Tile: 0,
     caroWins: 0,
     caroLosses: 0,
+    chessWins: 0,
+    chessLosses: 0,
+    chessDraws: 0,
     socket: null,
     roomId: null,
     lastMode: 'ai', // 'ai' | 'queue' | 'private'
@@ -106,10 +109,10 @@
 
     matchup.hidden = true;
     userBox.hidden = !state.username;
-    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro';
+    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess';
     logoutBtn.hidden = !showLogout;
     if (navHubBtn) {
-      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-gameover');
+      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess' || screenId === 'screen-gameover');
     }
   }
 
@@ -141,6 +144,13 @@
         window.DrakenCaro.onEnter();
       } else if (prevScreen === 'screen-caro') {
         window.DrakenCaro.onLeave();
+      }
+    }
+    if (window.DrakenChess) {
+      if (id === 'screen-chess') {
+        window.DrakenChess.onEnter();
+      } else if (prevScreen === 'screen-chess') {
+        window.DrakenChess.onLeave();
       }
     }
   }
@@ -563,6 +573,9 @@
     state.best2048Tile = 0;
     state.caroWins = 0;
     state.caroLosses = 0;
+    state.chessWins = 0;
+    state.chessLosses = 0;
+    state.chessDraws = 0;
     state.friends = [];
     state.incomingRequests = [];
     state.outgoingRequests = [];
@@ -588,6 +601,9 @@
     state.best2048Tile = 0;
     state.caroWins = 0;
     state.caroLosses = 0;
+    state.chessWins = 0;
+    state.chessLosses = 0;
+    state.chessDraws = 0;
     state.privateRoom = null;
     state.pendingRoomCode = null;
     state.friends = [];
@@ -615,6 +631,9 @@
     state.best2048Tile = data.best2048Tile || 0;
     state.caroWins = data.caroWins || 0;
     state.caroLosses = data.caroLosses || 0;
+    state.chessWins = data.chessWins || 0;
+    state.chessLosses = data.chessLosses || 0;
+    state.chessDraws = data.chessDraws || 0;
     localStorage.setItem('bs_token', data.token);
     localStorage.setItem('bs_username', data.username);
     updateUserViews();
@@ -640,10 +659,15 @@
     const caroLosses = state.caroLosses || 0;
     const caroTotal = caroWins + caroLosses;
     const caroWinRate = caroTotal > 0 ? `${Math.round((caroWins / caroTotal) * 100)}%` : '—';
+    const chessWins = state.chessWins || 0;
+    const chessLosses = state.chessLosses || 0;
+    const chessDraws = state.chessDraws || 0;
+    const chessTotal = chessWins + chessLosses + chessDraws;
+    const chessWinRate = chessTotal > 0 ? `${Math.round((chessWins / chessTotal) * 100)}%` : '—';
 
     // Topbar user pill
     $('#user-name-display').textContent = name;
-    $('#user-stats-display').textContent = isGuest ? 'Khách' : `${wins + caroWins}T · ${best2048.toLocaleString('vi-VN')}đ`;
+    $('#user-stats-display').textContent = isGuest ? 'Khách' : `${wins + caroWins + chessWins}T · ${best2048.toLocaleString('vi-VN')}đ`;
     renderAvatarElement($('#topbar-avatar'), state.avatar, name);
     const pill = $('#btn-open-avatar');
     pill.title = isGuest ? 'Đăng nhập để đổi tên & ảnh đại diện' : 'Đổi tên & ảnh đại diện';
@@ -652,6 +676,8 @@
     if ($('#hub-username')) $('#hub-username').textContent = name;
     if ($('#hub-profile-name')) $('#hub-profile-name').textContent = name;
     if ($('#hub-profile-avatar')) renderAvatarElement($('#hub-profile-avatar'), state.avatar, name);
+    if ($('#hub-chess-record')) $('#hub-chess-record').textContent = `${chessWins}T · ${chessDraws}H · ${chessLosses}B`;
+    if ($('#hub-chess-winrate')) $('#hub-chess-winrate').textContent = chessWinRate;
     if ($('#hub-caro-record')) $('#hub-caro-record').textContent = `${caroWins}T · ${caroLosses}B`;
     if ($('#hub-caro-winrate')) $('#hub-caro-winrate').textContent = caroWinRate;
     if ($('#hub-2048-best')) $('#hub-2048-best').textContent = best2048.toLocaleString('vi-VN');
@@ -708,9 +734,13 @@
       state.best2048Tile = Math.max(state.best2048Tile || 0, data.best2048Tile || 0);
       state.caroWins = data.caroWins || 0;
       state.caroLosses = data.caroLosses || 0;
+      state.chessWins = data.chessWins || 0;
+      state.chessLosses = data.chessLosses || 0;
+      state.chessDraws = data.chessDraws || 0;
       updateUserViews();
       if (window.Draken2048) window.Draken2048.syncAccount();
       if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
+      if (window.DrakenChess) window.DrakenChess.updateMyRecordHeader();
     } catch {}
   }
 
@@ -981,7 +1011,8 @@
       state.activeScreen === 'screen-searching' ||
       state.activeScreen === 'screen-room' ||
       (state.activeScreen === 'screen-2048' && window.Draken2048 && window.Draken2048.isInActiveSoloMatch()) ||
-      (state.activeScreen === 'screen-caro' && window.DrakenCaro && window.DrakenCaro.isInActiveMatch())
+      (state.activeScreen === 'screen-caro' && window.DrakenCaro && window.DrakenCaro.isInActiveMatch()) ||
+      (state.activeScreen === 'screen-chess' && window.DrakenChess && window.DrakenChess.isInActiveMatch())
     ) {
       toast('Hãy kết thúc hoặc rời phòng/trận đấu hiện tại trước khi quay về kho game.');
       return;
@@ -992,6 +1023,11 @@
 
   if ($('#btn-brand-home')) $('#btn-brand-home').addEventListener('click', navigateToHub);
   if ($('#btn-nav-hub')) $('#btn-nav-hub').addEventListener('click', navigateToHub);
+  if ($('#btn-open-chess')) {
+    $('#btn-open-chess').addEventListener('click', () => {
+      showScreen('screen-chess');
+    });
+  }
   if ($('#btn-open-caro')) {
     $('#btn-open-caro').addEventListener('click', () => {
       showScreen('screen-caro');
@@ -1685,8 +1721,9 @@
     const s = state.socket;
     if (window.Draken2048) window.Draken2048.bindSocket(s);
     if (window.DrakenCaro) window.DrakenCaro.bindSocket(s);
+    if (window.DrakenChess) window.DrakenChess.bindSocket(s);
 
-    s.on('welcome', ({ id, username, avatar, wins, losses, best2048, best2048Tile, caroWins, caroLosses, isGuest }) => {
+    s.on('welcome', ({ id, username, avatar, wins, losses, best2048, best2048Tile, caroWins, caroLosses, chessWins, chessLosses, chessDraws, isGuest }) => {
       state.userId = id || null;
       state.isGuest = Boolean(isGuest);
       if (isGuest) {
@@ -1704,10 +1741,14 @@
         state.best2048Tile = Math.max(state.best2048Tile || 0, best2048Tile || 0);
         state.caroWins = caroWins || 0;
         state.caroLosses = caroLosses || 0;
+        state.chessWins = chessWins || 0;
+        state.chessLosses = chessLosses || 0;
+        state.chessDraws = chessDraws || 0;
       }
       updateUserViews();
       if (window.Draken2048) window.Draken2048.syncAccount();
       if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
+      if (window.DrakenChess) window.DrakenChess.updateMyRecordHeader();
       syncFriendsCardVisibility();
       if (!isGuest) fetchFriends();
 
@@ -3131,6 +3172,27 @@
     });
   }
 
+  if (window.DrakenChess) {
+    window.DrakenChess.init({
+      toast,
+      renderAvatarElement,
+      getSocket: () => state.socket,
+      getAccount: () => ({
+        username: state.username,
+        isGuest: state.isGuest || !state.token,
+        chessWins: state.chessWins || 0,
+        chessLosses: state.chessLosses || 0,
+        chessDraws: state.chessDraws || 0,
+      }),
+      onStatsUpdated: ({ chessWins, chessLosses, chessDraws }) => {
+        if (typeof chessWins === 'number') state.chessWins = chessWins;
+        if (typeof chessLosses === 'number') state.chessLosses = chessLosses;
+        if (typeof chessDraws === 'number') state.chessDraws = chessDraws;
+        updateUserViews();
+      },
+    });
+  }
+
   function consumeOAuthHash() {
     const rawHash = (window.location.hash || '').replace(/^#/, '');
     if (!rawHash || (!rawHash.includes('oauth_token=') && !rawHash.includes('oauth_error='))) {
@@ -3185,10 +3247,14 @@
           state.best2048Tile = data.best2048Tile || 0;
           state.caroWins = data.caroWins || 0;
           state.caroLosses = data.caroLosses || 0;
+          state.chessWins = data.chessWins || 0;
+          state.chessLosses = data.chessLosses || 0;
+          state.chessDraws = data.chessDraws || 0;
           localStorage.setItem('bs_username', data.username);
           updateUserViews();
           if (window.Draken2048) window.Draken2048.syncAccount();
           if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
+          if (window.DrakenChess) window.DrakenChess.updateMyRecordHeader();
           syncFriendsCardVisibility();
           fetchFriends();
           connectSocket();

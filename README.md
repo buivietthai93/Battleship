@@ -16,7 +16,9 @@ Cổng trò chơi web thời gian thực với hệ thống tài khoản dùng c
    - Chỉ đấu Solo 1v1 trực tuyến trên bàn cờ 15×15 (tạo phòng riêng bằng mã 5 ký tự hoặc tìm trận ngẫu nhiên).
    - Xếp đủ 5 quân liên tiếp (ngang, dọc, chéo) để thắng, 30 giây/lượt, trò chuyện trong trận, lưu chiến tích thắng/thua và tái đấu đổi lượt đi trước.
 
-*(Dễ dàng mở rộng thêm các trò chơi mới vào kho game DrakenGame.)*
+4. **Cờ Vua (1v1 & AI)**
+   - Chuẩn luật quốc tế FIDE: nhập thành (ngắn/dài), bắt tốt qua đường (en passant), phong cấp chọn quân, chiếu bí, hòa hết nước đi, hòa lặp thế cờ 3 lần, hòa không đủ lực lượng.
+   - Đấu 1v1 trực tuyến (tìm trận hoặc tạo phòng riêng, tùy chọn đồng hồ 3 / 5 / 10 / 15 phút), đề nghị hòa, đầu hàng, tái đấu đổi quân, trò chuyện, hoặc luyện tập với AI (3 độ khó).
 
 ## Công nghệ sử dụng
 

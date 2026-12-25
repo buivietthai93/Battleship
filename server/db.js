@@ -103,6 +103,9 @@ async function init() {
         best_2048_tile INTEGER NOT NULL DEFAULT 0,
         caro_wins INTEGER NOT NULL DEFAULT 0,
         caro_losses INTEGER NOT NULL DEFAULT 0,
+        chess_wins INTEGER NOT NULL DEFAULT 0,
+        chess_losses INTEGER NOT NULL DEFAULT 0,
+        chess_draws INTEGER NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
@@ -113,6 +116,9 @@ async function init() {
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS best_2048_tile INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS caro_wins INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS caro_losses INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_wins INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_losses INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_draws INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
       ON users(google_id) WHERE google_id IS NOT NULL
@@ -153,7 +159,7 @@ async function healthCheck() {
 // ---- Users ----
 
 const USER_SELECT_COLS =
-  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, caro_wins, caro_losses, created_at';
+  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, caro_wins, caro_losses, chess_wins, chess_losses, chess_draws, created_at';
 
 function normalizeUserRecord(u) {
   if (!u) return null;
@@ -166,6 +172,9 @@ function normalizeUserRecord(u) {
     best_2048_tile: Number(u.best_2048_tile) || 0,
     caro_wins: Number(u.caro_wins) || 0,
     caro_losses: Number(u.caro_losses) || 0,
+    chess_wins: Number(u.chess_wins) || 0,
+    chess_losses: Number(u.chess_losses) || 0,
+    chess_draws: Number(u.chess_draws) || 0,
   };
 }
 
@@ -279,6 +288,9 @@ async function createUser(username, passwordHash) {
     best_2048_tile: 0,
     caro_wins: 0,
     caro_losses: 0,
+    chess_wins: 0,
+    chess_losses: 0,
+    chess_draws: 0,
     created_at: new Date().toISOString(),
   };
   data.users.push(user);
@@ -379,6 +391,9 @@ async function findOrCreateOAuthUser({
     best_2048_tile: 0,
     caro_wins: 0,
     caro_losses: 0,
+    chess_wins: 0,
+    chess_losses: 0,
+    chess_draws: 0,
     created_at: new Date().toISOString(),
   };
   data.users.push(user);
@@ -560,6 +575,51 @@ async function incrementCaroLosses(id) {
   const user = data.users.find((u) => u.id === numericId);
   if (user) {
     user.caro_losses = (Number(user.caro_losses) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function incrementChessWins(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (usePostgres) {
+    await pool.query('UPDATE users SET chess_wins = COALESCE(chess_wins, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.chess_wins = (Number(user.chess_wins) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function incrementChessLosses(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (usePostgres) {
+    await pool.query('UPDATE users SET chess_losses = COALESCE(chess_losses, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.chess_losses = (Number(user.chess_losses) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function incrementChessDraws(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (usePostgres) {
+    await pool.query('UPDATE users SET chess_draws = COALESCE(chess_draws, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.chess_draws = (Number(user.chess_draws) || 0) + 1;
     saveJson(data);
   }
 }
@@ -942,6 +1002,9 @@ module.exports = {
   incrementLosses,
   incrementCaroWins,
   incrementCaroLosses,
+  incrementChessWins,
+  incrementChessLosses,
+  incrementChessDraws,
   update2048Best,
   get2048Leaderboard,
   getFriendshipBetween,
