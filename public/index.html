@@ -192,12 +192,12 @@
             </div>
             <div class="hub-card-body">
               <div class="hub-card-tags">
-                <span class="hub-badge badge-new">MỚI</span>
-                <span class="hub-badge">TRÍ TUỆ · 4 MỨC</span>
+                <span class="hub-badge badge-new">SOLO 1V1</span>
+                <span class="hub-badge">4 MỨC · TỐI ĐA 3 LỖI</span>
               </div>
               <h2 class="hub-game-title">SUDOKU</h2>
               <p class="hub-game-desc">
-                Sudoku 9×9 cổ điển chuẩn suy luận logic (không cần đoán), 4 cấp độ từ Dễ đến Chuyên gia kèm gợi ý giải thích 3 nấc.
+                Sudoku 9×9 cổ điển chuẩn logic — Tự chơi có gợi ý 3 nấc hoặc Solo 1v1 giải cùng 1 đề (không gợi ý, sai lượt 4 thua).
               </p>
               <div class="hub-game-meta">
                 <span>Đã giải: <strong class="text-orange" id="hub-sudoku-solved">0</strong></span>
@@ -390,10 +390,20 @@
       <div>
         <div class="kicker">// DRAKENGAME · SUDOKU 9×9 CỔ ĐIỂN</div>
         <h1 class="page-heading-lg">SUDOKU</h1>
-        <p class="page-sub">Điền số 1–9 sao cho mỗi hàng, mỗi cột và mỗi khối 3×3 không trùng nhau. Mọi đề đều giải được hoàn toàn bằng suy luận logic.</p>
+        <p class="page-sub" id="sdk-page-sub">Điền số 1–9 chuẩn suy luận logic. Tối đa <strong>3 lượt sai</strong> (sai lượt thứ 4 là thua) — hỗ trợ Tự chơi và Solo 1v1 cùng 1 đề.</p>
       </div>
 
       <div class="sdk-header-right">
+        <div class="g2048-mode-tabs" role="tablist" aria-label="Chế độ chơi Sudoku">
+          <button type="button" class="g2048-mode-tab sdk-mode-tab active" id="sdk-tab-classic" data-sdk-mode="classic" role="tab" aria-selected="true">
+            Tự chơi
+          </button>
+          <button type="button" class="g2048-mode-tab sdk-mode-tab" id="sdk-tab-solo" data-sdk-mode="solo" role="tab" aria-selected="false">
+            <span>Solo 1 vs 1</span>
+            <span class="g2048-tab-pill">1V1</span>
+          </button>
+        </div>
+
         <div class="sdk-level-tabs" id="sdk-level-tabs" role="tablist" aria-label="Chọn độ khó Sudoku">
           <button type="button" class="sdk-level-tab active" data-level="1" role="tab">Dễ</button>
           <button type="button" class="sdk-level-tab" data-level="2" role="tab">Trung bình</button>
@@ -403,13 +413,201 @@
       </div>
     </div>
 
-    <div class="sdk-layout">
+    <!-- ===== SOLO 1V1 LOBBY / WAITING ROOM / QUEUE ===== -->
+    <div id="sdk-solo-panel" class="g2048-solo-panel" hidden>
+      <!-- State A: Create / Join / Quick Match -->
+      <div id="sdk-solo-lobby" class="g2048-solo-lobby-grid">
+        <div class="card g2048-solo-card">
+          <div class="kicker">// TẠO PHÒNG HOẶC GHÉP TRẬN</div>
+          <h2 class="g2048-solo-title">SOLO SUDOKU 1 VS 1</h2>
+          <p class="page-sub">Hai người chơi giải <strong>cùng 1 đề Sudoku</strong>. <strong>Không có gợi ý</strong>. Tối đa <strong>3 lượt sai</strong> — sai lượt thứ 4 sẽ thua ngay lập tức!</p>
+
+          <div class="sdk-solo-level-picker" id="sdk-solo-level-picker">
+            <button type="button" class="sdk-solo-lvl-card active" data-solo-level="1">
+              <strong>Dễ</strong>
+              <span>Naked / Hidden Single</span>
+            </button>
+            <button type="button" class="sdk-solo-lvl-card" data-solo-level="2">
+              <strong>Trung bình</strong>
+              <span>Locked · Pairs</span>
+            </button>
+            <button type="button" class="sdk-solo-lvl-card" data-solo-level="3">
+              <strong>Khó</strong>
+              <span>Triples · X/XY-Wing</span>
+            </button>
+            <button type="button" class="sdk-solo-lvl-card" data-solo-level="4">
+              <strong>Chuyên gia</strong>
+              <span>Swordfish · Colouring</span>
+            </button>
+          </div>
+
+          <div class="g2048-solo-actions">
+            <button type="button" class="btn-primary g2048-btn" id="sdk-solo-create">
+              <span>Tạo phòng riêng</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn-outline-teal g2048-btn" id="sdk-solo-queue">
+              <span>Tìm trận ngẫu nhiên</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card g2048-solo-card g2048-solo-join-card">
+          <div class="kicker">// VÀO PHÒNG BẠN BÈ</div>
+          <h2 class="g2048-solo-title">NHẬP MÃ PHÒNG</h2>
+          <p class="page-sub">Nhập mã 5 ký tự từ bạn bè để vào ngay phòng Solo Sudoku cùng giải 1 đề.</p>
+
+          <form id="sdk-solo-join-form" class="g2048-join-form">
+            <input
+              type="text"
+              id="sdk-solo-code-input"
+              placeholder="MÃ PHÒNG (VD: K7M2P)"
+              maxlength="5"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-primary btn-full g2048-btn" id="sdk-solo-join">
+              <span>VÀO PHÒNG SOLO</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- State B: Private Solo Waiting Room -->
+      <div id="sdk-solo-room" class="card room-card g2048-solo-room-card" hidden>
+        <div class="room-top">
+          <div class="room-top-left">
+            <div class="kicker">// PHÒNG SOLO SUDOKU</div>
+            <h2 class="room-heading" id="sdk-room-heading">CHỜ ĐỐI THỦ VÀO PHÒNG</h2>
+            <p class="page-sub" id="sdk-room-sub">Gửi mã phòng bên phải cho bạn bè để cùng thi đấu Sudoku trên cùng 1 đề.</p>
+          </div>
+
+          <div class="room-code-panel">
+            <div class="room-code-caption">MÃ PHÒNG SOLO SUDOKU</div>
+            <div class="room-code-tiles" id="sdk-solo-room-code" title="Bấm để sao chép mã phòng">
+              <span class="code-tile">-</span>
+              <span class="code-tile">-</span>
+              <span class="code-tile">-</span>
+              <span class="code-tile">-</span>
+              <span class="code-tile">-</span>
+            </div>
+            <div class="room-code-actions">
+              <button type="button" class="btn-mini-outline" id="sdk-solo-copy-code">Sao chép mã</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="g2048-room-mode-bar">
+          <span class="g2048-room-mode-label">Độ khó đề chung:</span>
+          <div class="g2048-room-mode-switch" id="sdk-room-level-switch">
+            <button type="button" class="g2048-room-mode-btn active" data-room-level="1">Dễ</button>
+            <button type="button" class="g2048-room-mode-btn" data-room-level="2">Trung bình</button>
+            <button type="button" class="g2048-room-mode-btn" data-room-level="3">Khó</button>
+            <button type="button" class="g2048-room-mode-btn" data-room-level="4">Chuyên gia</button>
+          </div>
+        </div>
+
+        <div class="room-duel">
+          <div class="room-slot slot-self">
+            <span class="slot-role-pill" id="sdk-room-self-role">CHỦ PHÒNG · BẠN</span>
+            <div class="avatar-circle avatar-room" id="sdk-room-self-avatar">D</div>
+            <div class="slot-name" id="sdk-room-self-name">—</div>
+            <div class="slot-status">✓ Đã sẵn sàng</div>
+          </div>
+
+          <div class="room-vs-circle" aria-hidden="true">VS</div>
+
+          <div class="room-slot slot-invite-btn g2048-room-wait-slot" id="sdk-room-wait-slot">
+            <span class="slot-plus-circle" aria-hidden="true">⏳</span>
+            <span class="slot-invite-title">Đang chờ đối thủ</span>
+            <span class="slot-invite-hint">Gửi mã <strong class="text-orange" id="sdk-room-code-inline">-----</strong> cho bạn bè nhập vào mục Solo 1v1</span>
+          </div>
+
+          <div class="room-slot slot-opponent" id="sdk-room-opp-card" hidden>
+            <button type="button" class="slot-kick-btn" id="sdk-room-kick" title="Mời đối thủ ra khỏi phòng" hidden>×</button>
+            <span class="slot-role-pill opponent" id="sdk-room-opp-role">ĐỐI THỦ</span>
+            <div class="avatar-circle avatar-room opponent" id="sdk-room-opp-avatar">D</div>
+            <div class="slot-name" id="sdk-room-opp-name">—</div>
+            <div class="slot-status">✓ Đã vào phòng</div>
+          </div>
+        </div>
+
+        <div class="room-footer">
+          <div class="room-footer-status">
+            <span id="sdk-room-status-text">Cần đủ 2 người chơi để bắt đầu (1/2)</span>
+          </div>
+          <div class="room-footer-btns">
+            <button type="button" class="btn-danger-outline" id="sdk-solo-leave-room">Hủy phòng</button>
+            <button type="button" class="btn-start-room" id="sdk-solo-start-room" disabled>
+              <span>BẮT ĐẦU TRẬN ĐẤU</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- State C: Searching Queue -->
+      <div id="sdk-solo-searching" class="card g2048-solo-searching" hidden>
+        <div class="eyebrow-row searching-eyebrow">
+          <span class="live-dot"></span>
+          <span id="sdk-queue-level-label">ĐANG TÌM ĐỐI THỦ · SUDOKU DỄ</span>
+        </div>
+        <h2 class="searching-title">ĐANG GHÉP TRẬN SOLO SUDOKU...</h2>
+        <p class="searching-sub">Giữ trang này mở. Hai người chơi sẽ nhận cùng một đề ngay khi ghép trận.</p>
+        <div class="searching-controls">
+          <div class="timer-box">
+            <span class="timer-lbl">Thời gian chờ</span>
+            <strong class="timer-val" id="sdk-solo-queue-timer">00:00</strong>
+          </div>
+          <button type="button" class="btn-outline btn-cancel-queue" id="sdk-solo-cancel-queue">
+            <span aria-hidden="true">×</span>
+            <span>Hủy tìm trận</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SOLO ACTIVE MATCH HUD ===== -->
+    <div id="sdk-solo-hud" class="card g2048-solo-hud sdk-solo-hud" hidden>
+      <div class="g2048-hud-player is-self">
+        <span class="avatar-circle avatar-sm" id="sdk-hud-self-avatar">D</span>
+        <div class="g2048-hud-meta">
+          <span class="g2048-hud-name" id="sdk-hud-self-name">Bạn</span>
+          <div class="g2048-hud-nums">
+            <strong class="text-teal" id="sdk-hud-self-progress">0/0</strong>
+            <span class="sdk-hud-err-pill" id="sdk-hud-self-mistakes">Lỗi 0/3</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="g2048-hud-center">
+        <span class="g2048-hud-mode" id="sdk-hud-mode">SOLO · DỄ · KHÔNG GỢI Ý</span>
+        <strong class="g2048-hud-timer" id="sdk-solo-timer">00:00</strong>
+      </div>
+
+      <div class="g2048-hud-player is-opp">
+        <div class="g2048-hud-meta align-right">
+          <span class="g2048-hud-name" id="sdk-hud-opp-name">Đối thủ</span>
+          <div class="g2048-hud-nums">
+            <span class="sdk-hud-err-pill" id="sdk-hud-opp-mistakes">Lỗi 0/3</span>
+            <strong class="text-orange" id="sdk-hud-opp-progress">0/0</strong>
+          </div>
+        </div>
+        <span class="avatar-circle avatar-sm opponent" id="sdk-hud-opp-avatar">D</span>
+      </div>
+    </div>
+
+    <!-- ===== SHARED GAME ARENA (CLASSIC & SOLO MATCH) ===== -->
+    <div class="sdk-layout" id="sdk-arena">
       <div class="sdk-main">
         <div class="sdk-topbar-strip">
           <div class="sdk-timer-group">
             <div class="sdk-timer-pill" id="sdk-timer-pill" title="Thời gian tính cả lúc tạm dừng">
               <span aria-hidden="true">⏱</span>
               <span id="sdk-timer">00:00</span>
+            </div>
+            <div class="sdk-mistakes-pill" id="sdk-mistakes-pill" title="Tối đa 3 lượt sai — sai lượt thứ 4 là thua">
+              <span aria-hidden="true">✕</span>
+              <span id="sdk-mistakes-text">Lỗi: 0/3</span>
             </div>
             <span class="sdk-hint-status-badge" id="sdk-hint-badge" hidden>Đã dùng gợi ý · Không xếp hạng</span>
           </div>
@@ -425,7 +623,7 @@
 
         <div class="sdk-status-banner" id="sdk-board-status" role="status" aria-live="polite" hidden></div>
 
-        <!-- 3-Tier Hint Panel (placed right above board so explanation & highlights are visible together) -->
+        <!-- 3-Tier Hint Panel (Classic only; never shown in Solo 1v1) -->
         <div class="card sdk-hint-panel" id="sdk-hint-panel" hidden>
           <div class="sdk-hint-head">
             <span class="sdk-hint-title">💡 Gợi ý suy luận</span>
@@ -446,7 +644,14 @@
           <div class="sdk-board-stage">
             <div class="sdk-board" id="sdk-board" role="grid" aria-label="Bàn cờ Sudoku 9×9"></div>
 
-            <!-- Pause Overlay (covers board completely) -->
+            <!-- Solo Countdown Overlay -->
+            <div class="sdk-overlay" id="sdk-overlay-countdown" hidden>
+              <div class="sdk-overlay-badge" id="sdk-countdown-mode">SOLO SUDOKU 1V1</div>
+              <div class="g2048-countdown-num" id="sdk-countdown-num">3</div>
+              <p class="sdk-overlay-desc">Cùng 1 đề · Không gợi ý · Sai lượt thứ 4 là thua!</p>
+            </div>
+
+            <!-- Pause Overlay (Classic only) -->
             <div class="sdk-overlay" id="sdk-overlay-pause" hidden>
               <div class="sdk-overlay-badge">ĐANG TẠM DỪNG</div>
               <h2 class="sdk-overlay-title">BÀN CỜ ĐÃ ĐƯỢC CHE</h2>
@@ -461,7 +666,7 @@
               <p class="sdk-overlay-desc">Đang chuẩn bị đề Sudoku...</p>
             </div>
 
-            <!-- Victory Overlay -->
+            <!-- Classic Victory Overlay -->
             <div class="sdk-overlay" id="sdk-overlay-win" hidden>
               <div class="sdk-overlay-badge">★ HOÀN THÀNH ★</div>
               <h2 class="sdk-overlay-title">CHIẾN THẮNG!</h2>
@@ -478,10 +683,46 @@
               <p class="sdk-overlay-desc" id="sdk-win-rank-note"></p>
               <button type="button" class="btn-primary" id="sdk-btn-win-new">Chơi ván mới</button>
             </div>
+
+            <!-- Classic Defeat Overlay (4th mistake) -->
+            <div class="sdk-overlay" id="sdk-overlay-lose" hidden>
+              <div class="sdk-overlay-badge is-lose">HẾT LƯỢT SAI</div>
+              <h2 class="sdk-overlay-title">THUA CUỘC!</h2>
+              <p class="sdk-overlay-desc" id="sdk-lose-desc">Bạn đã sai lượt thứ 4 (vượt quá giới hạn 3 lượt sai). Hãy thử lại với một đề mới nhé!</p>
+              <button type="button" class="btn-primary" id="sdk-btn-lose-new">Chơi ván mới</button>
+            </div>
+
+            <!-- Solo Match Result Overlay -->
+            <div class="sdk-overlay" id="sdk-overlay-solo-result" hidden>
+              <div class="sdk-overlay-badge" id="sdk-solo-res-badge">KẾT QUẢ SOLO</div>
+              <h2 class="sdk-overlay-title" id="sdk-solo-res-title">CHIẾN THẮNG!</h2>
+              <p class="sdk-overlay-desc" id="sdk-solo-res-reason">Bạn đã giải xong toàn bộ đề trước đối thủ!</p>
+
+              <div class="g2048-solo-res-compare">
+                <div class="g2048-res-col is-self">
+                  <span class="g2048-res-who" id="sdk-res-self-name">Bạn</span>
+                  <strong class="g2048-res-score text-teal" id="sdk-res-self-prog">0/0</strong>
+                  <span class="g2048-res-meta" id="sdk-res-self-meta">Lỗi 0/3</span>
+                </div>
+                <div class="g2048-res-vs">VS</div>
+                <div class="g2048-res-col is-opp">
+                  <span class="g2048-res-who" id="sdk-res-opp-name">Đối thủ</span>
+                  <strong class="g2048-res-score text-orange" id="sdk-res-opp-prog">0/0</strong>
+                  <span class="g2048-res-meta" id="sdk-res-opp-meta">Lỗi 0/3</span>
+                </div>
+              </div>
+
+              <p class="g2048-rematch-notice" id="sdk-solo-rematch-notice" hidden></p>
+
+              <div class="g2048-overlay-actions">
+                <button type="button" class="btn-primary" id="sdk-solo-rematch">Tái đấu</button>
+                <button type="button" class="btn-outline" id="sdk-solo-back">Về sảnh Solo</button>
+              </div>
+            </div>
           </div>
 
           <!-- Controls Bar -->
-          <div class="sdk-actions-bar">
+          <div class="sdk-actions-bar" id="sdk-actions-bar">
             <button type="button" class="sdk-act-btn" id="sdk-btn-undo" title="Hoàn tác (Ctrl+Z)">
               <span class="sdk-act-icon" aria-hidden="true">↶</span>
               <span>Hoàn tác</span>
@@ -525,54 +766,77 @@
 
       <!-- Right Sidebar -->
       <aside class="sdk-side">
-        <div class="card sdk-stats-card">
-          <div class="card-head-row">
-            <h3 class="card-title-sm">Thành tích Sudoku</h3>
-            <span class="sdk-puzzle-code" id="sdk-puzzle-code">—</span>
-          </div>
-          <div class="profile-stats">
-            <div class="profile-stat-box">
-              <span class="stat-val text-orange" id="sdk-stat-total">0</span>
-              <span class="stat-lbl">Đã giải</span>
+        <!-- Solo Live Opponent Progress Sidebar -->
+        <div id="sdk-solo-side" class="g2048-solo-side" hidden>
+          <div class="card g2048-opp-live-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm">Tiến độ đối thủ (Trực tiếp)</h3>
+              <span class="sdk-puzzle-code" id="sdk-solo-puzzle-code">—</span>
             </div>
-            <div class="profile-stat-box">
-              <span class="stat-val text-teal" id="sdk-stat-ranked">0</span>
-              <span class="stat-lbl">Không gợi ý</span>
-            </div>
-            <div class="profile-stat-box">
-              <span class="stat-val" id="sdk-stat-best-cur">—</span>
-              <span class="stat-lbl">Nhanh nhất</span>
-            </div>
-          </div>
-          <p class="profile-note" id="sdk-sync-note">Thành tích được lưu vào tài khoản DrakenGame.</p>
-          <p class="sdk-timer-rule-note">⏱ Thời gian xếp hạng được máy chủ tính liên tục từ lúc bắt đầu (bao gồm cả lúc tạm dừng). Ván có dùng gợi ý vẫn được lưu nhưng không lên bảng xếp hạng.</p>
-        </div>
 
-        <div class="card sdk-lb-card">
-          <div class="card-head-row">
-            <h3 class="card-title-sm">Bảng xếp hạng Sudoku</h3>
-            <button type="button" class="btn-link-sm" id="sdk-btn-refresh-lb">Làm mới</button>
-          </div>
-          <div class="sdk-lb-tabs" id="sdk-lb-tabs">
-            <button type="button" class="sdk-lb-tab active" data-lb-level="1">Dễ</button>
-            <button type="button" class="sdk-lb-tab" data-lb-level="2">T.Bình</button>
-            <button type="button" class="sdk-lb-tab" data-lb-level="3">Khó</button>
-            <button type="button" class="sdk-lb-tab" data-lb-level="4">C.Gia</button>
-          </div>
-          <div class="g2048-lb-list" id="sdk-leaderboard">
-            <p class="g2048-lb-empty">Đang tải bảng xếp hạng...</p>
+            <div class="sdk-opp-mini-grid" id="sdk-opp-mini-grid" aria-label="Tiến độ giải của đối thủ (ẩn số)"></div>
+
+            <div class="g2048-solo-diff" id="sdk-solo-diff">Đang cân bằng tiến độ</div>
+
+            <p class="sdk-timer-rule-note">🚫 Chế độ Solo 1v1 không có gợi ý. Sai tối đa 3 lượt — sai lượt thứ 4 sẽ thua ngay!</p>
+
+            <div class="g2048-solo-match-actions">
+              <button type="button" class="btn-danger-outline btn-full" id="sdk-solo-surrender">Đầu hàng</button>
+            </div>
           </div>
         </div>
 
-        <div class="card sdk-guide-card">
-          <h3 class="card-title-sm">Phím tắt &amp; Cách chơi</h3>
-          <ul class="sdk-shortcuts-list">
-            <li><kbd>1</kbd>–<kbd>9</kbd>: Điền số hoặc thêm/bỏ ghi chú nháp.</li>
-            <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>: Di chuyển giữa các ô.</li>
-            <li><kbd>Backspace</kbd> / <kbd>Delete</kbd>: Xóa ô đang chọn.</li>
-            <li><kbd>N</kbd>: Bật/tắt chế độ ghi chú · <kbd>Ctrl+Z</kbd>: Hoàn tác.</li>
-            <li>Ô báo đỏ kèm dấu <strong>!</strong> khi vi phạm luật trùng hàng, cột hoặc khối 3×3.</li>
-          </ul>
+        <!-- Classic Sidebar -->
+        <div id="sdk-classic-side" class="sdk-classic-side">
+          <div class="card sdk-stats-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm">Thành tích Sudoku</h3>
+              <span class="sdk-puzzle-code" id="sdk-puzzle-code">—</span>
+            </div>
+            <div class="profile-stats">
+              <div class="profile-stat-box">
+                <span class="stat-val text-orange" id="sdk-stat-total">0</span>
+                <span class="stat-lbl">Đã giải</span>
+              </div>
+              <div class="profile-stat-box">
+                <span class="stat-val text-teal" id="sdk-stat-ranked">0</span>
+                <span class="stat-lbl">Không gợi ý</span>
+              </div>
+              <div class="profile-stat-box">
+                <span class="stat-val" id="sdk-stat-best-cur">—</span>
+                <span class="stat-lbl">Nhanh nhất</span>
+              </div>
+            </div>
+            <p class="profile-note" id="sdk-sync-note">Thành tích được lưu vào tài khoản DrakenGame.</p>
+            <p class="sdk-timer-rule-note">⏱ Thời gian xếp hạng tính liên tục từ lúc bắt đầu (kể cả lúc tạm dừng). Tối đa <strong>3 lượt sai</strong> — sai lượt thứ 4 là thua. Ván có dùng gợi ý không lên bảng xếp hạng.</p>
+          </div>
+
+          <div class="card sdk-lb-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm">Bảng xếp hạng Sudoku</h3>
+              <button type="button" class="btn-link-sm" id="sdk-btn-refresh-lb">Làm mới</button>
+            </div>
+            <div class="sdk-lb-tabs" id="sdk-lb-tabs">
+              <button type="button" class="sdk-lb-tab active" data-lb-level="1">Dễ</button>
+              <button type="button" class="sdk-lb-tab" data-lb-level="2">T.Bình</button>
+              <button type="button" class="sdk-lb-tab" data-lb-level="3">Khó</button>
+              <button type="button" class="sdk-lb-tab" data-lb-level="4">C.Gia</button>
+            </div>
+            <div class="g2048-lb-list" id="sdk-leaderboard">
+              <p class="g2048-lb-empty">Đang tải bảng xếp hạng...</p>
+            </div>
+          </div>
+
+          <div class="card sdk-guide-card">
+            <h3 class="card-title-sm">Phím tắt &amp; Cách chơi</h3>
+            <ul class="sdk-shortcuts-list">
+              <li><kbd>1</kbd>–<kbd>9</kbd>: Điền số hoặc thêm/bỏ ghi chú nháp.</li>
+              <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>: Di chuyển giữa các ô.</li>
+              <li><kbd>Backspace</kbd> / <kbd>Delete</kbd>: Xóa ô đang chọn.</li>
+              <li><kbd>N</kbd>: Bật/tắt chế độ ghi chú · <kbd>Ctrl+Z</kbd>: Hoàn tác.</li>
+              <li>Tối đa <strong>3 lượt sai</strong> (sai lượt thứ 4 sẽ thua). Chế độ Solo 1v1 không có gợi ý.</li>
+            </ul>
+          </div>
         </div>
       </aside>
     </div>

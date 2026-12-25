@@ -227,3 +227,72 @@ test('Chế độ khách chơi, xin gợi ý, nộp bài được nhưng không 
   const lb3 = await reqJson('GET', '/api/games/sudoku/leaderboard?level=3');
   assert.equal(lb3.data.leaderboard.length, 0);
 });
+
+test('Chế độ tự chơi: sai tối đa 3 lượt, sai lượt thứ 4 bị thua và khóa nộp bài/gợi ý', async () => {
+  const started = await reqJson('POST', '/api/games/sudoku/start', {
+    body: { level: 1 },
+  });
+  assert.equal(started.status, 200);
+  assert.equal(started.data.mistakes, 0);
+  assert.equal(started.data.maxMistakes, 3);
+
+  const bank = loadPuzzleBank();
+  const entry = bank.byId.get(started.data.puzzleId);
+  const emptyIdx = entry.puzzle.findIndex((v) => v === 0);
+  const wrongDigit = (entry.solution[emptyIdx] % 9) + 1;
+  const rightDigit = entry.solution[emptyIdx];
+
+  // Correct move does not increment mistakes
+  const okMove = await reqJson('POST', '/api/games/sudoku/move', {
+    body: { sessionId: started.data.sessionId, cell: emptyIdx, digit: rightDigit },
+  });
+  assert.equal(okMove.status, 200);
+  assert.equal(okMove.data.correct, true);
+  assert.equal(okMove.data.mistakes, 0);
+  assert.equal(okMove.data.failed, false);
+
+  // Mistakes 1, 2, 3 -> still alive (failed = false)
+  for (let m = 1; m <= 3; m++) {
+    const res = await reqJson('POST', '/api/games/sudoku/move', {
+      body: { sessionId: started.data.sessionId, cell: emptyIdx, digit: wrongDigit },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.correct, false);
+    assert.equal(res.data.mistakes, m);
+    assert.equal(res.data.failed, false, `Lỗi thứ ${m} chưa được thua`);
+  }
+
+  // Mistake 4 -> LOSE immediately (failed = true)
+  const failMove = await reqJson('POST', '/api/games/sudoku/move', {
+    body: { sessionId: started.data.sessionId, cell: emptyIdx, digit: wrongDigit },
+  });
+  assert.equal(failMove.status, 200);
+  assert.equal(failMove.data.correct, false);
+  assert.equal(failMove.data.mistakes, 4);
+  assert.equal(failMove.data.failed, true, 'Sai lượt thứ 4 phải thua ngay');
+
+  // Session sync reports failed=true and mistakes=4
+  const synced = await reqJson('GET', `/api/games/sudoku/session/${started.data.sessionId}`);
+  assert.equal(synced.status, 200);
+  assert.equal(synced.data.failed, true);
+  assert.equal(synced.data.mistakes, 4);
+
+  // Subsequent move, hint, and submit MUST be rejected with 409 SESSION_FAILED
+  const moveAfter = await reqJson('POST', '/api/games/sudoku/move', {
+    body: { sessionId: started.data.sessionId, cell: emptyIdx, digit: rightDigit },
+  });
+  assert.equal(moveAfter.status, 409);
+  assert.equal(moveAfter.data.code, 'SESSION_FAILED');
+
+  const hintAfter = await reqJson('POST', '/api/games/sudoku/hint', {
+    body: { sessionId: started.data.sessionId, grid: entry.puzzle },
+  });
+  assert.equal(hintAfter.status, 409);
+  assert.equal(hintAfter.data.code, 'SESSION_FAILED');
+
+  const submitAfter = await reqJson('POST', '/api/games/sudoku/submit', {
+    body: { sessionId: started.data.sessionId, grid: entry.solution },
+  });
+  assert.equal(submitAfter.status, 409);
+  assert.equal(submitAfter.data.code, 'SESSION_FAILED');
+});

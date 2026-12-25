@@ -12,6 +12,7 @@ const { createOAuthRouter } = require('./oauth');
 const { createFriendsRouter } = require('./friends');
 const { createGamesRouter } = require('./games');
 const { attachSolo2048 } = require('./solo2048');
+const { attachSoloSudoku } = require('./soloSudoku');
 const { attachCaro } = require('./caro');
 const { attachChess } = require('./chess');
 const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = require('./game');
@@ -42,6 +43,7 @@ const codeRooms = new Map(); // roomCode -> { code, host: socket, guest: socket 
 const rematchOffers = new Map(); // matchId -> { players: [s1, s2], pendingBy: number | null, timeout }
 const onlineUsers = new Map(); // userId -> Set<socket>
 let solo2048 = null;
+let soloSudoku = null;
 let caroGame = null;
 let chessGame = null;
 
@@ -65,12 +67,14 @@ function getUserPresence(userId) {
     if (
       (s.roomId && rooms.has(s.roomId)) ||
       (solo2048 && solo2048.isInGame(s)) ||
+      (soloSudoku && soloSudoku.isInGame(s)) ||
       (caroGame && caroGame.isInGame(s)) ||
       (chessGame && chessGame.isInGame(s))
     ) return 'in_game';
     if (
       (s.lobbyCode && codeRooms.has(s.lobbyCode)) ||
       (solo2048 && solo2048.isInRoom(s)) ||
+      (soloSudoku && soloSudoku.isInRoom(s)) ||
       (caroGame && caroGame.isInRoom(s)) ||
       (chessGame && chessGame.isInRoom(s))
     ) inRoom = true;
@@ -807,11 +811,13 @@ io.use(async (socket, next) => {
 });
 
 solo2048 = attachSolo2048({ publicPlayerInfo, notifyFriendsPresence });
+soloSudoku = attachSoloSudoku({ publicPlayerInfo, notifyFriendsPresence });
 caroGame = attachCaro({ publicPlayerInfo, notifyFriendsPresence, db });
 chessGame = attachChess({ publicPlayerInfo, notifyFriendsPresence, db });
 
 io.on('connection', (socket) => {
   solo2048.registerSocket(socket);
+  soloSudoku.registerSocket(socket);
   caroGame.registerSocket(socket);
   chessGame.registerSocket(socket);
   if (socket.user.id) {

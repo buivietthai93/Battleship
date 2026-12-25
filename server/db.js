@@ -167,10 +167,14 @@ async function init() {
         started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         used_hint BOOLEAN NOT NULL DEFAULT FALSE,
         hint_eliminations JSONB NOT NULL DEFAULT '{}'::jsonb,
+        mistakes INTEGER NOT NULL DEFAULT 0,
+        failed_at TIMESTAMPTZ,
         completed_at TIMESTAMPTZ,
         elapsed_ms INTEGER
       )
     `);
+    await pool.query(`ALTER TABLE sudoku_sessions ADD COLUMN IF NOT EXISTS mistakes INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE sudoku_sessions ADD COLUMN IF NOT EXISTS failed_at TIMESTAMPTZ`);
     await pool.query(`
       CREATE INDEX IF NOT EXISTS idx_sudoku_sessions_user_level
       ON sudoku_sessions(user_id, level)
@@ -1055,6 +1059,8 @@ function normalizeSudokuSession(row) {
     startedAt: new Date(row.started_at).toISOString(),
     usedHint: Boolean(row.used_hint),
     hintEliminations: elims,
+    mistakes: Number(row.mistakes) || 0,
+    failedAt: row.failed_at ? new Date(row.failed_at).toISOString() : null,
     completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : null,
     elapsedMs: row.elapsed_ms !== null && row.elapsed_ms !== undefined ? Number(row.elapsed_ms) : null,
   };
@@ -1066,9 +1072,9 @@ async function createSudokuSession({ id, userId = null, puzzleId, level, started
 
   if (usePostgres) {
     const { rows } = await pool.query(
-      `INSERT INTO sudoku_sessions (id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations)
-       VALUES ($1, $2, $3, $4, $5, FALSE, '{}'::jsonb)
-       RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, completed_at, elapsed_ms`,
+      `INSERT INTO sudoku_sessions (id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, mistakes)
+       VALUES ($1, $2, $3, $4, $5, FALSE, '{}'::jsonb, 0)
+       RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, mistakes, failed_at, completed_at, elapsed_ms`,
       [id, uid, puzzleId, lvl, startedAt]
     );
     return normalizeSudokuSession(rows[0]);
@@ -1083,6 +1089,8 @@ async function createSudokuSession({ id, userId = null, puzzleId, level, started
     started_at: startedAt,
     used_hint: false,
     hint_eliminations: {},
+    mistakes: 0,
+    failed_at: null,
     completed_at: null,
     elapsed_ms: null,
   };
@@ -1097,7 +1105,7 @@ async function getSudokuSession(sessionId) {
 
   if (usePostgres) {
     const { rows } = await pool.query(
-      `SELECT id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, completed_at, elapsed_ms
+      `SELECT id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, mistakes, failed_at, completed_at, elapsed_ms
        FROM sudoku_sessions
        WHERE id = $1`,
       [sid]
@@ -1119,19 +1127,50 @@ async function markSudokuSessionHint(sessionId, nextEliminations = null) {
       `UPDATE sudoku_sessions
        SET used_hint = TRUE,
            hint_eliminations = COALESCE($2::jsonb, hint_eliminations)
-       WHERE id = $1 AND completed_at IS NULL
-       RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, completed_at, elapsed_ms`,
+       WHERE id = $1 AND completed_at IS NULL AND failed_at IS NULL
+       RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, mistakes, failed_at, completed_at, elapsed_ms`,
       [sid, nextEliminations ? JSON.stringify(nextEliminations) : null]
     );
     return normalizeSudokuSession(rows[0] || null);
   }
 
   const data = loadJson();
-  const s = data.sudokuSessions.find((item) => item.id === sid && !item.completed_at);
+  const s = data.sudokuSessions.find((item) => item.id === sid && !item.completed_at && !item.failed_at);
   if (!s) return null;
   s.used_hint = true;
   if (nextEliminations && typeof nextEliminations === 'object') {
     s.hint_eliminations = nextEliminations;
+  }
+  saveJson(data);
+  return normalizeSudokuSession(s);
+}
+
+async function recordSudokuSessionMistake(sessionId, { maxMistakes = 3, elapsedMs = null } = {}) {
+  const sid = String(sessionId || '').trim();
+  if (!sid) return null;
+  const limit = Math.max(0, Math.floor(Number(maxMistakes) || 3));
+  const nowIso = new Date().toISOString();
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `UPDATE sudoku_sessions
+       SET mistakes = COALESCE(mistakes, 0) + 1,
+           failed_at = CASE WHEN COALESCE(mistakes, 0) + 1 > $2 THEN $3::timestamptz ELSE failed_at END,
+           elapsed_ms = CASE WHEN COALESCE(mistakes, 0) + 1 > $2 THEN COALESCE($4::int, elapsed_ms) ELSE elapsed_ms END
+       WHERE id = $1 AND completed_at IS NULL AND failed_at IS NULL
+       RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, mistakes, failed_at, completed_at, elapsed_ms`,
+      [sid, limit, nowIso, elapsedMs !== null ? Math.max(1000, Math.floor(elapsedMs)) : null]
+    );
+    return normalizeSudokuSession(rows[0] || null);
+  }
+
+  const data = loadJson();
+  const s = data.sudokuSessions.find((item) => item.id === sid && !item.completed_at && !item.failed_at);
+  if (!s) return null;
+  s.mistakes = (Number(s.mistakes) || 0) + 1;
+  if (s.mistakes > limit) {
+    s.failed_at = nowIso;
+    if (elapsedMs !== null) s.elapsed_ms = Math.max(1000, Math.floor(elapsedMs));
   }
   saveJson(data);
   return normalizeSudokuSession(s);
@@ -1149,8 +1188,8 @@ async function completeSudokuSession({ sessionId, elapsedMs, completedAt = new D
         `UPDATE sudoku_sessions
          SET completed_at = $2,
              elapsed_ms = $3
-         WHERE id = $1 AND completed_at IS NULL
-         RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, completed_at, elapsed_ms`,
+         WHERE id = $1 AND completed_at IS NULL AND failed_at IS NULL AND COALESCE(mistakes, 0) <= 3
+         RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, mistakes, failed_at, completed_at, elapsed_ms`,
         [sid, completedAt, elapsed]
       );
       if (!rows.length) {
@@ -1196,6 +1235,7 @@ async function completeSudokuSession({ sessionId, elapsedMs, completedAt = new D
   const data = loadJson();
   const s = data.sudokuSessions.find((item) => item.id === sid);
   if (!s) return { notFound: true };
+  if (s.failed_at || (Number(s.mistakes) || 0) > 3) return { failed: true };
   if (s.completed_at) return { alreadyCompleted: true };
 
   s.completed_at = completedAt;
@@ -1418,6 +1458,7 @@ module.exports = {
   createSudokuSession,
   getSudokuSession,
   markSudokuSessionHint,
+  recordSudokuSessionMistake,
   completeSudokuSession,
   getUserSeenSudokuPuzzleIds,
   getSudokuLeaderboard,

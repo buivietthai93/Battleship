@@ -17,6 +17,7 @@ const {
 } = require('./sudokuEngine');
 
 const BANK_PATH = path.join(__dirname, '..', 'data', 'sudoku-puzzles.json');
+const MAX_MISTAKES = 3; // Tối đa 3 lượt sai — sai lượt thứ 4 là thua
 
 let bankCache = null;
 
@@ -182,6 +183,9 @@ function createSudokuRouter() {
         puzzle: chosen.puzzle.slice(),
         startedAt: session.startedAt,
         usedHint: false,
+        mistakes: 0,
+        maxMistakes: MAX_MISTAKES,
+        failed: false,
         isGuest: !user,
       });
     } catch (err) {
@@ -213,6 +217,9 @@ function createSudokuRouter() {
         puzzle: puzzleEntry.puzzle.slice(),
         startedAt: session.startedAt,
         usedHint: session.usedHint,
+        mistakes: session.mistakes || 0,
+        maxMistakes: MAX_MISTAKES,
+        failed: Boolean(session.failedAt) || (session.mistakes || 0) > MAX_MISTAKES,
         completed: Boolean(session.completedAt),
         elapsedMs: session.elapsedMs,
         serverNow: new Date().toISOString(),
@@ -220,6 +227,92 @@ function createSudokuRouter() {
     } catch (err) {
       console.error('[SUDOKU] Lỗi kiểm tra phiên:', err);
       res.status(500).json({ error: 'Không thể đồng bộ phiên chơi Sudoku.' });
+    }
+  });
+
+  // POST /api/games/sudoku/move — server-checked single cell move (max 3 mistakes, 4th mistake = lose)
+  router.post('/move', async (req, res) => {
+    const { user } = getOptionalAuthUser(req);
+    const body = req.body || {};
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
+    const cell = Number(body.cell);
+    const digit = Number(body.digit);
+
+    if (!sessionId) {
+      return res.status(400).json({ error: 'Thiếu mã phiên chơi (sessionId).' });
+    }
+    if (!Number.isInteger(cell) || cell < 0 || cell > 80) {
+      return res.status(400).json({ error: 'Vị trí ô không hợp lệ.' });
+    }
+    if (!Number.isInteger(digit) || digit < 1 || digit > 9) {
+      return res.status(400).json({ error: 'Chữ số không hợp lệ (1–9).' });
+    }
+
+    try {
+      const session = await db.getSudokuSession(sessionId);
+      if (!session) {
+        return res.status(404).json({ error: 'Phiên chơi Sudoku không tồn tại.' });
+      }
+      if (session.userId !== null && (!user || user.id !== session.userId)) {
+        return res.status(403).json({ error: 'Phiên chơi không thuộc tài khoản hiện tại.' });
+      }
+      if (session.completedAt) {
+        return res.status(409).json({ code: 'ALREADY_SUBMITTED', error: 'Ván chơi này đã hoàn thành.' });
+      }
+      if (session.failedAt || (session.mistakes || 0) > MAX_MISTAKES) {
+        return res.status(409).json({
+          code: 'SESSION_FAILED',
+          error: 'Bạn đã sai quá 3 lượt nên ván chơi đã kết thúc.',
+          mistakes: session.mistakes || MAX_MISTAKES + 1,
+          maxMistakes: MAX_MISTAKES,
+          failed: true,
+        });
+      }
+
+      const puzzleEntry = bank.byId.get(session.puzzleId);
+      if (!puzzleEntry) {
+        return res.status(404).json({ error: 'Không tìm thấy dữ liệu đề gốc.' });
+      }
+      if (puzzleEntry.puzzle[cell] !== 0) {
+        return res.status(400).json({ code: 'GIVENS_MODIFIED', error: 'Không thể sửa ô cho sẵn.' });
+      }
+
+      const isCorrect = puzzleEntry.solution[cell] === digit;
+      if (isCorrect) {
+        return res.json({
+          ok: true,
+          correct: true,
+          cell,
+          digit,
+          mistakes: session.mistakes || 0,
+          maxMistakes: MAX_MISTAKES,
+          failed: false,
+        });
+      }
+
+      const startedMs = new Date(session.startedAt).getTime();
+      const elapsedMs = Math.max(1000, Date.now() - (Number.isFinite(startedMs) ? startedMs : Date.now()));
+      const updated = await db.recordSudokuSessionMistake(session.id, {
+        maxMistakes: MAX_MISTAKES,
+        elapsedMs,
+      });
+
+      const mistakes = updated ? updated.mistakes : (session.mistakes || 0) + 1;
+      const failed = Boolean(updated && updated.failedAt) || mistakes > MAX_MISTAKES;
+
+      return res.json({
+        ok: true,
+        correct: false,
+        cell,
+        digit,
+        mistakes,
+        maxMistakes: MAX_MISTAKES,
+        failed,
+        elapsedMs: failed ? elapsedMs : null,
+      });
+    } catch (err) {
+      console.error('[SUDOKU] Lỗi kiểm tra nước đi:', err);
+      res.status(500).json({ error: 'Không thể kiểm tra nước đi lúc này.' });
     }
   });
 
@@ -247,6 +340,12 @@ function createSudokuRouter() {
       }
       if (session.completedAt) {
         return res.status(409).json({ error: 'Ván chơi này đã kết thúc.' });
+      }
+      if (session.failedAt || (session.mistakes || 0) > MAX_MISTAKES) {
+        return res.status(409).json({
+          code: 'SESSION_FAILED',
+          error: 'Ván chơi đã kết thúc vì sai quá 3 lượt.',
+        });
       }
 
       const puzzleEntry = bank.byId.get(session.puzzleId);
@@ -391,6 +490,12 @@ function createSudokuRouter() {
       if (session.userId !== null && (!user || user.id !== session.userId)) {
         return res.status(403).json({ error: 'Phiên chơi không thuộc tài khoản hiện tại.' });
       }
+      if (session.failedAt || (session.mistakes || 0) > MAX_MISTAKES) {
+        return res.status(409).json({
+          code: 'SESSION_FAILED',
+          error: 'Ván chơi đã thua vì sai quá 3 lượt — không thể nộp bài.',
+        });
+      }
       if (session.completedAt) {
         return res.status(409).json({
           code: 'ALREADY_SUBMITTED',
@@ -443,6 +548,12 @@ function createSudokuRouter() {
         completedAt: new Date(nowMs).toISOString(),
       });
 
+      if (outcome.failed) {
+        return res.status(409).json({
+          code: 'SESSION_FAILED',
+          error: 'Ván chơi đã thua vì sai quá 3 lượt — không thể nộp bài.',
+        });
+      }
       if (outcome.alreadyCompleted) {
         return res.status(409).json({
           code: 'ALREADY_SUBMITTED',

@@ -1034,6 +1034,7 @@
       state.activeScreen === 'screen-searching' ||
       state.activeScreen === 'screen-room' ||
       (state.activeScreen === 'screen-2048' && window.Draken2048 && window.Draken2048.isInActiveSoloMatch()) ||
+      (state.activeScreen === 'screen-sudoku' && window.DrakenSudoku && window.DrakenSudoku.isInActiveSoloMatch()) ||
       (state.activeScreen === 'screen-caro' && window.DrakenCaro && window.DrakenCaro.isInActiveMatch()) ||
       (state.activeScreen === 'screen-chess' && window.DrakenChess && window.DrakenChess.isInActiveMatch())
     ) {
@@ -1791,6 +1792,7 @@
     state.socket = io({ auth: { token: state.token || undefined } });
     const s = state.socket;
     if (window.Draken2048) window.Draken2048.bindSocket(s);
+    if (window.DrakenSudoku) window.DrakenSudoku.bindSocket(s);
     if (window.DrakenCaro) window.DrakenCaro.bindSocket(s);
     if (window.DrakenChess) window.DrakenChess.bindSocket(s);
 
@@ -3272,6 +3274,9 @@
       apiBase,
       toast,
       createAvatarNode,
+      renderAvatarElement,
+      confirmSurrender: openSurrenderConfirm,
+      getSocket: () => state.socket,
       getAccount: () => ({
         token: state.token,
         username: state.username,
