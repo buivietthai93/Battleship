@@ -122,6 +122,7 @@
     $$('.screen').forEach((s) => s.classList.remove('active'));
     const target = $(`#${id}`);
     if (target) target.classList.add('active');
+    try { window.scrollTo(0, 0); } catch {}
     syncTopbarForScreen(id);
     if (id !== 'screen-searching') stopQueueTimers();
     if (id !== 'screen-battle') {
