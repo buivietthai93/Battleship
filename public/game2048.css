@@ -1184,21 +1184,21 @@
 }
 
 @supports (font-size: 1cqw) {
-  .g2048-tile-inner {
+  .g2048-tile > .g2048-tile-inner {
     font-size: clamp(18px, 44cqw, 40px);
   }
-  .g2048-tile-inner.v-128,
-  .g2048-tile-inner.v-256,
-  .g2048-tile-inner.v-512 {
+  .g2048-tile > .g2048-tile-inner.v-128,
+  .g2048-tile > .g2048-tile-inner.v-256,
+  .g2048-tile > .g2048-tile-inner.v-512 {
     font-size: clamp(16px, 37cqw, 34px);
   }
-  .g2048-tile-inner.digits-4 {
+  .g2048-tile > .g2048-tile-inner.digits-4 {
     font-size: clamp(13px, 30cqw, 28px);
   }
-  .g2048-tile-inner.digits-5 {
+  .g2048-tile > .g2048-tile-inner.digits-5 {
     font-size: clamp(11px, 25cqw, 23px);
   }
-  .g2048-tile-inner.digits-6 {
+  .g2048-tile > .g2048-tile-inner.digits-6 {
     font-size: clamp(9.5px, 21cqw, 19px);
   }
 }
@@ -1441,31 +1441,44 @@
   }
 
   .g2048-toolbar {
-    margin-bottom: 2px;
+    margin-bottom: 0;
+  }
+
+  #screen-2048.g2048-in-solo-match .g2048-toolbar {
+    display: none;
   }
 
   .g2048-board-card {
-    padding: 8px;
+    padding: 6px;
   }
 
   .g2048-board {
     --g2048-gap: 6px;
-    width: min(calc(100vh - 126px), calc(100dvh - 126px), 310px);
+    width: min(calc(100vh - 156px), calc(100dvh - 156px), 240px);
     max-width: 100%;
   }
 
   #screen-2048.g2048-in-solo-match .g2048-board {
-    width: min(calc(100vh - 126px), calc(100dvh - 126px), 310px);
+    width: min(calc(100vh - 128px), calc(100dvh - 128px), 252px);
   }
 
   .g2048-opp-live-card {
-    padding: 10px 12px;
-    gap: 8px;
+    padding: 8px 10px;
+    gap: 6px;
   }
 
   .g2048-opp-mini-grid {
-    max-width: 170px;
-    padding: 5px;
+    max-width: 146px;
+    padding: 4px;
     gap: 4px;
+  }
+
+  .g2048-solo-diff {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .g2048-solo-match-actions {
+    padding-top: 6px;
   }
 }

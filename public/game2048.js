@@ -453,7 +453,13 @@
     if (surrenderBtn) surrenderBtn.hidden = !(isSolo && solo.view === 'match');
 
     const screen = $('#screen-2048');
-    if (screen) screen.classList.toggle('g2048-in-solo-match', inSoloArena);
+    if (screen) {
+      const wasSolo = screen.classList.contains('g2048-in-solo-match');
+      screen.classList.toggle('g2048-in-solo-match', inSoloArena);
+      if (inSoloArena && !wasSolo) {
+        try { window.scrollTo(0, 0); } catch {}
+      }
+    }
   }
 
   function updateSoloHudStats() {
