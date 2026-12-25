@@ -26,6 +26,8 @@
     losses: 0,
     best2048: 0,
     best2048Tile: 0,
+    caroWins: 0,
+    caroLosses: 0,
     socket: null,
     roomId: null,
     lastMode: 'ai', // 'ai' | 'queue' | 'private'
@@ -104,10 +106,10 @@
 
     matchup.hidden = true;
     userBox.hidden = !state.username;
-    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048';
+    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro';
     logoutBtn.hidden = !showLogout;
     if (navHubBtn) {
-      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-gameover');
+      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-gameover');
     }
   }
 
@@ -132,6 +134,13 @@
       }
       if (id === 'screen-hub') {
         window.Draken2048.refreshLeaderboards();
+      }
+    }
+    if (window.DrakenCaro) {
+      if (id === 'screen-caro') {
+        window.DrakenCaro.onEnter();
+      } else if (prevScreen === 'screen-caro') {
+        window.DrakenCaro.onLeave();
       }
     }
   }
@@ -552,6 +561,8 @@
     state.losses = 0;
     state.best2048 = 0;
     state.best2048Tile = 0;
+    state.caroWins = 0;
+    state.caroLosses = 0;
     state.friends = [];
     state.incomingRequests = [];
     state.outgoingRequests = [];
@@ -575,6 +586,8 @@
     state.losses = 0;
     state.best2048 = 0;
     state.best2048Tile = 0;
+    state.caroWins = 0;
+    state.caroLosses = 0;
     state.privateRoom = null;
     state.pendingRoomCode = null;
     state.friends = [];
@@ -600,6 +613,8 @@
     state.losses = data.losses || 0;
     state.best2048 = data.best2048 || 0;
     state.best2048Tile = data.best2048Tile || 0;
+    state.caroWins = data.caroWins || 0;
+    state.caroLosses = data.caroLosses || 0;
     localStorage.setItem('bs_token', data.token);
     localStorage.setItem('bs_username', data.username);
     updateUserViews();
@@ -621,10 +636,14 @@
     const localBestTile = window.Draken2048 ? window.Draken2048.getLocalBestTile() : 0;
     const best2048 = Math.max(state.best2048 || 0, localBest2048 || 0);
     const best2048Tile = Math.max(state.best2048Tile || 0, localBestTile || 0);
+    const caroWins = state.caroWins || 0;
+    const caroLosses = state.caroLosses || 0;
+    const caroTotal = caroWins + caroLosses;
+    const caroWinRate = caroTotal > 0 ? `${Math.round((caroWins / caroTotal) * 100)}%` : '—';
 
     // Topbar user pill
     $('#user-name-display').textContent = name;
-    $('#user-stats-display').textContent = isGuest ? 'Khách' : `${wins}T · ${best2048.toLocaleString('vi-VN')}đ`;
+    $('#user-stats-display').textContent = isGuest ? 'Khách' : `${wins + caroWins}T · ${best2048.toLocaleString('vi-VN')}đ`;
     renderAvatarElement($('#topbar-avatar'), state.avatar, name);
     const pill = $('#btn-open-avatar');
     pill.title = isGuest ? 'Đăng nhập để đổi tên & ảnh đại diện' : 'Đổi tên & ảnh đại diện';
@@ -633,6 +652,8 @@
     if ($('#hub-username')) $('#hub-username').textContent = name;
     if ($('#hub-profile-name')) $('#hub-profile-name').textContent = name;
     if ($('#hub-profile-avatar')) renderAvatarElement($('#hub-profile-avatar'), state.avatar, name);
+    if ($('#hub-caro-record')) $('#hub-caro-record').textContent = `${caroWins}T · ${caroLosses}B`;
+    if ($('#hub-caro-winrate')) $('#hub-caro-winrate').textContent = caroWinRate;
     if ($('#hub-2048-best')) $('#hub-2048-best').textContent = best2048.toLocaleString('vi-VN');
     if ($('#hub-2048-tile')) $('#hub-2048-tile').textContent = best2048Tile > 0 ? String(best2048Tile) : '—';
     if ($('#hub-bs-record')) $('#hub-bs-record').textContent = `${wins}T · ${losses}B`;
@@ -685,8 +706,11 @@
       state.losses = data.losses || 0;
       state.best2048 = Math.max(state.best2048 || 0, data.best2048 || 0);
       state.best2048Tile = Math.max(state.best2048Tile || 0, data.best2048Tile || 0);
+      state.caroWins = data.caroWins || 0;
+      state.caroLosses = data.caroLosses || 0;
       updateUserViews();
       if (window.Draken2048) window.Draken2048.syncAccount();
+      if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
     } catch {}
   }
 
@@ -956,7 +980,8 @@
       state.activeScreen === 'screen-placement' ||
       state.activeScreen === 'screen-searching' ||
       state.activeScreen === 'screen-room' ||
-      (state.activeScreen === 'screen-2048' && window.Draken2048 && window.Draken2048.isInActiveSoloMatch())
+      (state.activeScreen === 'screen-2048' && window.Draken2048 && window.Draken2048.isInActiveSoloMatch()) ||
+      (state.activeScreen === 'screen-caro' && window.DrakenCaro && window.DrakenCaro.isInActiveMatch())
     ) {
       toast('Hãy kết thúc hoặc rời phòng/trận đấu hiện tại trước khi quay về kho game.');
       return;
@@ -967,6 +992,11 @@
 
   if ($('#btn-brand-home')) $('#btn-brand-home').addEventListener('click', navigateToHub);
   if ($('#btn-nav-hub')) $('#btn-nav-hub').addEventListener('click', navigateToHub);
+  if ($('#btn-open-caro')) {
+    $('#btn-open-caro').addEventListener('click', () => {
+      showScreen('screen-caro');
+    });
+  }
   if ($('#btn-open-2048')) {
     $('#btn-open-2048').addEventListener('click', () => {
       showScreen('screen-2048');
@@ -1654,8 +1684,9 @@
     state.socket = io({ auth: { token: state.token || undefined } });
     const s = state.socket;
     if (window.Draken2048) window.Draken2048.bindSocket(s);
+    if (window.DrakenCaro) window.DrakenCaro.bindSocket(s);
 
-    s.on('welcome', ({ id, username, avatar, wins, losses, best2048, best2048Tile, isGuest }) => {
+    s.on('welcome', ({ id, username, avatar, wins, losses, best2048, best2048Tile, caroWins, caroLosses, isGuest }) => {
       state.userId = id || null;
       state.isGuest = Boolean(isGuest);
       if (isGuest) {
@@ -1671,9 +1702,12 @@
         state.losses = losses || 0;
         state.best2048 = Math.max(state.best2048 || 0, best2048 || 0);
         state.best2048Tile = Math.max(state.best2048Tile || 0, best2048Tile || 0);
+        state.caroWins = caroWins || 0;
+        state.caroLosses = caroLosses || 0;
       }
       updateUserViews();
       if (window.Draken2048) window.Draken2048.syncAccount();
+      if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
       syncFriendsCardVisibility();
       if (!isGuest) fetchFriends();
 
@@ -3078,6 +3112,25 @@
     });
   }
 
+  if (window.DrakenCaro) {
+    window.DrakenCaro.init({
+      toast,
+      renderAvatarElement,
+      getSocket: () => state.socket,
+      getAccount: () => ({
+        username: state.username,
+        isGuest: state.isGuest || !state.token,
+        caroWins: state.caroWins || 0,
+        caroLosses: state.caroLosses || 0,
+      }),
+      onStatsUpdated: ({ caroWins, caroLosses }) => {
+        if (typeof caroWins === 'number') state.caroWins = caroWins;
+        if (typeof caroLosses === 'number') state.caroLosses = caroLosses;
+        updateUserViews();
+      },
+    });
+  }
+
   function consumeOAuthHash() {
     const rawHash = (window.location.hash || '').replace(/^#/, '');
     if (!rawHash || (!rawHash.includes('oauth_token=') && !rawHash.includes('oauth_error='))) {
@@ -3130,9 +3183,12 @@
           state.losses = data.losses || 0;
           state.best2048 = data.best2048 || 0;
           state.best2048Tile = data.best2048Tile || 0;
+          state.caroWins = data.caroWins || 0;
+          state.caroLosses = data.caroLosses || 0;
           localStorage.setItem('bs_username', data.username);
           updateUserViews();
           if (window.Draken2048) window.Draken2048.syncAccount();
+          if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
           syncFriendsCardVisibility();
           fetchFriends();
           connectSocket();

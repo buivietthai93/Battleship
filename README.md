@@ -12,6 +12,10 @@ Cổng trò chơi web thời gian thực với hệ thống tài khoản dùng c
    - **Chế độ Solo 1v1 thời gian thực:** tạo phòng bằng mã 5 ký tự hoặc ghép trận ngẫu nhiên với 2 thể thức — **Đua điểm trong 1 phút** và **Đạt đến 2048 nhanh nhất** — kèm xem bàn cờ đối thủ trực tiếp, đếm ngược 3-2-1 và tái đấu.
    - Hỗ trợ bàn phím (`← ↑ → ↓` / `W A S D`), vuốt cảm ứng/chuột, tự động lưu ván chơi đơn, âm thanh bật/tắt và **Bảng xếp hạng Top DrakenGame**.
 
+3. **Cờ Caro (Solo 1v1)**
+   - Chỉ đấu Solo 1v1 trực tuyến trên bàn cờ 15×15 (tạo phòng riêng bằng mã 5 ký tự hoặc tìm trận ngẫu nhiên).
+   - Xếp đủ 5 quân liên tiếp (ngang, dọc, chéo) để thắng, 30 giây/lượt, trò chuyện trong trận, lưu chiến tích thắng/thua và tái đấu đổi lượt đi trước.
+
 *(Dễ dàng mở rộng thêm các trò chơi mới vào kho game DrakenGame.)*
 
 ## Công nghệ sử dụng

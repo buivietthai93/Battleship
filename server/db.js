@@ -101,6 +101,8 @@ async function init() {
         losses INTEGER NOT NULL DEFAULT 0,
         best_2048 INTEGER NOT NULL DEFAULT 0,
         best_2048_tile INTEGER NOT NULL DEFAULT 0,
+        caro_wins INTEGER NOT NULL DEFAULT 0,
+        caro_losses INTEGER NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
@@ -109,6 +111,8 @@ async function init() {
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255)`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS best_2048 INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS best_2048_tile INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS caro_wins INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS caro_losses INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
       ON users(google_id) WHERE google_id IS NOT NULL
@@ -149,7 +153,7 @@ async function healthCheck() {
 // ---- Users ----
 
 const USER_SELECT_COLS =
-  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, created_at';
+  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, caro_wins, caro_losses, created_at';
 
 function normalizeUserRecord(u) {
   if (!u) return null;
@@ -160,6 +164,8 @@ function normalizeUserRecord(u) {
     email: u.email || null,
     best_2048: Number(u.best_2048) || 0,
     best_2048_tile: Number(u.best_2048_tile) || 0,
+    caro_wins: Number(u.caro_wins) || 0,
+    caro_losses: Number(u.caro_losses) || 0,
   };
 }
 
@@ -271,6 +277,8 @@ async function createUser(username, passwordHash) {
     losses: 0,
     best_2048: 0,
     best_2048_tile: 0,
+    caro_wins: 0,
+    caro_losses: 0,
     created_at: new Date().toISOString(),
   };
   data.users.push(user);
@@ -369,6 +377,8 @@ async function findOrCreateOAuthUser({
     losses: 0,
     best_2048: 0,
     best_2048_tile: 0,
+    caro_wins: 0,
+    caro_losses: 0,
     created_at: new Date().toISOString(),
   };
   data.users.push(user);
@@ -516,6 +526,40 @@ async function incrementLosses(id) {
   const user = data.users.find((u) => u.id === numericId);
   if (user) {
     user.losses += 1;
+    saveJson(data);
+  }
+}
+
+async function incrementCaroWins(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+
+  if (usePostgres) {
+    await pool.query('UPDATE users SET caro_wins = COALESCE(caro_wins, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.caro_wins = (Number(user.caro_wins) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function incrementCaroLosses(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+
+  if (usePostgres) {
+    await pool.query('UPDATE users SET caro_losses = COALESCE(caro_losses, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.caro_losses = (Number(user.caro_losses) || 0) + 1;
     saveJson(data);
   }
 }
@@ -896,6 +940,8 @@ module.exports = {
   updateUsername,
   incrementWins,
   incrementLosses,
+  incrementCaroWins,
+  incrementCaroLosses,
   update2048Best,
   get2048Leaderboard,
   getFriendshipBetween,

@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>DRAKENGAME — Cổng game trực tuyến | Hải Chiến · 2048</title>
+<title>DRAKENGAME — Cổng game trực tuyến | Cờ Caro · 2048 · Hải Chiến</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="game2048.css" />
+<link rel="stylesheet" href="caro.css" />
 </head>
 <body>
 
@@ -89,24 +90,24 @@
         </h1>
 
         <p class="hero-sub">
-          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để lưu chiến tích Hải Chiến 1v1, đua top kỷ lục 2048 và nhiều trò chơi sắp ra mắt.
+          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để chiến Cờ Caro 1v1, Hải Chiến 1v1 và đua top kỷ lục 2048.
         </p>
 
         <div class="hero-steps">
           <div class="hero-step step-accent">
             <div class="step-num">01 · MỚI</div>
-            <div class="step-title">2048</div>
-            <div class="step-desc">Ghép ô số cổ điển, phá kỷ lục và leo bảng xếp hạng.</div>
+            <div class="step-title">Cờ Caro 1v1</div>
+            <div class="step-desc">Đấu trí 5 ô liên tiếp trên bàn 15×15, tạo phòng hoặc tìm trận.</div>
           </div>
           <div class="hero-step">
-            <div class="step-num">02 · 1V1</div>
+            <div class="step-num">02 · SOLO</div>
+            <div class="step-title">2048</div>
+            <div class="step-desc">Chơi đơn phá kỷ lục hoặc Solo 1v1 đua điểm 1 phút / đua 2048.</div>
+          </div>
+          <div class="hero-step">
+            <div class="step-num">03 · 1V1</div>
             <div class="step-title">Hải Chiến</div>
             <div class="step-desc">Bắn thuyền thời gian thực cùng bạn bè hoặc AI.</div>
-          </div>
-          <div class="hero-step">
-            <div class="step-num">03 · SẮP TỚI</div>
-            <div class="step-title">Kho game mở rộng</div>
-            <div class="step-desc">Nhiều tựa game mới sẽ tiếp tục cập nhật tại DrakenGame.</div>
           </div>
         </div>
       </div>
@@ -177,6 +178,37 @@
     <div class="hub-grid">
       <div class="hub-main">
         <div class="hub-games-grid">
+          <!-- Game Card: Cờ Caro 1v1 -->
+          <article class="card hub-game-card hub-game-caro">
+            <div class="hub-card-visual visual-caro" aria-hidden="true">
+              <div class="mini-caro-grid">
+                <span class="mc-cell"></span><span class="mc-cell mc-o">O</span><span class="mc-cell"></span><span class="mc-cell"></span><span class="mc-cell"></span>
+                <span class="mc-cell"></span><span class="mc-cell mc-x win">X</span><span class="mc-cell mc-o">O</span><span class="mc-cell"></span><span class="mc-cell"></span>
+                <span class="mc-cell"></span><span class="mc-cell"></span><span class="mc-cell mc-x win">X</span><span class="mc-cell mc-o">O</span><span class="mc-cell"></span>
+                <span class="mc-cell mc-o">O</span><span class="mc-cell"></span><span class="mc-cell"></span><span class="mc-cell mc-x win">X</span><span class="mc-cell"></span>
+                <span class="mc-cell"></span><span class="mc-cell"></span><span class="mc-cell"></span><span class="mc-cell"></span><span class="mc-cell mc-x win">X</span>
+              </div>
+            </div>
+            <div class="hub-card-body">
+              <div class="hub-card-tags">
+                <span class="hub-badge badge-new">MỚI</span>
+                <span class="hub-badge badge-teal">SOLO 1V1</span>
+              </div>
+              <h2 class="hub-game-title">CỜ CARO</h2>
+              <p class="hub-game-desc">
+                Đấu trí 1 chọi 1 trên bàn cờ 15×15, tạo phòng gửi mã hoặc tìm trận nhanh — xếp 5 quân liên tiếp để thắng.
+              </p>
+              <div class="hub-game-meta">
+                <span>Chiến tích: <strong class="text-teal" id="hub-caro-record">0T · 0B</strong></span>
+                <span>Tỉ lệ thắng: <strong id="hub-caro-winrate">—</strong></span>
+              </div>
+              <button type="button" class="btn-primary btn-full hub-play-btn" id="btn-open-caro">
+                <span>CHƠI CỜ CARO</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+
           <!-- Game Card: 2048 -->
           <article class="card hub-game-card hub-game-2048">
             <div class="hub-card-visual visual-2048" aria-hidden="true">
@@ -668,6 +700,240 @@
           </div>
         </div>
       </aside>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 1.9: GAME CỜ CARO 1V1 SCREEN ===================== -->
+  <section id="screen-caro" class="screen">
+    <div class="caro-header">
+      <div>
+        <div class="kicker">// DRAKENGAME · SOLO 1 VS 1</div>
+        <h1 class="page-heading-lg">CỜ CARO</h1>
+        <p class="page-sub">Bàn cờ 15×15 · Xếp đủ 5 quân liên tiếp (ngang, dọc hoặc chéo) để giành chiến thắng.</p>
+      </div>
+
+      <div class="caro-header-stats">
+        <div class="caro-stat-pill">
+          <span>Chiến tích Caro</span>
+          <strong class="text-teal" id="caro-my-record">0T · 0B</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 1: Solo 1v1 Lobby (Find Match / Create Room / Join Room) -->
+    <div id="caro-view-lobby" class="caro-lobby-grid">
+      <div class="card caro-match-card">
+        <div>
+          <div class="eyebrow-orange">XẾP TRẬN NGẪU NHIÊN · 1 VS 1</div>
+          <h2>TÌM TRẬN NHANH</h2>
+          <p>Ghép cặp trực tiếp với một người chơi khác đang tìm trận Cờ Caro. Mỗi lượt có 30 giây suy nghĩ.</p>
+        </div>
+
+        <div class="caro-rules-strip">
+          <span class="caro-rule-tag">Bàn cờ 15×15</span>
+          <span class="caro-rule-tag">5 ô liên tiếp thắng</span>
+          <span class="caro-rule-tag">30s / lượt</span>
+          <span class="caro-rule-tag">Đổi lượt khi tái đấu</span>
+        </div>
+
+        <div>
+          <button type="button" class="btn-primary btn-find-match" id="caro-btn-queue">
+            <span>TÌM TRẬN NGAY</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card caro-room-panel-card">
+        <div>
+          <div class="kicker">// CHƠI VỚI BẠN BÈ</div>
+          <h2>TẠO PHÒNG HOẶC VÀO PHÒNG</h2>
+          <p>Tạo phòng riêng để lấy mã 5 ký tự gửi bạn bè, hoặc nhập mã phòng có sẵn để vào đấu ngay.</p>
+        </div>
+
+        <div class="caro-room-actions">
+          <button type="button" class="btn-outline-teal btn-full g2048-btn" id="caro-btn-create">
+            <span>Tạo phòng riêng</span>
+            <span aria-hidden="true">→</span>
+          </button>
+
+          <form id="caro-join-form" class="caro-join-row">
+            <input type="text" id="caro-code-input" placeholder="MÃ PHÒNG" maxlength="5" autocomplete="off" />
+            <button type="submit" class="btn-primary g2048-btn" id="caro-btn-join">Vào phòng</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 2: Searching Queue -->
+    <div id="caro-view-searching" class="card caro-searching-card" hidden>
+      <div class="eyebrow-row searching-eyebrow">
+        <span class="live-dot"></span>
+        <span>ĐANG DÒ TÌM · CỜ CARO 1 VS 1</span>
+      </div>
+      <h2 class="searching-title">ĐANG TÌM ĐỐI THỦ CỜ CARO...</h2>
+      <p class="searching-sub">Giữ trang này mở. Ván đấu sẽ bắt đầu ngay khi ghép được đối thủ.</p>
+      <div class="searching-controls">
+        <div class="timer-box">
+          <span class="timer-lbl">Thời gian chờ</span>
+          <strong class="timer-val" id="caro-queue-timer">00:00</strong>
+        </div>
+        <button type="button" class="btn-outline btn-cancel-queue" id="caro-btn-cancel-queue">
+          <span aria-hidden="true">×</span>
+          <span>Hủy tìm trận</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- State 3: Private Waiting Room -->
+    <div id="caro-view-room" class="card room-card" hidden>
+      <div class="room-top">
+        <div class="room-top-left">
+          <div class="kicker">// PHÒNG RIÊNG CỜ CARO</div>
+          <h2 class="room-heading" id="caro-room-heading">CHỜ ĐỐI THỦ VÀO PHÒNG</h2>
+          <p class="page-sub" id="caro-room-sub">Gửi mã phòng cho bạn bè để vào bàn đấu Cờ Caro 1v1.</p>
+        </div>
+
+        <div class="room-code-panel">
+          <div class="room-code-caption">MÃ PHÒNG CỜ CARO</div>
+          <div class="room-code-tiles" id="caro-room-code" title="Bấm để sao chép mã phòng">
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+          </div>
+          <div class="room-code-actions">
+            <button type="button" class="btn-mini-outline" id="caro-btn-copy-code">Sao chép mã</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-duel">
+        <div class="room-slot slot-self">
+          <span class="slot-role-pill" id="caro-room-self-role">CHỦ PHÒNG · BẠN</span>
+          <div class="avatar-circle avatar-room" id="caro-room-self-avatar">D</div>
+          <div class="slot-name" id="caro-room-self-name">—</div>
+          <div class="slot-stats" id="caro-room-self-stats">0 thắng · 0 thua</div>
+          <div class="slot-status">✓ Đã sẵn sàng</div>
+        </div>
+
+        <div class="room-vs-circle" aria-hidden="true">VS</div>
+
+        <div class="room-slot slot-invite-btn g2048-room-wait-slot" id="caro-room-wait-slot">
+          <span class="slot-plus-circle" aria-hidden="true">⏳</span>
+          <span class="slot-invite-title">Đang chờ đối thủ</span>
+          <span class="slot-invite-hint">Gửi mã <strong class="text-orange" id="caro-room-code-inline">-----</strong> cho bạn bè nhập vào mục Cờ Caro</span>
+        </div>
+
+        <div class="room-slot slot-opponent" id="caro-room-opp-card" hidden>
+          <button type="button" class="slot-kick-btn" id="caro-room-kick" title="Mời đối thủ ra khỏi phòng" hidden>×</button>
+          <span class="slot-role-pill opponent" id="caro-room-opp-role">ĐỐI THỦ</span>
+          <div class="avatar-circle avatar-room opponent" id="caro-room-opp-avatar">D</div>
+          <div class="slot-name" id="caro-room-opp-name">—</div>
+          <div class="slot-stats" id="caro-room-opp-stats">0 thắng · 0 thua</div>
+          <div class="slot-status">✓ Đã vào phòng</div>
+        </div>
+      </div>
+
+      <div class="room-footer">
+        <div class="room-footer-status">
+          <span id="caro-room-status-text">Cần đủ 2 người chơi để bắt đầu (1/2)</span>
+        </div>
+        <div class="room-footer-btns">
+          <button type="button" class="btn-danger-outline" id="caro-btn-leave-room">Hủy phòng</button>
+          <button type="button" class="btn-start-room" id="caro-btn-start-room" disabled>
+            <span>BẮT ĐẦU VÁN ĐẤU</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 4: Active 15x15 Match -->
+    <div id="caro-view-match" hidden>
+      <div class="card caro-hud">
+        <div class="caro-hud-player is-self" id="caro-hud-self">
+          <span class="caro-symbol-badge sym-x" id="caro-self-sym">X</span>
+          <span class="avatar-circle avatar-sm" id="caro-self-avatar">D</span>
+          <div class="caro-hud-meta">
+            <span class="caro-hud-name" id="caro-self-name">Bạn</span>
+            <span class="caro-hud-sub" id="caro-self-sub">Đi trước</span>
+          </div>
+        </div>
+
+        <div class="caro-hud-center">
+          <div class="caro-turn-pill" id="caro-turn-pill">LƯỢT CỦA BẠN</div>
+          <div class="caro-timer-row" id="caro-timer-row">
+            <strong id="caro-timer-val">30s</strong>
+            <span class="caro-timer-track"><i class="caro-timer-bar" id="caro-timer-bar"></i></span>
+          </div>
+        </div>
+
+        <div class="caro-hud-player is-opp" id="caro-hud-opp">
+          <div class="caro-hud-meta align-right">
+            <span class="caro-hud-name" id="caro-opp-name">Đối thủ</span>
+            <span class="caro-hud-sub" id="caro-opp-sub">Đi sau</span>
+          </div>
+          <span class="avatar-circle avatar-sm opponent" id="caro-opp-avatar">D</span>
+          <span class="caro-symbol-badge sym-o" id="caro-opp-sym">O</span>
+          <button type="button" class="btn-surrender g2048-surrender-btn" id="caro-btn-surrender">Đầu hàng</button>
+        </div>
+      </div>
+
+      <!-- Result Banner (non-blocking so players can inspect the 5-in-a-row line!) -->
+      <div class="card caro-result-banner" id="caro-result-banner" hidden>
+        <div class="caro-result-copy">
+          <h2 id="caro-result-title">CHIẾN THẮNG!</h2>
+          <p id="caro-result-desc">Bạn đã xếp đủ 5 quân liên tiếp.</p>
+          <p class="g2048-rematch-notice" id="caro-rematch-notice" hidden></p>
+        </div>
+        <div class="caro-result-actions">
+          <button type="button" class="btn-primary g2048-btn" id="caro-btn-rematch">Tái đấu</button>
+          <button type="button" class="btn-outline g2048-btn" id="caro-btn-back-lobby">Về sảnh Cờ Caro</button>
+        </div>
+      </div>
+
+      <div class="caro-match-layout">
+        <div class="card caro-board-card">
+          <div class="caro-board-scroll">
+            <div class="caro-board" id="caro-board" aria-label="Bàn cờ Caro 15x15"></div>
+          </div>
+        </div>
+
+        <aside class="caro-side">
+          <div class="card caro-info-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm">Thông tin ván đấu</h3>
+              <span class="g2048-goal-pill">5 ô liên tiếp</span>
+            </div>
+            <div class="profile-stats">
+              <div class="profile-stat-box">
+                <span class="stat-val text-teal" id="caro-info-moves">0</span>
+                <span class="stat-lbl">Số nước</span>
+              </div>
+              <div class="profile-stat-box">
+                <span class="stat-val text-orange" id="caro-info-last">—</span>
+                <span class="stat-lbl">Nước vừa đi</span>
+              </div>
+            </div>
+            <div class="caro-series-row">
+              <span>Tỉ số chuỗi trận</span>
+              <strong class="caro-series-score" id="caro-series-score">0 — 0</strong>
+            </div>
+          </div>
+
+          <div class="card caro-chat-card">
+            <h3 class="card-title-sm">Trò chuyện</h3>
+            <div class="caro-chat-messages" id="caro-chat-messages">
+              <p class="caro-chat-empty">Gửi lời chào tới đối thủ của bạn!</p>
+            </div>
+            <form id="caro-chat-form" class="caro-chat-form" autocomplete="off">
+              <input type="text" id="caro-chat-input" maxlength="140" placeholder="Nhắn tin..." autocomplete="off" />
+              <button type="submit" class="btn-chat-send">Gửi</button>
+            </form>
+          </div>
+        </aside>
+      </div>
     </div>
   </section>
 
@@ -1449,6 +1715,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="game2048.js"></script>
+<script src="caro.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
