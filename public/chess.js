@@ -1,87 +1,29 @@
 (() => {
   const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
   const MAT_VAL = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
+  const PIECE_LABELS_VI = {
+    P: 'Tốt',
+    R: 'Xe',
+    N: 'Mã',
+    B: 'Tượng',
+    Q: 'Hậu',
+    K: 'Vua',
+  };
 
-  // Crisp classic Staunton SVG pieces (Chess.com-style white & dark charcoal with clean outlines)
-  function pieceSvg(code) {
-    if (!code) return '';
-    const isW = code[0] === 'w';
-    const type = code[1];
-    const fill = isW ? '#ffffff' : '#3a3937';
-    const stroke = isW ? '#1d1d1b' : '#111111';
-    const detail = isW ? '#1d1d1b' : '#d6d4cf';
-    const shade = isW ? '#e5e5df' : '#262523';
+  function getConfig() {
+    return window.CHESS_CONFIG || {
+      perspective: { farScale: 0.88, nearScale: 1.07 },
+      loadFxSpeed: () => 'full',
+      saveFxSpeed: (s) => s,
+    };
+  }
 
-    if (type === 'P') {
-      return `<svg viewBox="0 0 45 45" aria-hidden="true">
-        <path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M13 36.5h19" stroke="${detail}" stroke-width="1.3" stroke-linecap="round" opacity="0.6"/>
-      </svg>`;
-    }
-
-    if (type === 'R') {
-      return `<svg viewBox="0 0 45 45" aria-hidden="true">
-        <g fill="${fill}" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/>
-          <path d="M34 14l-3 3H14l-3-3"/>
-          <path d="M31 17v12.5H14V17"/>
-          <path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/>
-          <path d="M11 14h23" fill="none" stroke="${detail}" stroke-width="1.2"/>
-          <path d="M14 29.5h17" fill="none" stroke="${detail}" stroke-width="1.2"/>
-        </g>
-      </svg>`;
-    }
-
-    if (type === 'N') {
-      return `<svg viewBox="0 0 45 45" aria-hidden="true">
-        <g fill="${fill}" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/>
-          <path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.99-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.99 2.5-3c1 0 1 3 1 3"/>
-          <circle cx="15" cy="15.5" r="1.2" fill="${detail}" stroke="none"/>
-          <path d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0z" fill="${detail}" stroke="none"/>
-          <path d="M14.5 36.5h22" fill="none" stroke="${detail}" stroke-width="1.3" opacity="0.65"/>
-        </g>
-      </svg>`;
-    }
-
-    if (type === 'B') {
-      return `<svg viewBox="0 0 45 45" aria-hidden="true">
-        <g fill="${fill}" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/>
-          <path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/>
-          <circle cx="22.5" cy="8" r="2.6"/>
-          <path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" fill="none" stroke="${detail}" stroke-width="1.5"/>
-        </g>
-      </svg>`;
-    }
-
-    if (type === 'Q') {
-      return `<svg viewBox="0 0 45 45" aria-hidden="true">
-        <g fill="${fill}" stroke="${stroke}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="6" cy="12" r="2.5"/>
-          <circle cx="14" cy="9" r="2.5"/>
-          <circle cx="22.5" cy="8" r="2.5"/>
-          <circle cx="31" cy="9" r="2.5"/>
-          <circle cx="39" cy="12" r="2.5"/>
-          <path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z"/>
-          <path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/>
-          <path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="${detail}" stroke-width="1.3"/>
-        </g>
-      </svg>`;
-    }
-
-    if (type === 'K') {
-      return `<svg viewBox="0 0 45 45" aria-hidden="true">
-        <g fill="${fill}" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22.5 11.63V6M20 8h5" fill="none" stroke="${stroke}" stroke-width="2"/>
-          <path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="${shade}"/>
-          <path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/>
-          <path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0" fill="none" stroke="${detail}" stroke-width="1.35"/>
-        </g>
-      </svg>`;
-    }
-
-    return '';
+  function pieceImgTag(code, className = 'chess-piece-img') {
+    if (!code || !window.CHESS_ASSETS) return '';
+    const src = window.CHESS_ASSETS.getDataUrl(code);
+    const side = code[0] === 'w' ? 'Trắng' : 'Đen';
+    const name = PIECE_LABELS_VI[code[1]] || code;
+    return `<img class="${className}" src="${src}" alt="${name} ${side}" draggable="false" />`;
   }
 
   let cfg = {
@@ -93,11 +35,13 @@
   };
 
   let initialized = false;
+  let assetsReady = false;
   let boundSocket = null;
   let audioCtx = null;
 
   const state = {
     view: 'lobby', // 'lobby' | 'searching' | 'room' | 'match'
+    fxSpeed: 'full', // 'full' | 'fast' | 'off'
     selectedMins: 10,
     aiDifficulty: 'medium',
     aiColor: 'w',
@@ -329,7 +273,7 @@
       cfg.renderAvatarElement($('#chess-room-self-avatar'), r.self.avatar, r.self.username);
     }
 
-    $$('#chess-room-time-switch .g2048-room-mode-btn').forEach((btn) => {
+    $$('#chess-room-time-switch .chess-chip').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.roomMins) === Number(r.minutes));
       btn.disabled = !r.isHost;
     });
@@ -419,7 +363,7 @@
       for (const p of list) {
         const span = document.createElement('span');
         span.className = 'chess-cap-piece';
-        span.innerHTML = pieceSvg(p);
+        span.innerHTML = pieceImgTag(p, '');
         el.appendChild(span);
       }
       const diff = color === 'w' ? wMat - bMat : bMat - wMat;
@@ -459,7 +403,7 @@
     if (countEl) countEl.textContent = `${hist.length} nước`;
 
     if (!hist.length) {
-      host.innerHTML = '<p class="caro-chat-empty">Chưa có nước đi nào.</p>';
+      host.innerHTML = '<p class="chess-empty-note">Chưa có nước đi nào.</p>';
       return;
     }
 
@@ -495,8 +439,12 @@
 
     const bottomIsBlack = getBottomColor() === 'b';
     const targets = getSelectedTargets();
+    const pCfg = getConfig().perspective || { farScale: 0.88, nearScale: 1.07 };
 
     for (let vr = 0; vr < 8; vr++) {
+      // Progressive depth scaling: far row (vr=0) slightly smaller, near row (vr=7) larger
+      const depthScale = (pCfg.farScale + (vr / 7) * (pCfg.nearScale - pCfg.farScale)).toFixed(3);
+
       for (let vc = 0; vc < 8; vc++) {
         const r = bottomIsBlack ? 7 - vr : vr;
         const c = bottomIsBlack ? 7 - vc : vc;
@@ -508,6 +456,11 @@
         sq.className = `chess-sq${isDark ? ' is-dark' : ''}`;
         sq.dataset.r = String(r);
         sq.dataset.c = String(c);
+        sq.dataset.vr = String(vr);
+        sq.dataset.vc = String(vc);
+        sq.style.setProperty('--vr', String(vr));
+        sq.style.setProperty('--depth-scale', depthScale);
+        sq.setAttribute('aria-label', `Ô ${FILES[c]}${8 - r}`);
 
         if (
           state.lastMove &&
@@ -533,7 +486,7 @@
           sq.classList.add('is-clickable');
         }
 
-        // Edge coordinates (Chess.com style: rank on leftmost column, file on bottom row)
+        // Edge coordinates (rank on leftmost column, file on bottom row)
         if (vc === 0) {
           const rankEl = document.createElement('span');
           rankEl.className = 'chess-coord-rank';
@@ -548,10 +501,16 @@
         }
 
         if (piece) {
-          const pieceEl = document.createElement('span');
-          pieceEl.className = 'chess-piece';
-          pieceEl.innerHTML = pieceSvg(piece);
-          sq.appendChild(pieceEl);
+          const shadowEl = document.createElement('span');
+          shadowEl.className = 'chess-piece-shadow';
+          shadowEl.setAttribute('aria-hidden', 'true');
+          sq.appendChild(shadowEl);
+
+          const standEl = document.createElement('span');
+          standEl.className = 'chess-piece-stand';
+          standEl.dataset.piece = piece;
+          standEl.innerHTML = pieceImgTag(piece, 'chess-piece-img');
+          sq.appendChild(standEl);
         }
 
         sq.addEventListener('click', () => onSquareClick(r, c));
@@ -574,7 +533,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'chess-promo-btn';
-      btn.innerHTML = `${pieceSvg(`${state.yourColor}${item.code}`)}<span>${item.label}</span>`;
+      btn.innerHTML = `${pieceImgTag(`${state.yourColor}${item.code}`, '')}<span>${item.label}</span>`;
       btn.addEventListener('click', () => {
         const pending = state.pendingPromo;
         closePromotionPicker();
@@ -644,7 +603,7 @@
       closePromotionPicker();
 
       if (!payload.series || (payload.series.self === 0 && payload.series.opponent === 0)) {
-        $('#chess-chat-messages').innerHTML = '<p class="caro-chat-empty">Gửi lời chào tới đối thủ của bạn!</p>';
+        $('#chess-chat-messages').innerHTML = '<p class="chess-empty-note">Gửi lời chào tới đối thủ của bạn!</p>';
       }
     }
 
@@ -764,7 +723,7 @@
   function appendChat({ from, username, text, ts }) {
     const box = $('#chess-chat-messages');
     if (!box || !text) return;
-    const empty = box.querySelector('.caro-chat-empty');
+    const empty = box.querySelector('.chess-empty-note');
     if (empty) empty.remove();
 
     const isYou = from === 'you';
@@ -981,12 +940,20 @@
     $('#chess-room-code').addEventListener('click', copyRoomCode);
     $('#chess-btn-copy-code').addEventListener('click', copyRoomCode);
 
-    $$('#chess-room-time-switch .g2048-room-mode-btn').forEach((btn) => {
+    $$('#chess-room-time-switch .chess-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!state.room || !state.room.isHost) return;
         const s = requireSocket();
         if (!s) return;
         s.emit('chess_set_time', { minutes: Number(btn.dataset.roomMins) });
+      });
+    });
+
+    // FX speed selector (Đầy đủ / Nhanh / Tắt)
+    $$('#chess-fx-speed-group .chess-speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.fxSpeed = getConfig().saveFxSpeed(btn.dataset.fxSpeed);
+        syncFxSpeedUi();
       });
     });
 
@@ -1076,11 +1043,36 @@
     });
   }
 
+  function syncFxSpeedUi() {
+    $$('#chess-fx-speed-group .chess-speed-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.fxSpeed === state.fxSpeed);
+    });
+  }
+
+  function ensureAssetsPreloaded() {
+    if (assetsReady || !window.CHESS_ASSETS) return Promise.resolve();
+    const overlay = $('#chess-loading-overlay');
+    const bar = $('#chess-loading-bar');
+    if (overlay) overlay.hidden = false;
+    return window.CHESS_ASSETS.preload((loaded, total) => {
+      if (bar) bar.style.width = `${Math.round((loaded / total) * 100)}%`;
+    }).then(() => {
+      assetsReady = true;
+      if (overlay) overlay.hidden = true;
+      if (state.view === 'match' && state.board) {
+        renderBoard();
+        renderCapturedAndPlayers();
+      }
+    });
+  }
+
   function init(options = {}) {
     cfg = { ...cfg, ...options };
     if (initialized) return;
     initialized = true;
+    state.fxSpeed = getConfig().loadFxSpeed();
     bindControls();
+    syncFxSpeedUi();
     syncView();
     updateMyRecordHeader();
   }
@@ -1088,6 +1080,8 @@
   function onEnter() {
     const s = cfg.getSocket ? cfg.getSocket() : null;
     if (s) bindSocket(s);
+    ensureAssetsPreloaded();
+    syncFxSpeedUi();
     syncView();
     updateMyRecordHeader();
   }

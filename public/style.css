@@ -4622,23 +4622,24 @@ main {
 }
 
 .hub-game-chess:hover {
-  border-color: #769656;
+  border-color: #c9a24b;
 }
 
 .visual-chess {
   background:
-    radial-gradient(circle at 50% 50%, rgba(118, 150, 86, 0.28), transparent 66%),
-    var(--bg-2);
+    radial-gradient(circle at 50% 45%, rgba(201, 162, 75, 0.24), transparent 64%),
+    linear-gradient(180deg, #1b100a, #100906);
 }
 
 .mini-chess-grid {
   display: grid;
   grid-template-columns: repeat(4, 29px);
   grid-template-rows: repeat(4, 29px);
-  border-radius: 9px;
+  border-radius: 7px;
   overflow: hidden;
-  border: 2px solid #2c3e50;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+  border: 2px solid #c9a24b;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
+  transform: perspective(260px) rotateX(22deg);
 }
 
 .mch-sq {
@@ -4649,9 +4650,9 @@ main {
   line-height: 1;
 }
 
-.mch-sq.l { background: #eeeed2; color: #1f2937; }
-.mch-sq.d { background: #769656; color: #111827; }
-.mch-sq.hi { background: #baca44; }
+.mch-sq.l { background: #c89b63; color: #24140b; }
+.mch-sq.d { background: #4b2c19; color: #f1e4c6; }
+.mch-sq.hi { background: #c9a24b; color: #1b0f08; }
 
 .visual-caro {
   background:
