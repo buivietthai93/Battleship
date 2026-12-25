@@ -4579,13 +4579,19 @@ main {
   }
 }
 
-/* ---------------- DrakenGame Multi-Game Hub (Full-width 3-Column Grid) ---------------- */
+/* ---------------- DrakenGame Multi-Game Hub (PC 3-Column Grid, Mobile Vertical Stack) ---------------- */
 .hub-grid {
   display: block;
 }
 
 .hub-main {
   display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.hub-side {
+  display: none;
   flex-direction: column;
   gap: 20px;
 }
@@ -4909,17 +4915,30 @@ main {
   text-decoration: underline;
 }
 
-@media (max-width: 1020px) {
+@media (max-width: 1080px) and (pointer: fine) {
   .hub-games-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+/* Mobile: keep original single-column vertical Hub layout (5 games + Profile & Top 2048 stacked) */
+@media (max-width: 900px), (pointer: coarse) {
+  .hub-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .hub-side {
+    display: flex;
+  }
+  .hub-games-grid {
+    grid-template-columns: 1fr;
     gap: 16px;
   }
 }
 
 @media (max-width: 680px) {
-  .hub-games-grid {
-    grid-template-columns: 1fr;
-  }
   .mini-2048-grid {
     grid-template-columns: repeat(4, 38px);
     gap: 6px;
