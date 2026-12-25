@@ -1635,6 +1635,15 @@
     if (actionsBar) actionsBar.classList.toggle('is-solo-bar', inSoloArena);
     if (surrenderBtn) surrenderBtn.hidden = !(isSolo && solo.view === 'match');
 
+    const screen = $('#screen-sudoku');
+    if (screen) {
+      const wasSolo = screen.classList.contains('sdk-in-solo-match');
+      screen.classList.toggle('sdk-in-solo-match', inSoloArena);
+      if (inSoloArena && !wasSolo) {
+        try { window.scrollTo(0, 0); } catch {}
+      }
+    }
+
     renderOverlays();
     renderToolbar();
     renderHintPanel();
@@ -1810,7 +1819,9 @@
     const mistakesText = $('#sdk-mistakes-text');
     const curMistakes = st.mistakes || 0;
     const maxM = st.maxMistakes || MAX_MISTAKES;
-    if (mistakesText) mistakesText.textContent = `Lỗi: ${curMistakes}/${maxM}`;
+    if (mistakesText) {
+      mistakesText.innerHTML = `<span class="sdk-hide-xs">Lỗi: </span>${curMistakes}/${maxM}`;
+    }
     if (mistakesPill) {
       mistakesPill.classList.toggle('is-warn', curMistakes === 2);
       mistakesPill.classList.toggle('is-danger', curMistakes >= 3);
@@ -1821,12 +1832,19 @@
 
     const btnPause = $('#sdk-btn-pause');
     if (btnPause && !inSolo) {
-      btnPause.textContent = session.paused ? '▶ Tiếp tục' : '⏸ Tạm dừng';
+      btnPause.innerHTML = session.paused
+        ? '▶<span class="sdk-hide-xs"> Tiếp tục</span>'
+        : '⏸<span class="sdk-hide-xs"> Tạm dừng</span>';
+      btnPause.setAttribute('aria-label', session.paused ? 'Tiếp tục chơi' : 'Tạm dừng');
       btnPause.disabled = !session.sessionId || session.completed || session.failed;
     }
 
     const soundLabel = $('#sdk-sound-label');
-    if (soundLabel) soundLabel.textContent = soundEnabled ? '🔊 Âm' : '🔇 Tắt';
+    if (soundLabel) {
+      soundLabel.innerHTML = soundEnabled
+        ? '🔊<span class="sdk-hide-xs"> Âm</span>'
+        : '🔇<span class="sdk-hide-xs"> Tắt</span>';
+    }
 
     const btnUndo = $('#sdk-btn-undo');
     const btnRedo = $('#sdk-btn-redo');
@@ -2263,6 +2281,23 @@
     const btnSoloBack = $('#sdk-solo-back');
     if (btnSoloBack) {
       btnSoloBack.addEventListener('click', () => returnToSoloLobby());
+    }
+
+    // Unlock Web Audio AudioContext on first user touch/pointer gesture (iOS Safari & Chrome Mobile)
+    const unlockAudioOnce = () => {
+      ensureAudio();
+      document.removeEventListener('pointerdown', unlockAudioOnce);
+      document.removeEventListener('touchstart', unlockAudioOnce);
+    };
+    document.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+    document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
+
+    // Prevent accidental scroll/pull-to-refresh when dragging inside the wooden board on iOS
+    const boardStage = document.querySelector('.sdk-board-stage');
+    if (boardStage) {
+      boardStage.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) e.preventDefault();
+      }, { passive: false });
     }
 
     document.addEventListener('keydown', onKeyDown);

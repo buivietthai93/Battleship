@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='7' fill='%23060e17' stroke='%2320D3A8' stroke-width='2'/%3E%3Cpath d='M8.5 8.5H14.5C18.1 8.5 20.5 10.7 20.5 14C20.5 17.3 18.1 19.5 14.5 19.5H8.5V8.5Z' fill='none' stroke='%23FF7A1A' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M12 12L15.5 14L12 16V12Z' fill='%2320D3A8'/%3E%3C/svg%3E" />
 <title>DRAKENGAME — Cổng game trực tuyến | Sudoku · Cờ Vua · Cờ Caro · 2048 · Hải Chiến</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -721,45 +722,48 @@
             </div>
           </div>
 
-          <!-- Controls Bar -->
-          <div class="sdk-actions-bar" id="sdk-actions-bar">
-            <button type="button" class="sdk-act-btn" id="sdk-btn-undo" title="Hoàn tác (Ctrl+Z)">
-              <span class="sdk-act-icon" aria-hidden="true">↶</span>
-              <span>Hoàn tác</span>
-            </button>
-            <button type="button" class="sdk-act-btn" id="sdk-btn-redo" title="Làm lại (Ctrl+Y)">
-              <span class="sdk-act-icon" aria-hidden="true">↷</span>
-              <span>Làm lại</span>
-            </button>
-            <button type="button" class="sdk-act-btn" id="sdk-btn-erase" title="Xóa ô (Backspace/Delete)">
-              <span class="sdk-act-icon" aria-hidden="true">⌫</span>
-              <span>Xóa</span>
-            </button>
-            <button type="button" class="sdk-act-btn" id="sdk-btn-notes" aria-pressed="false" title="Bật/tắt ghi chú (N)">
-              <span class="sdk-act-icon" aria-hidden="true">✎</span>
-              <span>Ghi chú</span>
-            </button>
-            <button type="button" class="sdk-act-btn is-hint" id="sdk-btn-hint" title="Gợi ý suy luận 3 nấc">
-              <span class="sdk-act-icon" aria-hidden="true">💡</span>
-              <span>Gợi ý</span>
-            </button>
-          </div>
+          <!-- Controls Column (stacks below board on desktop/portrait, sits right beside board on mobile landscape) -->
+          <div class="sdk-controls-col">
+            <!-- Controls Bar -->
+            <div class="sdk-actions-bar" id="sdk-actions-bar">
+              <button type="button" class="sdk-act-btn" id="sdk-btn-undo" title="Hoàn tác (Ctrl+Z)">
+                <span class="sdk-act-icon" aria-hidden="true">↶</span>
+                <span>Hoàn tác</span>
+              </button>
+              <button type="button" class="sdk-act-btn" id="sdk-btn-redo" title="Làm lại (Ctrl+Y)">
+                <span class="sdk-act-icon" aria-hidden="true">↷</span>
+                <span>Làm lại</span>
+              </button>
+              <button type="button" class="sdk-act-btn" id="sdk-btn-erase" title="Xóa ô (Backspace/Delete)">
+                <span class="sdk-act-icon" aria-hidden="true">⌫</span>
+                <span>Xóa</span>
+              </button>
+              <button type="button" class="sdk-act-btn" id="sdk-btn-notes" aria-pressed="false" title="Bật/tắt ghi chú (N)">
+                <span class="sdk-act-icon" aria-hidden="true">✎</span>
+                <span>Ghi chú</span>
+              </button>
+              <button type="button" class="sdk-act-btn is-hint" id="sdk-btn-hint" title="Gợi ý suy luận 3 nấc">
+                <span class="sdk-act-icon" aria-hidden="true">💡</span>
+                <span>Gợi ý</span>
+              </button>
+            </div>
 
-          <!-- Number Pad 1-9 with remaining counts -->
-          <div class="sdk-numpad" id="sdk-numpad" aria-label="Bàn phím số 1 đến 9">
-            <button type="button" class="sdk-num-btn" data-digit="1"><span class="sdk-num-digit">1</span><span class="sdk-num-rem">còn 9</span></button>
-            <button type="button" class="sdk-num-btn" data-digit="2"><span class="sdk-num-digit">2</span><span class="sdk-num-rem">còn 9</span></button>
-            <button type="button" class="sdk-num-btn" data-digit="3"><span class="sdk-num-digit">3</span><span class="sdk-num-rem">còn 9</span></button>
-            <button type="button" class="sdk-num-btn" data-digit="4"><span class="sdk-num-digit">4</span><span class="sdk-num-rem">còn 9</span></button>
-            <button type="button" class="sdk-num-btn" data-digit="5"><span class="sdk-num-digit">5</span><span class="sdk-num-rem">còn 9</span></button>
-            <button type="button" class="sdk-num-btn" data-digit="6"><span class="sdk-num-digit">6</span><span class="sdk-num-rem">còn 9</span></button>
-            <button type="button" class="sdk-num-btn" data-digit="7"><span class="sdk-num-digit">7</span><span class="sdk-num-rem">còn 9</span></button>
-            <button type="button" class="sdk-num-btn" data-digit="8"><span class="sdk-num-digit">8</span><span class="sdk-num-rem">còn 9</span></button>
-            <button type="button" class="sdk-num-btn" data-digit="9"><span class="sdk-num-digit">9</span><span class="sdk-num-rem">còn 9</span></button>
-          </div>
+            <!-- Number Pad 1-9 with remaining counts -->
+            <div class="sdk-numpad" id="sdk-numpad" aria-label="Bàn phím số 1 đến 9">
+              <button type="button" class="sdk-num-btn" data-digit="1"><span class="sdk-num-digit">1</span><span class="sdk-num-rem">còn 9</span></button>
+              <button type="button" class="sdk-num-btn" data-digit="2"><span class="sdk-num-digit">2</span><span class="sdk-num-rem">còn 9</span></button>
+              <button type="button" class="sdk-num-btn" data-digit="3"><span class="sdk-num-digit">3</span><span class="sdk-num-rem">còn 9</span></button>
+              <button type="button" class="sdk-num-btn" data-digit="4"><span class="sdk-num-digit">4</span><span class="sdk-num-rem">còn 9</span></button>
+              <button type="button" class="sdk-num-btn" data-digit="5"><span class="sdk-num-digit">5</span><span class="sdk-num-rem">còn 9</span></button>
+              <button type="button" class="sdk-num-btn" data-digit="6"><span class="sdk-num-digit">6</span><span class="sdk-num-rem">còn 9</span></button>
+              <button type="button" class="sdk-num-btn" data-digit="7"><span class="sdk-num-digit">7</span><span class="sdk-num-rem">còn 9</span></button>
+              <button type="button" class="sdk-num-btn" data-digit="8"><span class="sdk-num-digit">8</span><span class="sdk-num-rem">còn 9</span></button>
+              <button type="button" class="sdk-num-btn" data-digit="9"><span class="sdk-num-digit">9</span><span class="sdk-num-rem">còn 9</span></button>
+            </div>
 
-          <div class="sdk-submit-row">
-            <button type="button" class="btn-primary btn-full" id="sdk-btn-submit" hidden>Kiểm tra &amp; Nộp bài</button>
+            <div class="sdk-submit-row">
+              <button type="button" class="btn-primary btn-full" id="sdk-btn-submit" hidden>Kiểm tra &amp; Nộp bài</button>
+            </div>
           </div>
         </div>
       </div>

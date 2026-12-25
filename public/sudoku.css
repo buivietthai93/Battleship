@@ -223,11 +223,17 @@
     0 12px 28px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 245, 214, 0.45);
   overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: contain;
 }
 
 .sdk-board {
   width: 100%;
   height: 100%;
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   grid-template-rows: repeat(9, 1fr);
@@ -235,7 +241,10 @@
   border-radius: 6px;
   overflow: hidden;
   user-select: none;
-  touch-action: manipulation;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  overscroll-behavior: contain;
   background:
     repeating-linear-gradient(
       88deg,
@@ -245,6 +254,22 @@
       transparent 22px
     ),
     linear-gradient(180deg, var(--sdk-wood-bg) 0%, var(--sdk-wood-bg-alt) 100%);
+}
+
+@supports (font-size: 1cqw) {
+  .sdk-board .sdk-cell {
+    font-size: clamp(14px, 5.8cqw, 28px);
+  }
+  .sdk-board .sdk-note-num {
+    font-size: clamp(6.5px, 2.2cqw, 11px);
+  }
+}
+
+.sdk-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
 }
 
 .sdk-cell {
@@ -941,23 +966,72 @@
   color: var(--text);
 }
 
-/* ---------------- Responsive (down to 360px, zero horizontal scroll) ---------------- */
+/* ---------------- Responsive: Desktop compact, Mobile Portrait & Landscape ---------------- */
+@media (min-width: 961px) and (max-height: 820px) {
+  .sdk-header {
+    margin-bottom: 12px;
+  }
+  .sdk-header .page-sub {
+    display: none;
+  }
+  .sdk-board-stage {
+    width: min(100%, calc(100vh - 285px), calc(100dvh - 285px), 460px);
+  }
+}
+
 @media (max-width: 960px) {
   .sdk-layout {
     grid-template-columns: minmax(0, 540px);
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 900px), (pointer: coarse) {
+  .sdk-mode-tab,
+  .sdk-level-tab,
+  .sdk-lb-tab,
+  .sdk-btn-sm,
+  .sdk-act-btn,
+  .sdk-num-btn,
+  .sdk-hint-close,
+  .sdk-solo-lvl-card,
+  .sdk-overlay button,
+  .sdk-hint-actions button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Compact header so Board + Actions + 1-9 Numpad fit in 1 viewport on 390x844, 360x800 and 360x640 */
   .sdk-header {
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .sdk-header > div:first-child {
+    display: none;
+  }
+
+  .sdk-header-right {
+    width: 100%;
+    gap: 6px;
+  }
+
+  #screen-sudoku .g2048-mode-tabs {
+    width: 100%;
+    padding: 3px;
+  }
+
+  .sdk-mode-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 13px;
   }
 
   .sdk-level-tabs {
     width: 100%;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 3px;
   }
 
   .sdk-level-tab {
@@ -966,22 +1040,115 @@
     text-align: center;
   }
 
+  /* Hide header during active Solo 1v1 match for maximum 1-viewport board space */
+  #screen-sudoku.sdk-in-solo-match .sdk-header {
+    display: none;
+  }
+
+  .sdk-solo-hud {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+  }
+
+  .sdk-solo-hud .avatar-sm {
+    display: none;
+  }
+
+  .sdk-solo-hud .g2048-hud-name {
+    font-size: 11.5px;
+    max-width: 96px;
+  }
+
+  .sdk-solo-hud .g2048-hud-nums {
+    font-size: 12.5px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .sdk-solo-hud .g2048-hud-center {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-top: 0;
+    border-bottom: 0;
+    padding: 0 8px;
+  }
+
+  .sdk-solo-hud .g2048-hud-mode {
+    font-size: 9px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+
+  .sdk-solo-hud .g2048-hud-timer {
+    font-size: 18px;
+  }
+
+  .sdk-hud-err-pill {
+    font-size: 10px;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+
+  .sdk-main {
+    gap: 6px;
+  }
+
+  /* Single compact strip: Timer + Mistakes + Pause/Sound/New */
+  .sdk-topbar-strip {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .sdk-timer-group {
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .sdk-timer-pill,
+  .sdk-mistakes-pill {
+    padding: 6px 8px;
+    min-height: 44px;
+    font-size: 12.5px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .sdk-hint-status-badge {
+    display: none;
+  }
+
+  .sdk-top-actions {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .sdk-btn-sm {
+    padding: 6px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
   .sdk-board-card {
-    padding: 10px;
-    gap: 10px;
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .sdk-controls-col {
+    gap: 6px;
   }
 
   .sdk-board-stage {
     padding: 4px;
     border-radius: 10px;
+    width: min(calc(100vw - 36px), calc(100vh - 398px), calc(100dvh - 398px), 440px);
+    max-width: 100%;
   }
 
-  .sdk-cell {
-    font-size: clamp(16px, 5vw, 22px);
-  }
-
-  .sdk-note-num {
-    font-size: clamp(7px, 2.2vw, 9.5px);
+  #screen-sudoku.sdk-in-solo-match .sdk-board-stage {
+    width: min(calc(100vw - 36px), calc(100vh - 320px), calc(100dvh - 320px), 440px);
   }
 
   .sdk-actions-bar {
@@ -989,28 +1156,164 @@
   }
 
   .sdk-act-btn {
-    padding: 6px 2px;
+    padding: 4px 2px;
     font-size: 10.5px;
     min-height: 44px;
+    gap: 2px;
+  }
+
+  .sdk-act-icon {
+    font-size: 14px;
   }
 
   .sdk-numpad {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
+    gap: 5px;
   }
 
   .sdk-num-btn {
-    min-height: 46px;
-    padding: 5px 2px;
+    min-height: 44px;
+    padding: 4px 2px;
   }
 
   .sdk-num-digit {
-    font-size: 18px;
+    font-size: 17px;
+  }
+
+  .sdk-num-rem {
+    font-size: 9.5px;
+  }
+
+  .sdk-overlay {
+    padding: 14px 12px;
+    gap: 6px;
+    overflow-y: auto;
+  }
+
+  .sdk-overlay-title {
+    font-size: 20px;
+  }
+
+  .sdk-overlay-desc {
+    font-size: 12px;
   }
 
   .sdk-stats-card,
   .sdk-lb-card,
   .sdk-guide-card {
     padding: 14px;
+  }
+}
+
+@media (max-width: 400px) {
+  .sdk-hide-xs {
+    display: none;
+  }
+  .sdk-timer-pill,
+  .sdk-mistakes-pill {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .sdk-btn-sm {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .sdk-level-tab {
+    font-size: 11px;
+    padding: 8px 2px;
+  }
+}
+
+/* Mobile Landscape (e.g. 844x390): Board on Left, Actions + 3x3 Numpad on Right in 1 Viewport */
+@media (max-height: 500px) and (orientation: landscape) {
+  .sdk-header {
+    margin-bottom: 4px;
+  }
+
+  .sdk-header-right {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #screen-sudoku .g2048-mode-tabs {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .sdk-level-tabs {
+    width: auto;
+    flex: 1;
+  }
+
+  .sdk-main {
+    gap: 4px;
+  }
+
+  #screen-sudoku.sdk-in-solo-match .sdk-topbar-strip {
+    display: none;
+  }
+
+  #screen-sudoku.sdk-in-solo-match .sdk-solo-hud {
+    padding: 4px 10px;
+    margin-bottom: 4px;
+  }
+
+  .sdk-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .sdk-board-card {
+    display: grid;
+    grid-template-columns: auto minmax(220px, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+  }
+
+  .sdk-board-stage {
+    width: min(calc(100vh - 170px), calc(100dvh - 170px), 220px);
+    margin: 0;
+  }
+
+  #screen-sudoku.sdk-in-solo-match .sdk-board-stage {
+    width: min(calc(100vh - 122px), calc(100dvh - 122px), 266px);
+  }
+
+  .sdk-controls-col {
+    gap: 5px;
+    align-self: stretch;
+    justify-content: center;
+  }
+
+  .sdk-actions-bar {
+    gap: 4px;
+  }
+
+  .sdk-act-btn {
+    min-height: 44px;
+    font-size: 10px;
+    padding: 4px 2px;
+  }
+
+  .sdk-numpad {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .sdk-num-btn {
+    min-height: 44px;
+    padding: 3px 2px;
+    flex-direction: row;
+    gap: 5px;
+  }
+
+  .sdk-num-digit {
+    font-size: 17px;
+  }
+
+  .sdk-num-rem {
+    font-size: 10px;
   }
 }
