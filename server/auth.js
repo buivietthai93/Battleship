@@ -65,6 +65,7 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
       const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, {
         expiresIn: '30d',
       });
+      const sudokuSummary = await db.getUserSudokuSummary(user.id);
 
       res.json({
         token,
@@ -80,6 +81,7 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         chessWins: user.chess_wins || 0,
         chessLosses: user.chess_losses || 0,
         chessDraws: user.chess_draws || 0,
+        sudokuSummary,
       });
     } catch (err) {
       if (err && (err.code === 'USER_EXISTS' || err.code === '23505')) {
@@ -115,6 +117,7 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
       const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, {
         expiresIn: '30d',
       });
+      const sudokuSummary = await db.getUserSudokuSummary(user.id);
 
       res.json({
         token,
@@ -130,6 +133,7 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         chessWins: user.chess_wins || 0,
         chessLosses: user.chess_losses || 0,
         chessDraws: user.chess_draws || 0,
+        sudokuSummary,
       });
     } catch (err) {
       console.error('[AUTH] Lỗi đăng nhập:', err);
@@ -152,6 +156,7 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
     try {
       const user = await db.getUserById(payload.id);
       if (!user) return res.status(401).json({ error: 'Tài khoản không tồn tại.' });
+      const sudokuSummary = await db.getUserSudokuSummary(user.id);
       res.json({
         username: user.username,
         avatar: user.avatar || null,
@@ -165,6 +170,7 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         chessWins: user.chess_wins || 0,
         chessLosses: user.chess_losses || 0,
         chessDraws: user.chess_draws || 0,
+        sudokuSummary,
       });
     } catch (err) {
       console.error('[AUTH] Lỗi lấy thông tin tài khoản:', err);

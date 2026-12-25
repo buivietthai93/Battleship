@@ -43,7 +43,15 @@ function createPostgresPool() {
 // ---- JSON fallback helpers ----
 
 function emptyJsonState() {
-  return { nextId: 1, users: [], nextFriendshipId: 1, friendships: [] };
+  return {
+    nextId: 1,
+    users: [],
+    nextFriendshipId: 1,
+    friendships: [],
+    sudokuSessions: [],
+    nextSudokuCompletionId: 1,
+    sudokuCompletions: [],
+  };
 }
 
 function loadJson() {
@@ -62,6 +70,16 @@ function loadJson() {
     if (!Number.isInteger(parsed.nextFriendshipId)) {
       const maxFid = parsed.friendships.reduce((m, f) => Math.max(m, f.id || 0), 0);
       parsed.nextFriendshipId = maxFid + 1;
+    }
+    if (!Array.isArray(parsed.sudokuSessions)) {
+      parsed.sudokuSessions = [];
+    }
+    if (!Array.isArray(parsed.sudokuCompletions)) {
+      parsed.sudokuCompletions = [];
+    }
+    if (!Number.isInteger(parsed.nextSudokuCompletionId)) {
+      const maxCid = parsed.sudokuCompletions.reduce((m, c) => Math.max(m, c.id || 0), 0);
+      parsed.nextSudokuCompletionId = maxCid + 1;
     }
     return parsed;
   } catch (e) {
@@ -139,6 +157,43 @@ async function init() {
     `);
     await pool.query(`
       CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships(addressee_id)
+    `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS sudoku_sessions (
+        id VARCHAR(64) PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        puzzle_id VARCHAR(64) NOT NULL,
+        level SMALLINT NOT NULL,
+        started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        used_hint BOOLEAN NOT NULL DEFAULT FALSE,
+        hint_eliminations JSONB NOT NULL DEFAULT '{}'::jsonb,
+        completed_at TIMESTAMPTZ,
+        elapsed_ms INTEGER
+      )
+    `);
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_sudoku_sessions_user_level
+      ON sudoku_sessions(user_id, level)
+    `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS sudoku_completions (
+        id SERIAL PRIMARY KEY,
+        session_id VARCHAR(64) NOT NULL UNIQUE REFERENCES sudoku_sessions(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        puzzle_id VARCHAR(64) NOT NULL,
+        level SMALLINT NOT NULL,
+        elapsed_ms INTEGER NOT NULL,
+        used_hint BOOLEAN NOT NULL DEFAULT FALSE,
+        completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_sudoku_completions_lb
+      ON sudoku_completions(level, used_hint, elapsed_ms ASC, completed_at ASC)
+    `);
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_sudoku_completions_user
+      ON sudoku_completions(user_id, level)
     `);
     console.log('[DB] Đã kết nối PostgreSQL thành công (lưu trữ vĩnh viễn).');
   } else {
@@ -978,6 +1033,351 @@ async function areFriends(userAId, userBId) {
   return Boolean(existing && existing.status === 'accepted');
 }
 
+// ---- Sudoku Sessions, Completions & Leaderboard ----
+
+function normalizeSudokuSession(row) {
+  if (!row) return null;
+  let elims = {};
+  if (row.hint_eliminations && typeof row.hint_eliminations === 'object') {
+    elims = row.hint_eliminations;
+  } else if (typeof row.hint_eliminations === 'string') {
+    try {
+      elims = JSON.parse(row.hint_eliminations);
+    } catch {
+      elims = {};
+    }
+  }
+  return {
+    id: row.id,
+    userId: row.user_id !== null && row.user_id !== undefined ? Number(row.user_id) : null,
+    puzzleId: row.puzzle_id,
+    level: Number(row.level),
+    startedAt: new Date(row.started_at).toISOString(),
+    usedHint: Boolean(row.used_hint),
+    hintEliminations: elims,
+    completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : null,
+    elapsedMs: row.elapsed_ms !== null && row.elapsed_ms !== undefined ? Number(row.elapsed_ms) : null,
+  };
+}
+
+async function createSudokuSession({ id, userId = null, puzzleId, level, startedAt = new Date().toISOString() }) {
+  const uid = userId !== null && userId !== undefined && Number(userId) > 0 ? Number(userId) : null;
+  const lvl = Number(level);
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `INSERT INTO sudoku_sessions (id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations)
+       VALUES ($1, $2, $3, $4, $5, FALSE, '{}'::jsonb)
+       RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, completed_at, elapsed_ms`,
+      [id, uid, puzzleId, lvl, startedAt]
+    );
+    return normalizeSudokuSession(rows[0]);
+  }
+
+  const data = loadJson();
+  const rec = {
+    id,
+    user_id: uid,
+    puzzle_id: puzzleId,
+    level: lvl,
+    started_at: startedAt,
+    used_hint: false,
+    hint_eliminations: {},
+    completed_at: null,
+    elapsed_ms: null,
+  };
+  data.sudokuSessions.push(rec);
+  saveJson(data);
+  return normalizeSudokuSession(rec);
+}
+
+async function getSudokuSession(sessionId) {
+  const sid = String(sessionId || '').trim();
+  if (!sid) return null;
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `SELECT id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, completed_at, elapsed_ms
+       FROM sudoku_sessions
+       WHERE id = $1`,
+      [sid]
+    );
+    return normalizeSudokuSession(rows[0] || null);
+  }
+
+  const data = loadJson();
+  const found = data.sudokuSessions.find((s) => s.id === sid);
+  return normalizeSudokuSession(found || null);
+}
+
+async function markSudokuSessionHint(sessionId, nextEliminations = null) {
+  const sid = String(sessionId || '').trim();
+  if (!sid) return null;
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `UPDATE sudoku_sessions
+       SET used_hint = TRUE,
+           hint_eliminations = COALESCE($2::jsonb, hint_eliminations)
+       WHERE id = $1 AND completed_at IS NULL
+       RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, completed_at, elapsed_ms`,
+      [sid, nextEliminations ? JSON.stringify(nextEliminations) : null]
+    );
+    return normalizeSudokuSession(rows[0] || null);
+  }
+
+  const data = loadJson();
+  const s = data.sudokuSessions.find((item) => item.id === sid && !item.completed_at);
+  if (!s) return null;
+  s.used_hint = true;
+  if (nextEliminations && typeof nextEliminations === 'object') {
+    s.hint_eliminations = nextEliminations;
+  }
+  saveJson(data);
+  return normalizeSudokuSession(s);
+}
+
+async function completeSudokuSession({ sessionId, elapsedMs, completedAt = new Date().toISOString() }) {
+  const sid = String(sessionId || '').trim();
+  const elapsed = Math.max(1000, Math.floor(Number(elapsedMs) || 1000));
+
+  if (usePostgres) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `UPDATE sudoku_sessions
+         SET completed_at = $2,
+             elapsed_ms = $3
+         WHERE id = $1 AND completed_at IS NULL
+         RETURNING id, user_id, puzzle_id, level, started_at, used_hint, hint_eliminations, completed_at, elapsed_ms`,
+        [sid, completedAt, elapsed]
+      );
+      if (!rows.length) {
+        await client.query('ROLLBACK');
+        return { alreadyCompleted: true };
+      }
+      const session = normalizeSudokuSession(rows[0]);
+      let isNewBest = false;
+      let bestTimeMs = null;
+
+      if (session.userId) {
+        if (!session.usedHint) {
+          const prevRes = await client.query(
+            `SELECT MIN(elapsed_ms) AS min_ms
+             FROM sudoku_completions
+             WHERE user_id = $1 AND level = $2 AND used_hint = FALSE`,
+            [session.userId, session.level]
+          );
+          const prevMin = prevRes.rows[0] && prevRes.rows[0].min_ms !== null
+            ? Number(prevRes.rows[0].min_ms)
+            : null;
+          isNewBest = prevMin === null || elapsed < prevMin;
+          bestTimeMs = prevMin === null ? elapsed : Math.min(prevMin, elapsed);
+        }
+
+        await client.query(
+          `INSERT INTO sudoku_completions (session_id, user_id, puzzle_id, level, elapsed_ms, used_hint, completed_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [session.id, session.userId, session.puzzleId, session.level, elapsed, session.usedHint, completedAt]
+        );
+      }
+
+      await client.query('COMMIT');
+      return { alreadyCompleted: false, session, isNewBest, bestTimeMs };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  const data = loadJson();
+  const s = data.sudokuSessions.find((item) => item.id === sid);
+  if (!s) return { notFound: true };
+  if (s.completed_at) return { alreadyCompleted: true };
+
+  s.completed_at = completedAt;
+  s.elapsed_ms = elapsed;
+  const session = normalizeSudokuSession(s);
+
+  let isNewBest = false;
+  let bestTimeMs = null;
+
+  if (session.userId) {
+    if (!session.usedHint) {
+      const prevTimes = data.sudokuCompletions
+        .filter((c) => c.user_id === session.userId && c.level === session.level && !c.used_hint)
+        .map((c) => Number(c.elapsed_ms));
+      const prevMin = prevTimes.length ? Math.min(...prevTimes) : null;
+      isNewBest = prevMin === null || elapsed < prevMin;
+      bestTimeMs = prevMin === null ? elapsed : Math.min(prevMin, elapsed);
+    }
+
+    data.sudokuCompletions.push({
+      id: data.nextSudokuCompletionId++,
+      session_id: session.id,
+      user_id: session.userId,
+      puzzle_id: session.puzzleId,
+      level: session.level,
+      elapsed_ms: elapsed,
+      used_hint: session.usedHint,
+      completed_at: completedAt,
+    });
+  }
+
+  saveJson(data);
+  return { alreadyCompleted: false, session, isNewBest, bestTimeMs };
+}
+
+async function getUserSeenSudokuPuzzleIds(userId, level) {
+  const uid = Number(userId);
+  const lvl = Number(level);
+  if (!Number.isInteger(uid) || uid <= 0) return [];
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `SELECT DISTINCT puzzle_id FROM sudoku_sessions WHERE user_id = $1 AND level = $2`,
+      [uid, lvl]
+    );
+    return rows.map((r) => r.puzzle_id);
+  }
+
+  const data = loadJson();
+  const set = new Set();
+  for (const s of data.sudokuSessions) {
+    if (s.user_id === uid && Number(s.level) === lvl) {
+      set.add(s.puzzle_id);
+    }
+  }
+  return Array.from(set);
+}
+
+async function getSudokuLeaderboard(level, limit = 10) {
+  const lvl = Number(level);
+  if (!Number.isInteger(lvl) || lvl < 1 || lvl > 4) return [];
+  const lim = Math.min(50, Math.max(1, Number(limit) || 10));
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `SELECT u.id, u.username, u.avatar,
+              MIN(c.elapsed_ms) AS best_time_ms,
+              COUNT(*)::int AS ranked_wins,
+              MIN(c.completed_at) AS first_achieved_at
+       FROM sudoku_completions c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.level = $1 AND c.used_hint = FALSE
+       GROUP BY u.id, u.username, u.avatar
+       ORDER BY best_time_ms ASC, first_achieved_at ASC, u.id ASC
+       LIMIT $2`,
+      [lvl, lim]
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      username: r.username,
+      avatar: r.avatar || null,
+      bestTimeMs: Number(r.best_time_ms),
+      rankedWins: Number(r.ranked_wins) || 1,
+    }));
+  }
+
+  const data = loadJson();
+  const usersById = new Map(data.users.map((u) => [u.id, u]));
+  const bestByUser = new Map();
+
+  for (const c of data.sudokuCompletions) {
+    if (Number(c.level) !== lvl || c.used_hint) continue;
+    const u = usersById.get(c.user_id);
+    if (!u) continue;
+    const prev = bestByUser.get(c.user_id);
+    const ms = Number(c.elapsed_ms);
+    const ts = new Date(c.completed_at).getTime() || 0;
+    if (!prev) {
+      bestByUser.set(c.user_id, {
+        id: u.id,
+        username: u.username,
+        avatar: u.avatar || null,
+        bestTimeMs: ms,
+        rankedWins: 1,
+        achievedTs: ts,
+      });
+    } else {
+      prev.rankedWins += 1;
+      if (ms < prev.bestTimeMs || (ms === prev.bestTimeMs && ts < prev.achievedTs)) {
+        prev.bestTimeMs = ms;
+        prev.achievedTs = ts;
+      }
+    }
+  }
+
+  return Array.from(bestByUser.values())
+    .sort((a, b) => {
+      if (a.bestTimeMs !== b.bestTimeMs) return a.bestTimeMs - b.bestTimeMs;
+      if (a.achievedTs !== b.achievedTs) return a.achievedTs - b.achievedTs;
+      return a.id - b.id;
+    })
+    .slice(0, lim)
+    .map(({ id, username, avatar, bestTimeMs, rankedWins }) => ({
+      id,
+      username,
+      avatar,
+      bestTimeMs,
+      rankedWins,
+    }));
+}
+
+async function getUserSudokuSummary(userId) {
+  const uid = Number(userId);
+  const empty = {
+    totalSolved: 0,
+    rankedSolved: 0,
+    bestTimes: { 1: null, 2: null, 3: null, 4: null },
+    solvedByLevel: { 1: 0, 2: 0, 3: 0, 4: 0 },
+  };
+  if (!Number.isInteger(uid) || uid <= 0) return empty;
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `SELECT level,
+              COUNT(*)::int AS total_cnt,
+              COUNT(*) FILTER (WHERE used_hint = FALSE)::int AS ranked_cnt,
+              MIN(elapsed_ms) FILTER (WHERE used_hint = FALSE) AS best_ms
+       FROM sudoku_completions
+       WHERE user_id = $1
+       GROUP BY level`,
+      [uid]
+    );
+    for (const r of rows) {
+      const lvl = Number(r.level);
+      if (lvl >= 1 && lvl <= 4) {
+        empty.solvedByLevel[lvl] = Number(r.total_cnt) || 0;
+        empty.totalSolved += Number(r.total_cnt) || 0;
+        empty.rankedSolved += Number(r.ranked_cnt) || 0;
+        empty.bestTimes[lvl] = r.best_ms !== null && r.best_ms !== undefined ? Number(r.best_ms) : null;
+      }
+    }
+    return empty;
+  }
+
+  const data = loadJson();
+  for (const c of data.sudokuCompletions) {
+    if (c.user_id !== uid) continue;
+    const lvl = Number(c.level);
+    if (lvl < 1 || lvl > 4) continue;
+    empty.totalSolved += 1;
+    empty.solvedByLevel[lvl] += 1;
+    if (!c.used_hint) {
+      empty.rankedSolved += 1;
+      const ms = Number(c.elapsed_ms);
+      if (empty.bestTimes[lvl] === null || ms < empty.bestTimes[lvl]) {
+        empty.bestTimes[lvl] = ms;
+      }
+    }
+  }
+  return empty;
+}
+
 async function close() {
   if (pool) {
     await pool.end();
@@ -1015,4 +1415,11 @@ module.exports = {
   getFriendsOverview,
   getAcceptedFriendIds,
   areFriends,
+  createSudokuSession,
+  getSudokuSession,
+  markSudokuSessionHint,
+  completeSudokuSession,
+  getUserSeenSudokuPuzzleIds,
+  getSudokuLeaderboard,
+  getUserSudokuSummary,
 };

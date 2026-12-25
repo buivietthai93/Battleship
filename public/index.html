@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>DRAKENGAME — Cổng game trực tuyến | Cờ Vua · Cờ Caro · 2048 · Hải Chiến</title>
+<title>DRAKENGAME — Cổng game trực tuyến | Sudoku · Cờ Vua · Cờ Caro · 2048 · Hải Chiến</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="game2048.css" />
 <link rel="stylesheet" href="caro.css" />
 <link rel="stylesheet" href="chess.css" />
+<link rel="stylesheet" href="sudoku.css" />
 </head>
 <body>
 
@@ -91,7 +92,7 @@
         </h1>
 
         <p class="hero-sub">
-          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để chiến Cờ Caro 1v1, Hải Chiến 1v1 và đua top kỷ lục 2048.
+          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để giải Sudoku 9×9, chiến Cờ Vua, Cờ Caro 1v1, Hải Chiến 1v1 và đua top kỷ lục 2048.
         </p>
 
         <div class="hero-steps">
@@ -179,6 +180,36 @@
     <div class="hub-grid">
       <div class="hub-main">
         <div class="hub-games-grid">
+          <!-- Game Card: Sudoku 9x9 -->
+          <article class="card hub-game-card hub-game-sudoku">
+            <div class="hub-card-visual visual-sudoku" aria-hidden="true">
+              <div class="mini-sudoku-grid">
+                <span class="msd-c is-g">5</span><span class="msd-c">3</span><span class="msd-c"></span><span class="msd-c is-g">7</span>
+                <span class="msd-c">6</span><span class="msd-c is-g">1</span><span class="msd-c is-hi">9</span><span class="msd-c">5</span>
+                <span class="msd-c"></span><span class="msd-c is-g">9</span><span class="msd-c">8</span><span class="msd-c"></span>
+                <span class="msd-c is-g">8</span><span class="msd-c"></span><span class="msd-c is-g">6</span><span class="msd-c">3</span>
+              </div>
+            </div>
+            <div class="hub-card-body">
+              <div class="hub-card-tags">
+                <span class="hub-badge badge-new">MỚI</span>
+                <span class="hub-badge">TRÍ TUỆ · 4 MỨC</span>
+              </div>
+              <h2 class="hub-game-title">SUDOKU</h2>
+              <p class="hub-game-desc">
+                Sudoku 9×9 cổ điển chuẩn suy luận logic (không cần đoán), 4 cấp độ từ Dễ đến Chuyên gia kèm gợi ý giải thích 3 nấc.
+              </p>
+              <div class="hub-game-meta">
+                <span>Đã giải: <strong class="text-orange" id="hub-sudoku-solved">0</strong></span>
+                <span>Nhanh nhất: <strong class="text-teal" id="hub-sudoku-best">—</strong></span>
+              </div>
+              <button type="button" class="btn-primary btn-full hub-play-btn" id="btn-open-sudoku">
+                <span>CHƠI SUDOKU</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+
           <!-- Game Card: Cờ Vua -->
           <article class="card hub-game-card hub-game-chess">
             <div class="hub-card-visual visual-chess" aria-hidden="true">
@@ -348,6 +379,200 @@
           <div class="g2048-lb-list" id="hub-2048-leaderboard">
             <p class="g2048-lb-empty">Chưa có dữ liệu bảng xếp hạng.</p>
           </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 1.7: GAME SUDOKU 9x9 SCREEN ===================== -->
+  <section id="screen-sudoku" class="screen">
+    <div class="sdk-header">
+      <div>
+        <div class="kicker">// DRAKENGAME · SUDOKU 9×9 CỔ ĐIỂN</div>
+        <h1 class="page-heading-lg">SUDOKU</h1>
+        <p class="page-sub">Điền số 1–9 sao cho mỗi hàng, mỗi cột và mỗi khối 3×3 không trùng nhau. Mọi đề đều giải được hoàn toàn bằng suy luận logic.</p>
+      </div>
+
+      <div class="sdk-header-right">
+        <div class="sdk-level-tabs" id="sdk-level-tabs" role="tablist" aria-label="Chọn độ khó Sudoku">
+          <button type="button" class="sdk-level-tab active" data-level="1" role="tab">Dễ</button>
+          <button type="button" class="sdk-level-tab" data-level="2" role="tab">Trung bình</button>
+          <button type="button" class="sdk-level-tab" data-level="3" role="tab">Khó</button>
+          <button type="button" class="sdk-level-tab" data-level="4" role="tab">Chuyên gia</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sdk-layout">
+      <div class="sdk-main">
+        <div class="sdk-topbar-strip">
+          <div class="sdk-timer-group">
+            <div class="sdk-timer-pill" id="sdk-timer-pill" title="Thời gian tính cả lúc tạm dừng">
+              <span aria-hidden="true">⏱</span>
+              <span id="sdk-timer">00:00</span>
+            </div>
+            <span class="sdk-hint-status-badge" id="sdk-hint-badge" hidden>Đã dùng gợi ý · Không xếp hạng</span>
+          </div>
+
+          <div class="sdk-top-actions">
+            <button type="button" class="btn-outline sdk-btn-sm" id="sdk-btn-pause">⏸ Tạm dừng</button>
+            <button type="button" class="btn-outline sdk-btn-sm" id="sdk-btn-sound" title="Bật/tắt âm thanh">
+              <span id="sdk-sound-label">🔊 Âm</span>
+            </button>
+            <button type="button" class="btn-primary sdk-btn-sm" id="sdk-btn-new">Ván mới</button>
+          </div>
+        </div>
+
+        <div class="sdk-status-banner" id="sdk-board-status" role="status" aria-live="polite" hidden></div>
+
+        <!-- 3-Tier Hint Panel (placed right above board so explanation & highlights are visible together) -->
+        <div class="card sdk-hint-panel" id="sdk-hint-panel" hidden>
+          <div class="sdk-hint-head">
+            <span class="sdk-hint-title">💡 Gợi ý suy luận</span>
+            <button type="button" class="sdk-hint-close" id="sdk-hint-btn-close" aria-label="Đóng gợi ý">×</button>
+          </div>
+          <div class="sdk-hint-meta">
+            <div><strong>Nấc 1 · Kỹ thuật:</strong> <span id="sdk-hint-tech">—</span></div>
+            <div><strong>Vùng cần nhìn:</strong> <span id="sdk-hint-area">—</span></div>
+          </div>
+          <div class="sdk-hint-explain" id="sdk-hint-explain" hidden></div>
+          <div class="sdk-hint-actions">
+            <button type="button" class="btn-outline sdk-btn-sm" id="sdk-hint-btn-tier2">Nấc 2: Xem giải thích &amp; tô sáng</button>
+            <button type="button" class="btn-primary sdk-btn-sm" id="sdk-hint-btn-tier3">Nấc 3: Áp dụng bước này</button>
+          </div>
+        </div>
+
+        <div class="card sdk-board-card">
+          <div class="sdk-board-stage">
+            <div class="sdk-board" id="sdk-board" role="grid" aria-label="Bàn cờ Sudoku 9×9"></div>
+
+            <!-- Pause Overlay (covers board completely) -->
+            <div class="sdk-overlay" id="sdk-overlay-pause" hidden>
+              <div class="sdk-overlay-badge">ĐANG TẠM DỪNG</div>
+              <h2 class="sdk-overlay-title">BÀN CỜ ĐÃ ĐƯỢC CHE</h2>
+              <p class="sdk-overlay-desc">Bấm Tiếp tục để hiện lại bàn Sudoku và giải tiếp.</p>
+              <p class="sdk-overlay-note">Lưu ý: Thời gian xếp hạng vẫn tính cả lúc tạm dừng.</p>
+              <button type="button" class="btn-primary" id="sdk-btn-resume">Tiếp tục chơi</button>
+            </div>
+
+            <!-- Loading Overlay -->
+            <div class="sdk-overlay" id="sdk-overlay-loading" hidden>
+              <div class="sdk-overlay-badge">SUDOKU 9×9</div>
+              <p class="sdk-overlay-desc">Đang chuẩn bị đề Sudoku...</p>
+            </div>
+
+            <!-- Victory Overlay -->
+            <div class="sdk-overlay" id="sdk-overlay-win" hidden>
+              <div class="sdk-overlay-badge">★ HOÀN THÀNH ★</div>
+              <h2 class="sdk-overlay-title">CHIẾN THẮNG!</h2>
+              <div class="sdk-win-stats">
+                <div class="sdk-win-stat">
+                  <span>Thời gian</span>
+                  <strong id="sdk-win-time">00:00</strong>
+                </div>
+                <div class="sdk-win-stat">
+                  <span>Độ khó</span>
+                  <strong id="sdk-win-level">Dễ</strong>
+                </div>
+              </div>
+              <p class="sdk-overlay-desc" id="sdk-win-rank-note"></p>
+              <button type="button" class="btn-primary" id="sdk-btn-win-new">Chơi ván mới</button>
+            </div>
+          </div>
+
+          <!-- Controls Bar -->
+          <div class="sdk-actions-bar">
+            <button type="button" class="sdk-act-btn" id="sdk-btn-undo" title="Hoàn tác (Ctrl+Z)">
+              <span class="sdk-act-icon" aria-hidden="true">↶</span>
+              <span>Hoàn tác</span>
+            </button>
+            <button type="button" class="sdk-act-btn" id="sdk-btn-redo" title="Làm lại (Ctrl+Y)">
+              <span class="sdk-act-icon" aria-hidden="true">↷</span>
+              <span>Làm lại</span>
+            </button>
+            <button type="button" class="sdk-act-btn" id="sdk-btn-erase" title="Xóa ô (Backspace/Delete)">
+              <span class="sdk-act-icon" aria-hidden="true">⌫</span>
+              <span>Xóa</span>
+            </button>
+            <button type="button" class="sdk-act-btn" id="sdk-btn-notes" aria-pressed="false" title="Bật/tắt ghi chú (N)">
+              <span class="sdk-act-icon" aria-hidden="true">✎</span>
+              <span>Ghi chú</span>
+            </button>
+            <button type="button" class="sdk-act-btn is-hint" id="sdk-btn-hint" title="Gợi ý suy luận 3 nấc">
+              <span class="sdk-act-icon" aria-hidden="true">💡</span>
+              <span>Gợi ý</span>
+            </button>
+          </div>
+
+          <!-- Number Pad 1-9 with remaining counts -->
+          <div class="sdk-numpad" id="sdk-numpad" aria-label="Bàn phím số 1 đến 9">
+            <button type="button" class="sdk-num-btn" data-digit="1"><span class="sdk-num-digit">1</span><span class="sdk-num-rem">còn 9</span></button>
+            <button type="button" class="sdk-num-btn" data-digit="2"><span class="sdk-num-digit">2</span><span class="sdk-num-rem">còn 9</span></button>
+            <button type="button" class="sdk-num-btn" data-digit="3"><span class="sdk-num-digit">3</span><span class="sdk-num-rem">còn 9</span></button>
+            <button type="button" class="sdk-num-btn" data-digit="4"><span class="sdk-num-digit">4</span><span class="sdk-num-rem">còn 9</span></button>
+            <button type="button" class="sdk-num-btn" data-digit="5"><span class="sdk-num-digit">5</span><span class="sdk-num-rem">còn 9</span></button>
+            <button type="button" class="sdk-num-btn" data-digit="6"><span class="sdk-num-digit">6</span><span class="sdk-num-rem">còn 9</span></button>
+            <button type="button" class="sdk-num-btn" data-digit="7"><span class="sdk-num-digit">7</span><span class="sdk-num-rem">còn 9</span></button>
+            <button type="button" class="sdk-num-btn" data-digit="8"><span class="sdk-num-digit">8</span><span class="sdk-num-rem">còn 9</span></button>
+            <button type="button" class="sdk-num-btn" data-digit="9"><span class="sdk-num-digit">9</span><span class="sdk-num-rem">còn 9</span></button>
+          </div>
+
+          <div class="sdk-submit-row">
+            <button type="button" class="btn-primary btn-full" id="sdk-btn-submit" hidden>Kiểm tra &amp; Nộp bài</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Sidebar -->
+      <aside class="sdk-side">
+        <div class="card sdk-stats-card">
+          <div class="card-head-row">
+            <h3 class="card-title-sm">Thành tích Sudoku</h3>
+            <span class="sdk-puzzle-code" id="sdk-puzzle-code">—</span>
+          </div>
+          <div class="profile-stats">
+            <div class="profile-stat-box">
+              <span class="stat-val text-orange" id="sdk-stat-total">0</span>
+              <span class="stat-lbl">Đã giải</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-val text-teal" id="sdk-stat-ranked">0</span>
+              <span class="stat-lbl">Không gợi ý</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-val" id="sdk-stat-best-cur">—</span>
+              <span class="stat-lbl">Nhanh nhất</span>
+            </div>
+          </div>
+          <p class="profile-note" id="sdk-sync-note">Thành tích được lưu vào tài khoản DrakenGame.</p>
+          <p class="sdk-timer-rule-note">⏱ Thời gian xếp hạng được máy chủ tính liên tục từ lúc bắt đầu (bao gồm cả lúc tạm dừng). Ván có dùng gợi ý vẫn được lưu nhưng không lên bảng xếp hạng.</p>
+        </div>
+
+        <div class="card sdk-lb-card">
+          <div class="card-head-row">
+            <h3 class="card-title-sm">Bảng xếp hạng Sudoku</h3>
+            <button type="button" class="btn-link-sm" id="sdk-btn-refresh-lb">Làm mới</button>
+          </div>
+          <div class="sdk-lb-tabs" id="sdk-lb-tabs">
+            <button type="button" class="sdk-lb-tab active" data-lb-level="1">Dễ</button>
+            <button type="button" class="sdk-lb-tab" data-lb-level="2">T.Bình</button>
+            <button type="button" class="sdk-lb-tab" data-lb-level="3">Khó</button>
+            <button type="button" class="sdk-lb-tab" data-lb-level="4">C.Gia</button>
+          </div>
+          <div class="g2048-lb-list" id="sdk-leaderboard">
+            <p class="g2048-lb-empty">Đang tải bảng xếp hạng...</p>
+          </div>
+        </div>
+
+        <div class="card sdk-guide-card">
+          <h3 class="card-title-sm">Phím tắt &amp; Cách chơi</h3>
+          <ul class="sdk-shortcuts-list">
+            <li><kbd>1</kbd>–<kbd>9</kbd>: Điền số hoặc thêm/bỏ ghi chú nháp.</li>
+            <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>: Di chuyển giữa các ô.</li>
+            <li><kbd>Backspace</kbd> / <kbd>Delete</kbd>: Xóa ô đang chọn.</li>
+            <li><kbd>N</kbd>: Bật/tắt chế độ ghi chú · <kbd>Ctrl+Z</kbd>: Hoàn tác.</li>
+            <li>Ô báo đỏ kèm dấu <strong>!</strong> khi vi phạm luật trùng hàng, cột hoặc khối 3×3.</li>
+          </ul>
         </div>
       </aside>
     </div>
@@ -2094,6 +2319,7 @@
 <script src="chessConfig.js"></script>
 <script src="chessAssets.js"></script>
 <script src="chess.js"></script>
+<script src="sudoku.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { JWT_SECRET } = require('./auth');
+const { createSudokuRouter } = require('./sudoku');
 
 function isValidTile(n) {
   if (n === 0) return true;
@@ -65,6 +66,9 @@ function createGamesRouter() {
       res.status(500).json({ error: 'Không thể lưu điểm kỷ lục 2048.' });
     }
   });
+
+  // Sudoku 9x9 API (sessions, hints, verification, leaderboards)
+  router.use('/sudoku', createSudokuRouter());
 
   return router;
 }

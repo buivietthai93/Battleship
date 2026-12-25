@@ -31,6 +31,7 @@
     chessWins: 0,
     chessLosses: 0,
     chessDraws: 0,
+    sudokuSummary: null,
     socket: null,
     roomId: null,
     lastMode: 'ai', // 'ai' | 'queue' | 'private'
@@ -109,10 +110,10 @@
 
     matchup.hidden = true;
     userBox.hidden = !state.username;
-    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess';
+    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess' || screenId === 'screen-sudoku';
     logoutBtn.hidden = !showLogout;
     if (navHubBtn) {
-      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess' || screenId === 'screen-gameover');
+      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess' || screenId === 'screen-sudoku' || screenId === 'screen-gameover');
     }
   }
 
@@ -152,6 +153,13 @@
         window.DrakenChess.onEnter();
       } else if (prevScreen === 'screen-chess') {
         window.DrakenChess.onLeave();
+      }
+    }
+    if (window.DrakenSudoku) {
+      if (id === 'screen-sudoku') {
+        window.DrakenSudoku.onEnter();
+      } else if (prevScreen === 'screen-sudoku') {
+        window.DrakenSudoku.onLeave();
       }
     }
   }
@@ -577,11 +585,14 @@
     state.chessWins = 0;
     state.chessLosses = 0;
     state.chessDraws = 0;
+    state.sudokuSummary = null;
     state.friends = [];
     state.incomingRequests = [];
     state.outgoingRequests = [];
     syncFriendsCardVisibility();
     connectSocket();
+    if (window.DrakenSudoku) window.DrakenSudoku.syncAccount();
+    updateUserViews();
     showScreen('screen-hub');
   });
 
@@ -605,6 +616,7 @@
     state.chessWins = 0;
     state.chessLosses = 0;
     state.chessDraws = 0;
+    state.sudokuSummary = null;
     state.privateRoom = null;
     state.pendingRoomCode = null;
     state.friends = [];
@@ -617,6 +629,7 @@
     closeRematchModal();
     $('#room-invite-stack').innerHTML = '';
     if (window.Draken2048) window.Draken2048.syncAccount();
+    if (window.DrakenSudoku) window.DrakenSudoku.syncAccount();
     showScreen('screen-auth');
   });
 
@@ -635,6 +648,7 @@
     state.chessWins = data.chessWins || 0;
     state.chessLosses = data.chessLosses || 0;
     state.chessDraws = data.chessDraws || 0;
+    state.sudokuSummary = data.sudokuSummary || null;
     localStorage.setItem('bs_token', data.token);
     localStorage.setItem('bs_username', data.username);
     updateUserViews();
@@ -642,6 +656,7 @@
     fetchFriends();
     connectSocket();
     if (window.Draken2048) window.Draken2048.syncAccount();
+    if (window.DrakenSudoku) window.DrakenSudoku.syncAccount();
     showScreen(state.autoJoinRoomCode ? 'screen-lobby' : 'screen-hub');
   }
 
@@ -683,6 +698,11 @@
     if ($('#hub-caro-winrate')) $('#hub-caro-winrate').textContent = caroWinRate;
     if ($('#hub-2048-best')) $('#hub-2048-best').textContent = best2048.toLocaleString('vi-VN');
     if ($('#hub-2048-tile')) $('#hub-2048-tile').textContent = best2048Tile > 0 ? String(best2048Tile) : '—';
+    if (window.DrakenSudoku) {
+      const sdkHub = window.DrakenSudoku.getBestSummaryForHub();
+      if ($('#hub-sudoku-solved')) $('#hub-sudoku-solved').textContent = String(sdkHub.totalSolved || 0);
+      if ($('#hub-sudoku-best')) $('#hub-sudoku-best').textContent = window.DrakenSudoku.formatTime(sdkHub.fastestMs);
+    }
     if ($('#hub-bs-record')) $('#hub-bs-record').textContent = `${wins}T · ${losses}B`;
     if ($('#hub-bs-winrate')) $('#hub-bs-winrate').textContent = winRate;
     if ($('#hub-stat-2048')) $('#hub-stat-2048').textContent = best2048.toLocaleString('vi-VN');
@@ -738,10 +758,12 @@
       state.chessWins = data.chessWins || 0;
       state.chessLosses = data.chessLosses || 0;
       state.chessDraws = data.chessDraws || 0;
+      state.sudokuSummary = data.sudokuSummary || null;
       updateUserViews();
       if (window.Draken2048) window.Draken2048.syncAccount();
       if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
       if (window.DrakenChess) window.DrakenChess.updateMyRecordHeader();
+      if (window.DrakenSudoku) window.DrakenSudoku.syncAccount();
     } catch {}
   }
 
@@ -1024,6 +1046,11 @@
 
   if ($('#btn-brand-home')) $('#btn-brand-home').addEventListener('click', navigateToHub);
   if ($('#btn-nav-hub')) $('#btn-nav-hub').addEventListener('click', navigateToHub);
+  if ($('#btn-open-sudoku')) {
+    $('#btn-open-sudoku').addEventListener('click', () => {
+      showScreen('screen-sudoku');
+    });
+  }
   if ($('#btn-open-chess')) {
     $('#btn-open-chess').addEventListener('click', () => {
       showScreen('screen-chess');
@@ -3240,6 +3267,25 @@
     });
   }
 
+  if (window.DrakenSudoku) {
+    window.DrakenSudoku.init({
+      apiBase,
+      toast,
+      createAvatarNode,
+      getAccount: () => ({
+        token: state.token,
+        username: state.username,
+        isGuest: state.isGuest || !state.token,
+        sudokuSummary: state.sudokuSummary,
+      }),
+      onSummaryUpdated: (summary) => {
+        if (summary) state.sudokuSummary = summary;
+        updateUserViews();
+      },
+      isActiveScreen: () => state.activeScreen === 'screen-sudoku',
+    });
+  }
+
   function consumeOAuthHash() {
     const rawHash = (window.location.hash || '').replace(/^#/, '');
     if (!rawHash || (!rawHash.includes('oauth_token=') && !rawHash.includes('oauth_error='))) {
@@ -3297,11 +3343,13 @@
           state.chessWins = data.chessWins || 0;
           state.chessLosses = data.chessLosses || 0;
           state.chessDraws = data.chessDraws || 0;
+          state.sudokuSummary = data.sudokuSummary || null;
           localStorage.setItem('bs_username', data.username);
           updateUserViews();
           if (window.Draken2048) window.Draken2048.syncAccount();
           if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
           if (window.DrakenChess) window.DrakenChess.updateMyRecordHeader();
+          if (window.DrakenSudoku) window.DrakenSudoku.syncAccount();
           syncFriendsCardVisibility();
           fetchFriends();
           connectSocket();

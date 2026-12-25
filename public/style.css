@@ -4625,6 +4625,54 @@ main {
   border-color: #c9a24b;
 }
 
+.hub-game-sudoku:hover {
+  border-color: #f5b82e;
+}
+
+.visual-sudoku {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(245, 184, 46, 0.24), transparent 64%),
+    linear-gradient(180deg, #1a150b, #0e0c07);
+}
+
+.mini-sudoku-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 28px);
+  grid-template-rows: repeat(4, 28px);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid #111111;
+  background: linear-gradient(180deg, #f3e2b8, #e6cc91);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.msd-c {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid rgba(17, 17, 17, 0.35);
+  border-bottom: 1px solid rgba(17, 17, 17, 0.35);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: #1b3f73;
+}
+
+.msd-c:nth-child(4n) { border-right: 0; }
+.msd-c:nth-last-child(-n+4) { border-bottom: 0; }
+.msd-c:nth-child(4n+2) { border-right: 2px solid #111111; }
+.msd-c:nth-child(n+5):nth-child(-n+8) { border-bottom: 2px solid #111111; }
+.msd-c.is-g {
+  background: rgba(133, 92, 28, 0.14);
+  color: #111111;
+  font-weight: 800;
+}
+.msd-c.is-hi {
+  background: #fff4c6;
+  color: #111111;
+  font-weight: 800;
+}
+
 .visual-chess {
   background:
     radial-gradient(circle at 50% 45%, rgba(201, 162, 75, 0.24), transparent 64%),
