@@ -1146,3 +1146,326 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   2048 Mobile Touch Swipe, 4-5 Digit Tile Sizing & 1-Viewport Fit
+   ========================================================================== */
+.g2048-board {
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: contain;
+}
+
+.g2048-tile {
+  container-type: inline-size;
+}
+
+.g2048-tile-inner {
+  padding: 0 3px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.g2048-tile-inner.digits-4 {
+  font-size: clamp(14px, 3.8vw, 28px);
+}
+
+.g2048-tile-inner.digits-5 {
+  font-size: clamp(12px, 3.1vw, 23px);
+  letter-spacing: 0;
+}
+
+.g2048-tile-inner.digits-6 {
+  font-size: clamp(10px, 2.6vw, 19px);
+  letter-spacing: 0;
+}
+
+@supports (font-size: 1cqw) {
+  .g2048-tile-inner {
+    font-size: clamp(18px, 44cqw, 40px);
+  }
+  .g2048-tile-inner.v-128,
+  .g2048-tile-inner.v-256,
+  .g2048-tile-inner.v-512 {
+    font-size: clamp(16px, 37cqw, 34px);
+  }
+  .g2048-tile-inner.digits-4 {
+    font-size: clamp(13px, 30cqw, 28px);
+  }
+  .g2048-tile-inner.digits-5 {
+    font-size: clamp(11px, 25cqw, 23px);
+  }
+  .g2048-tile-inner.digits-6 {
+    font-size: clamp(9.5px, 21cqw, 19px);
+  }
+}
+
+.g2048-mini-cell.digits-4 {
+  font-size: 11px;
+}
+
+.g2048-mini-cell.digits-5,
+.g2048-mini-cell.digits-6 {
+  font-size: 9.5px;
+}
+
+.g2048-solo-match-actions {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .g2048-mode-tab,
+  .g2048-btn,
+  .g2048-btn-icon,
+  .g2048-room-mode-btn,
+  .g2048-overlay-actions button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Compact Classic header so Score + Best + Toolbar + full 4x4 board fit inside 360x640 */
+  .g2048-header {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .g2048-header .kicker,
+  .g2048-header .page-sub {
+    display: none;
+  }
+
+  .g2048-header .page-heading-lg {
+    font-size: 22px;
+    margin: 0;
+  }
+
+  .g2048-header-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .g2048-mode-tabs {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+
+  .g2048-mode-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+
+  .g2048-score-group {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .g2048-score-box {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 10px;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .g2048-score-val {
+    font-size: 20px;
+    margin-top: 0;
+  }
+
+  /* Hide header during active Solo 1v1 match so HUD + Timer + Board fit cleanly in 1 viewport */
+  #screen-2048.g2048-in-solo-match .g2048-header {
+    display: none;
+  }
+
+  .g2048-solo-hud {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+
+  .g2048-hud-player {
+    gap: 6px;
+  }
+
+  .g2048-hud-player .avatar-sm {
+    display: none;
+  }
+
+  .g2048-hud-name {
+    font-size: 11.5px;
+    max-width: 90px;
+  }
+
+  .g2048-hud-nums {
+    font-size: 13.5px;
+    gap: 5px;
+  }
+
+  .g2048-hud-tile {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .g2048-hud-center {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-top: 0;
+    border-bottom: 0;
+    padding: 0 8px;
+  }
+
+  .g2048-hud-mode {
+    font-size: 9px;
+    letter-spacing: 0.4px;
+  }
+
+  .g2048-hud-timer {
+    font-size: 20px;
+  }
+
+  .g2048-layout {
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .g2048-main {
+    gap: 8px;
+  }
+
+  .g2048-board-card {
+    padding: 10px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .g2048-board {
+    --g2048-gap: 8px;
+    width: min(calc(100vw - 42px), calc(100vh - 232px), calc(100dvh - 232px), 440px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  #screen-2048.g2048-in-solo-match .g2048-board {
+    width: min(calc(100vw - 42px), calc(100vh - 190px), calc(100dvh - 190px), 440px);
+  }
+
+  .g2048-controls-hint {
+    display: none;
+  }
+
+  .g2048-overlay {
+    padding: 14px 12px;
+    gap: 6px;
+    overflow-y: auto;
+    justify-content: center;
+  }
+
+  .g2048-overlay-title {
+    font-size: 21px;
+  }
+
+  .g2048-overlay-desc {
+    font-size: 12px;
+  }
+
+  .g2048-solo-res-compare {
+    padding: 10px;
+    gap: 8px;
+    margin: 4px 0;
+  }
+
+  .g2048-res-score {
+    font-size: 19px;
+  }
+
+  .g2048-solo-card {
+    padding: 16px 14px;
+  }
+}
+
+/* Landscape mobile phones: board on left, score/opponent/controls on right in 1 viewport */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g2048-header {
+    margin-bottom: 6px;
+    gap: 8px;
+  }
+
+  .g2048-header > div:first-child {
+    display: none;
+  }
+
+  .g2048-header-right {
+    flex-wrap: nowrap;
+  }
+
+  .g2048-score-group {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .g2048-score-box {
+    padding: 4px 10px;
+  }
+
+  .g2048-score-val {
+    font-size: 17px;
+  }
+
+  #screen-2048.g2048-in-solo-match .g2048-header {
+    display: none;
+  }
+
+  .g2048-solo-hud {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    padding: 5px 10px;
+    margin-bottom: 6px;
+  }
+
+  .g2048-hud-timer {
+    font-size: 18px;
+  }
+
+  .g2048-layout {
+    grid-template-columns: auto minmax(220px, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  .g2048-toolbar {
+    margin-bottom: 2px;
+  }
+
+  .g2048-board-card {
+    padding: 8px;
+  }
+
+  .g2048-board {
+    --g2048-gap: 6px;
+    width: min(calc(100vh - 126px), calc(100dvh - 126px), 310px);
+    max-width: 100%;
+  }
+
+  #screen-2048.g2048-in-solo-match .g2048-board {
+    width: min(calc(100vh - 126px), calc(100dvh - 126px), 310px);
+  }
+
+  .g2048-opp-live-card {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .g2048-opp-mini-grid {
+    max-width: 170px;
+    padding: 5px;
+    gap: 4px;
+  }
+}

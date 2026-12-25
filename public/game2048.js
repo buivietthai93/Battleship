@@ -10,6 +10,7 @@
     toast: () => {},
     createAvatarNode: null,
     renderAvatarElement: null,
+    confirmSurrender: null,
     getSocket: () => null,
     getAccount: () => ({ token: null, username: null, isGuest: true, best2048: 0, best2048Tile: 0 }),
     onBestUpdated: () => {},
@@ -306,6 +307,14 @@
     return 'v-super';
   }
 
+  function tileDigitClass(val) {
+    const len = String(val || '').length;
+    if (len >= 6) return 'digits-6';
+    if (len === 5) return 'digits-5';
+    if (len === 4) return 'digits-4';
+    return '';
+  }
+
   function createTileEl(tile, r, c, animClass = '') {
     const outer = document.createElement('div');
     outer.className = 'g2048-tile';
@@ -314,7 +323,8 @@
     outer.style.setProperty('--col', String(c));
 
     const inner = document.createElement('div');
-    inner.className = `g2048-tile-inner ${tileClassForValue(tile.value)}${animClass ? ` ${animClass}` : ''}`;
+    const digitCls = tileDigitClass(tile.value);
+    inner.className = `g2048-tile-inner ${tileClassForValue(tile.value)}${digitCls ? ` ${digitCls}` : ''}${animClass ? ` ${animClass}` : ''}`;
     inner.textContent = String(tile.value);
     outer.appendChild(inner);
     return outer;
@@ -441,6 +451,9 @@
 
     const surrenderBtn = $('#g2048-solo-surrender');
     if (surrenderBtn) surrenderBtn.hidden = !(isSolo && solo.view === 'match');
+
+    const screen = $('#screen-2048');
+    if (screen) screen.classList.toggle('g2048-in-solo-match', inSoloArena);
   }
 
   function updateSoloHudStats() {
@@ -491,8 +504,9 @@
       for (let c = 0; c < 4; c++) {
         const val = Number(mat[r][c]) || 0;
         const cell = document.createElement('div');
+        const digitCls = tileDigitClass(val);
         cell.className = val > 0
-          ? `g2048-mini-cell g2048-tile-inner ${tileClassForValue(val)}`
+          ? `g2048-mini-cell g2048-tile-inner ${tileClassForValue(val)}${digitCls ? ` ${digitCls}` : ''}`
           : 'g2048-mini-cell';
         cell.textContent = val > 0 ? String(val) : '';
         host.appendChild(cell);
@@ -1309,36 +1323,69 @@
 
   function bindBoardSwipe(board) {
     if (!board) return;
+    const MIN_SWIPE_END = 24;
+    const MIN_SWIPE_LIVE = 30;
     let startX = null;
     let startY = null;
     let activePointerId = null;
+    let movedThisGesture = false;
+
+    const resetGesture = (pointerId) => {
+      if (pointerId !== undefined && board.hasPointerCapture && board.hasPointerCapture(pointerId)) {
+        try { board.releasePointerCapture(pointerId); } catch {}
+      }
+      startX = null;
+      startY = null;
+      activePointerId = null;
+      movedThisGesture = false;
+    };
+
+    const resolveDir = (dx, dy) => {
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      if (absX >= absY) return dx > 0 ? 'right' : 'left';
+      return dy > 0 ? 'down' : 'up';
+    };
+
+    // Guard iOS Safari against scroll/pull-to-refresh inside the 2048 board only
+    board.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1) e.preventDefault();
+    }, { passive: false });
 
     board.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (e.target.closest('button')) return;
+      if (activePointerId !== null) return;
       startX = e.clientX;
       startY = e.clientY;
       activePointerId = e.pointerId;
+      movedThisGesture = false;
+      try { board.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    board.addEventListener('pointermove', (e) => {
+      if (activePointerId !== e.pointerId || movedThisGesture || startX === null || startY === null) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < MIN_SWIPE_LIVE) return;
+      movedThisGesture = true;
+      move(resolveDir(dx, dy));
     });
 
     board.addEventListener('pointerup', (e) => {
       if (activePointerId !== e.pointerId || startX === null || startY === null) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      startX = null;
-      startY = null;
-      activePointerId = null;
+      const alreadyMoved = movedThisGesture;
+      resetGesture(e.pointerId);
 
-      const absX = Math.abs(dx);
-      const absY = Math.abs(dy);
-      if (Math.max(absX, absY) < 26) return;
-      if (absX > absY) move(dx > 0 ? 'right' : 'left');
-      else move(dy > 0 ? 'down' : 'up');
+      if (alreadyMoved) return;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < MIN_SWIPE_END) return;
+      move(resolveDir(dx, dy));
     });
 
-    board.addEventListener('pointercancel', () => {
-      startX = null;
-      startY = null;
-      activePointerId = null;
+    board.addEventListener('pointercancel', (e) => {
+      if (activePointerId === e.pointerId) resetGesture(e.pointerId);
     });
   }
 
@@ -1499,8 +1546,21 @@
     if (btnSurrender) {
       btnSurrender.addEventListener('click', () => {
         if (!solo.matchId) return;
-        const s = cfg.getSocket ? cfg.getSocket() : null;
-        if (s) s.emit('s2048_surrender', { matchId: solo.matchId });
+        const doSurrender = () => {
+          if (!solo.matchId) return;
+          const s = cfg.getSocket ? cfg.getSocket() : null;
+          if (s) s.emit('s2048_surrender', { matchId: solo.matchId });
+        };
+        if (cfg.confirmSurrender) {
+          cfg.confirmSurrender({
+            title: 'Xác nhận đầu hàng 2048 Solo',
+            desc: 'Bạn sẽ nhận kết quả thua và trận đấu 2048 Solo kết thúc ngay lập tức.',
+            confirmLabel: 'Đầu hàng',
+            onConfirm: doSurrender,
+          });
+        } else {
+          doSurrender();
+        }
       });
     }
 
