@@ -897,7 +897,6 @@
           </div>
           <span class="avatar-circle avatar-sm opponent" id="caro-opp-avatar">D</span>
           <span class="caro-symbol-badge sym-o" id="caro-opp-sym">O</span>
-          <button type="button" class="btn-surrender g2048-surrender-btn" id="caro-btn-surrender">Đầu hàng</button>
         </div>
       </div>
 
@@ -918,6 +917,18 @@
         <div class="card caro-board-card">
           <div class="caro-board-scroll">
             <div class="caro-board" id="caro-board" aria-label="Bàn cờ Caro 15x15"></div>
+          </div>
+
+          <!-- Touch Preview Confirmation Bar (shown when previewing a cell on touch devices) -->
+          <div class="caro-confirm-bar" id="caro-confirm-bar" hidden>
+            <div class="caro-confirm-info">
+              <span class="caro-confirm-badge" id="caro-confirm-coord">H8</span>
+              <span class="caro-confirm-hint">Chạm lại ô hoặc bấm Đánh</span>
+            </div>
+            <div class="caro-confirm-actions">
+              <button type="button" class="btn-outline caro-confirm-cancel" id="caro-btn-cancel-preview">Hủy</button>
+              <button type="button" class="btn-primary caro-confirm-ok" id="caro-btn-confirm-move">✓ Đánh</button>
+            </div>
           </div>
         </div>
 
@@ -940,6 +951,9 @@
             <div class="caro-series-row">
               <span>Tỉ số chuỗi trận</span>
               <strong class="caro-series-score" id="caro-series-score">0 — 0</strong>
+            </div>
+            <div class="caro-match-actions">
+              <button type="button" class="btn-danger-outline btn-full" id="caro-btn-surrender">Đầu hàng</button>
             </div>
           </div>
 

@@ -6,6 +6,7 @@
   let cfg = {
     toast: () => {},
     renderAvatarElement: null,
+    confirmSurrender: null,
     getSocket: () => null,
     getAccount: () => ({ username: null, isGuest: true, caroWins: 0, caroLosses: 0 }),
     onStatsUpdated: () => {},
@@ -28,6 +29,7 @@
     yourTurn: false,
     ended: false,
     pendingMove: false,
+    previewMove: null, // [r, c] client-only touch preview before confirm
     lastMove: null, // [r, c]
     movesCount: 0,
     turnTimerId: null,
@@ -97,6 +99,8 @@
     $('#caro-view-searching').hidden = state.view !== 'searching';
     $('#caro-view-room').hidden = state.view !== 'room';
     $('#caro-view-match').hidden = state.view !== 'match';
+    const screen = $('#screen-caro');
+    if (screen) screen.classList.toggle('caro-in-match', state.view === 'match');
   }
 
   function updateMyRecordHeader() {
@@ -149,6 +153,7 @@
       row.classList.toggle('is-danger', secs <= 6);
       row.classList.toggle('is-warning', secs > 6 && secs <= 12);
       if (rem <= 0) {
+        clearPreview();
         clearInterval(state.turnTimerId);
         state.turnTimerId = null;
       }
@@ -160,6 +165,7 @@
   function returnToLobby() {
     stopQueueTimer();
     stopTurnTimer();
+    clearPreview();
     state.view = 'lobby';
     state.room = null;
     state.matchId = null;
@@ -254,11 +260,130 @@
         cell.dataset.c = String(c);
         cell.dataset.hoverSym = state.yourSymbol;
         cell.setAttribute('aria-label', `Ô ${coordText(r, c)}`);
-        cell.addEventListener('click', () => onCellClick(r, c));
+        // Keyboard accessibility only; pointer/touch handled on board to avoid double-triggering
+        cell.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            submitMove(r, c);
+          }
+        });
         boardEl.appendChild(cell);
       }
     }
+    clearPreview();
     syncBoardTurnClasses();
+  }
+
+  function clearPreview() {
+    state.previewMove = null;
+    const boardEl = $('#caro-board');
+    if (boardEl) {
+      boardEl.querySelectorAll('.is-preview, .is-guide-row, .is-guide-col').forEach((el) => {
+        el.classList.remove('is-preview', 'is-guide-row', 'is-guide-col');
+        const ghost = el.querySelector('.caro-preview-mark');
+        if (ghost) ghost.remove();
+      });
+    }
+    const bar = $('#caro-confirm-bar');
+    if (bar) bar.hidden = true;
+  }
+
+  function setPreview(r, c) {
+    if (state.view !== 'match' || state.ended || !state.yourTurn || state.pendingMove) return;
+    if (state.board[r][c]) return;
+
+    clearPreview();
+    state.previewMove = [r, c];
+
+    const boardEl = $('#caro-board');
+    if (boardEl) {
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        const rowCell = getCellEl(r, i);
+        if (rowCell) rowCell.classList.add('is-guide-row');
+        const colCell = getCellEl(i, c);
+        if (colCell) colCell.classList.add('is-guide-col');
+      }
+      const target = getCellEl(r, c);
+      if (target) {
+        target.classList.add('is-preview');
+        const ghost = document.createElement('span');
+        ghost.className = `caro-mark caro-preview-mark ${state.yourSymbol === 'X' ? 'mark-x' : 'mark-o'}`;
+        ghost.textContent = state.yourSymbol;
+        target.appendChild(ghost);
+      }
+    }
+
+    const bar = $('#caro-confirm-bar');
+    const coordEl = $('#caro-confirm-coord');
+    if (coordEl) coordEl.textContent = `Ô ${coordText(r, c)}`;
+    if (bar) bar.hidden = false;
+  }
+
+  function submitMove(r, c) {
+    if (state.view !== 'match' || state.ended || !state.yourTurn || state.pendingMove) return;
+    if (state.board[r][c]) return;
+    const s = cfg.getSocket ? cfg.getSocket() : null;
+    if (!s || !state.matchId) return;
+    clearPreview();
+    state.pendingMove = true;
+    s.emit('caro_move', { matchId: state.matchId, r, c });
+  }
+
+  function isTouchInteraction(pointerEvent) {
+    if (pointerEvent && (pointerEvent.pointerType === 'touch' || pointerEvent.pointerType === 'pen')) {
+      return true;
+    }
+    return Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  }
+
+  function bindBoardPointerEvents() {
+    const boardEl = $('#caro-board');
+    if (!boardEl || boardEl.dataset.pointerBound) return;
+    boardEl.dataset.pointerBound = 'true';
+
+    let downPointerId = null;
+    let downX = 0;
+    let downY = 0;
+
+    boardEl.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1) e.preventDefault();
+    }, { passive: false });
+
+    boardEl.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (state.view !== 'match' || state.ended || !state.yourTurn || state.pendingMove) return;
+      downPointerId = e.pointerId;
+      downX = e.clientX;
+      downY = e.clientY;
+    });
+
+    boardEl.addEventListener('pointerup', (e) => {
+      if (downPointerId !== e.pointerId) return;
+      downPointerId = null;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 18) return;
+
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const cell = hit && hit.closest ? hit.closest('#caro-board .caro-cell') : null;
+      if (!cell || !boardEl.contains(cell)) return;
+
+      const r = Number(cell.dataset.r);
+      const c = Number(cell.dataset.c);
+      if (state.board[r][c]) return;
+
+      if (isTouchInteraction(e)) {
+        if (state.previewMove && state.previewMove[0] === r && state.previewMove[1] === c) {
+          submitMove(r, c);
+        } else {
+          setPreview(r, c);
+        }
+      } else {
+        submitMove(r, c);
+      }
+    });
+
+    boardEl.addEventListener('pointercancel', () => {
+      downPointerId = null;
+    });
   }
 
   function getCellEl(r, c) {
@@ -295,16 +420,8 @@
     if (surrenderBtn) surrenderBtn.hidden = state.ended;
   }
 
-  function onCellClick(r, c) {
-    if (state.view !== 'match' || state.ended || !state.yourTurn || state.pendingMove) return;
-    if (state.board[r][c]) return;
-    const s = cfg.getSocket ? cfg.getSocket() : null;
-    if (!s || !state.matchId) return;
-    state.pendingMove = true;
-    s.emit('caro_move', { matchId: state.matchId, r, c });
-  }
-
   function applyMove({ r, c, symbol, by, movesCount, yourTurn, turnDeadline, turnDurationMs }) {
+    clearPreview();
     state.pendingMove = false;
     state.board[r][c] = symbol;
     state.movesCount = movesCount;
@@ -412,6 +529,7 @@
 
   function handleMatchOver(payload) {
     stopTurnTimer();
+    clearPreview();
     state.ended = true;
     state.yourTurn = false;
     state.pendingMove = false;
@@ -675,9 +793,35 @@
 
     $('#caro-btn-surrender').addEventListener('click', () => {
       if (!state.matchId || state.ended) return;
-      const s = cfg.getSocket ? cfg.getSocket() : null;
-      if (s) s.emit('caro_surrender', { matchId: state.matchId });
+      const doSurrender = () => {
+        if (!state.matchId || state.ended) return;
+        const s = cfg.getSocket ? cfg.getSocket() : null;
+        if (s) s.emit('caro_surrender', { matchId: state.matchId });
+      };
+      if (cfg.confirmSurrender) {
+        cfg.confirmSurrender({
+          title: 'Xác nhận đầu hàng Cờ Caro',
+          desc: 'Bạn sẽ nhận kết quả thua và ván Cờ Caro kết thúc ngay lập tức.',
+          confirmLabel: 'Đầu hàng',
+          onConfirm: doSurrender,
+        });
+      } else {
+        doSurrender();
+      }
     });
+
+    const btnConfirmMove = $('#caro-btn-confirm-move');
+    if (btnConfirmMove) {
+      btnConfirmMove.addEventListener('click', () => {
+        if (!state.previewMove) return;
+        submitMove(state.previewMove[0], state.previewMove[1]);
+      });
+    }
+
+    const btnCancelPreview = $('#caro-btn-cancel-preview');
+    if (btnCancelPreview) {
+      btnCancelPreview.addEventListener('click', () => clearPreview());
+    }
 
     $('#caro-btn-rematch').addEventListener('click', () => {
       if (!state.lastMatchId || state.rematchPending) return;
@@ -718,6 +862,7 @@
     if (initialized) return;
     initialized = true;
     bindControls();
+    bindBoardPointerEvents();
     syncView();
     updateMyRecordHeader();
   }
