@@ -683,7 +683,9 @@
 
     // Topbar user pill
     $('#user-name-display').textContent = name;
-    $('#user-stats-display').textContent = isGuest ? 'Khách' : `${wins + caroWins + chessWins}T · ${best2048.toLocaleString('vi-VN')}đ`;
+    $('#user-stats-display').textContent = isGuest
+      ? 'Khách'
+      : `${wins + caroWins + chessWins}T · ${best2048.toLocaleString('vi-VN')}đ · ${wins} Thắng HC · ${losses} Thua HC`;
     renderAvatarElement($('#topbar-avatar'), state.avatar, name);
     const pill = $('#btn-open-avatar');
     pill.title = isGuest ? 'Đăng nhập để đổi tên & ảnh đại diện' : 'Đổi tên & ảnh đại diện';

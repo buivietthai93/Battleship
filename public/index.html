@@ -44,8 +44,10 @@
       <div class="topbar-user" id="topbar-user" hidden>
         <button type="button" class="user-pill" id="btn-open-avatar" title="Đổi tên &amp; ảnh đại diện" aria-label="Hồ sơ người chơi">
           <span class="avatar-circle topbar-avatar" id="topbar-avatar">D</span>
-          <span class="user-name" id="user-name-display"></span>
-          <span class="user-stats" id="user-stats-display">0T · 0B</span>
+          <span class="user-pill-meta">
+            <span class="user-name" id="user-name-display"></span>
+            <span class="user-stats" id="user-stats-display">0T · 0đ</span>
+          </span>
         </button>
         <button type="button" class="btn-logout" id="btn-logout">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -310,15 +312,17 @@
           <article class="card hub-game-card hub-game-battleship">
             <div class="hub-card-visual visual-battleship" aria-hidden="true">
               <svg viewBox="0 0 180 120" fill="none">
-                <circle cx="90" cy="60" r="48" stroke="rgba(32,211,168,0.22)" stroke-width="1"/>
-                <circle cx="90" cy="60" r="32" stroke="rgba(32,211,168,0.2)" stroke-width="1"/>
-                <circle cx="90" cy="60" r="16" stroke="rgba(32,211,168,0.2)" stroke-width="1"/>
-                <line x1="34" y1="60" x2="146" y2="60" stroke="rgba(32,211,168,0.16)" stroke-width="1"/>
-                <line x1="90" y1="10" x2="90" y2="110" stroke="rgba(32,211,168,0.16)" stroke-width="1"/>
-                <path d="M90 60 L124 26 A48 48 0 0 1 138 60 Z" fill="rgba(32,211,168,0.22)"/>
-                <rect x="64" y="54" width="38" height="12" rx="6" fill="#20D3A8" fill-opacity="0.88"/>
-                <circle cx="116" cy="42" r="4" fill="#FF7A1A"/>
-                <circle cx="72" cy="84" r="3" fill="#20D3A8"/>
+                <rect x="34" y="10" width="112" height="100" rx="8" fill="#07121f" stroke="rgba(32,211,168,0.28)" stroke-width="1"/>
+                <path d="M56 10V110M78 10V110M100 10V110M122 10V110M34 30H146M34 50H146M34 70H146M34 90H146" stroke="rgba(32,211,168,0.1)" stroke-width="1"/>
+                <circle cx="112" cy="48" r="28" stroke="rgba(32,211,168,0.34)" stroke-width="1"/>
+                <circle cx="112" cy="48" r="18" stroke="rgba(32,211,168,0.28)" stroke-width="1"/>
+                <circle cx="112" cy="48" r="8" stroke="rgba(32,211,168,0.25)" stroke-width="1"/>
+                <path d="M112 48 L132 28 A28 28 0 0 1 140 48 Z" fill="rgba(32,211,168,0.26)"/>
+                <rect x="46" y="34" width="32" height="9" rx="4.5" fill="#94a3b8" fill-opacity="0.88"/>
+                <rect x="46" y="56" width="24" height="9" rx="4.5" fill="#64748b" fill-opacity="0.9"/>
+                <rect x="94" y="66" width="9" height="30" rx="4.5" fill="#94a3b8" fill-opacity="0.85"/>
+                <circle cx="122" cy="38" r="3.2" fill="#FF7A1A"/>
+                <circle cx="104" cy="44" r="2.6" fill="#20D3A8"/>
               </svg>
             </div>
             <div class="hub-card-body">
@@ -334,7 +338,7 @@
                 <span>Chiến tích: <strong class="text-teal" id="hub-bs-record">0T · 0B</strong></span>
                 <span>Tỉ lệ thắng: <strong id="hub-bs-winrate">—</strong></span>
               </div>
-              <button type="button" class="btn-outline-teal btn-full hub-play-btn" id="btn-open-battleship">
+              <button type="button" class="btn-primary btn-full hub-play-btn" id="btn-open-battleship">
                 <span>CHƠI HẢI CHIẾN</span>
                 <span aria-hidden="true">→</span>
               </button>
@@ -342,46 +346,6 @@
           </article>
         </div>
       </div>
-
-      <!-- Hub Right Sidebar -->
-      <aside class="hub-side">
-        <div class="card card-profile">
-          <button type="button" class="profile-head-btn" id="btn-hub-profile-edit" title="Chỉnh sửa hồ sơ &amp; ảnh đại diện">
-            <span class="avatar-circle avatar-profile" id="hub-profile-avatar">D</span>
-            <span class="profile-head-meta">
-              <strong class="profile-name" id="hub-profile-name">—</strong>
-              <span class="profile-role">HỒ SƠ DRAKENGAME</span>
-            </span>
-          </button>
-
-          <div class="profile-stats">
-            <div class="profile-stat-box">
-              <span class="stat-val text-orange" id="hub-stat-2048">0</span>
-              <span class="stat-lbl">Kỷ lục 2048</span>
-            </div>
-            <div class="profile-stat-box">
-              <span class="stat-val text-teal" id="hub-stat-wins">0</span>
-              <span class="stat-lbl">Thắng HC</span>
-            </div>
-            <div class="profile-stat-box">
-              <span class="stat-val" id="hub-stat-losses">0</span>
-              <span class="stat-lbl">Thua HC</span>
-            </div>
-          </div>
-
-          <p class="profile-note" id="hub-profile-note">Đăng nhập tài khoản để lưu điểm kỷ lục và chiến tích vĩnh viễn.</p>
-        </div>
-
-        <div class="card hub-lb-card">
-          <div class="card-head-row">
-            <h3 class="card-title-sm">Top 2048 DrakenGame</h3>
-            <button type="button" class="btn-link-sm" id="btn-hub-lb-play">Chơi ngay →</button>
-          </div>
-          <div class="g2048-lb-list" id="hub-2048-leaderboard">
-            <p class="g2048-lb-empty">Chưa có dữ liệu bảng xếp hạng.</p>
-          </div>
-        </div>
-      </aside>
     </div>
   </section>
 
