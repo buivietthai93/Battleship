@@ -18,7 +18,7 @@ Cổng trò chơi web thời gian thực với hệ thống tài khoản dùng c
 
 4. **Cờ Vua (1v1 & AI)**
    - Chuẩn luật quốc tế FIDE: nhập thành (ngắn/dài), bắt tốt qua đường (en passant), phong cấp chọn quân, chiếu bí, hòa hết nước đi, hòa lặp thế cờ 3 lần, hòa không đủ lực lượng.
-   - Đấu 1v1 trực tuyến (tìm trận hoặc tạo phòng riêng, tùy chọn đồng hồ 3 / 5 / 10 / 15 phút), đề nghị hòa, đầu hàng, tái đấu đổi quân, trò chuyện, hoặc luyện tập với AI (3 độ khó).
+   - Đấu 1v1 trực tuyến (tìm trận hoặc tạo phòng riêng, tùy chọn tổng thời gian 8 / 10 / 15 / 20 phút/bên), đề nghị hòa, đầu hàng, tái đấu đổi quân, trò chuyện, hoặc luyện tập với AI (3 độ khó).
 
 ## Công nghệ sử dụng
 
@@ -38,14 +38,14 @@ npm start
 
 Mở trình duyệt vào `http://localhost:3000`.
 
-## Deploy lên Render.com (tên miền `drakengame.onrender.com` hoặc tên miền riêng)
+## Deploy lên Render.com (tên miền `drakengames.onrender.com` hoặc tên miền riêng)
 
 1. Đẩy mã nguồn lên GitHub.
-2. Trên [render.com](https://render.com) → **New** → **Blueprint** (dùng sẵn `render.yaml` với tên service `drakengame`).
+2. Trên [render.com](https://render.com) → **New** → **Blueprint** (dùng sẵn `render.yaml` với tên service `drakengames`).
 3. Trong tab **Environment**, thiết lập:
    - `JWT_SECRET`: chuỗi ngẫu nhiên dài.
    - `DATABASE_URL`: chuỗi kết nối PostgreSQL (Neon / Supabase).
-   - `PUBLIC_BASE_URL`: `https://drakengame.onrender.com` (hoặc tên miền riêng của bạn, ví dụ `https://drakengame.com`).
+   - `PUBLIC_BASE_URL`: `https://drakengames.onrender.com` (hoặc tên miền riêng của bạn, ví dụ `https://drakengame.com`).
    - `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` (nếu dùng đăng nhập Google; nhớ thêm Authorized redirect URI `<PUBLIC_BASE_URL>/api/auth/google/callback` trên Google Cloud Console).
 
 ## Cấu trúc thư mục

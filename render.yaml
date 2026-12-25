@@ -2,7 +2,7 @@
 # Trên Render: New +  ->  Blueprint  ->  chọn repo này  ->  Apply.
 services:
   - type: web
-    name: drakengame
+    name: drakengames
     runtime: node
     plan: free
     region: singapore
