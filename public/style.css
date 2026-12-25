@@ -4879,3 +4879,327 @@ main {
     font-size: 13px;
   }
 }
+
+/* ================================================================
+   SHARED MOBILE OPTIMIZATION (SAFE-AREA, NO OVERFLOW, 44PX TARGETS,
+   16PX IOS INPUTS, PINNED MODAL HEADER/FOOTER, COMPACT TOPBAR)
+   ================================================================ */
+html {
+  overflow-x: clip;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+.topbar {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  min-height: 50px;
+  height: auto;
+}
+
+.topbar-inner {
+  min-height: 50px;
+  min-width: 0;
+}
+
+.topbar-left,
+.topbar-right,
+.topbar-user {
+  min-width: 0;
+}
+
+.user-pill {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.user-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Modal safe-area & pinned header/footer scrolling */
+.modal-backdrop {
+  padding:
+    max(12px, env(safe-area-inset-top, 12px))
+    max(12px, env(safe-area-inset-right, 12px))
+    max(12px, env(safe-area-inset-bottom, 12px))
+    max(12px, env(safe-area-inset-left, 12px));
+}
+
+.modal-card {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+}
+
+.modal-header,
+.modal-footer {
+  flex-shrink: 0;
+}
+
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.rematch-modal-card {
+  overflow-y: auto;
+}
+
+.toast {
+  bottom: max(20px, calc(12px + env(safe-area-inset-bottom, 0px)));
+  max-width: calc(100vw - 24px);
+}
+
+.room-invite-stack {
+  right: max(12px, env(safe-area-inset-right, 12px));
+  bottom: max(16px, calc(12px + env(safe-area-inset-bottom, 0px)));
+  max-width: calc(100vw - 24px);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  /* Prevent iOS Safari auto-zoom on form & chat inputs */
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  /* Ensure >= 44x44 touch targets on common interactive controls */
+  .modal-close {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+
+  .btn-primary,
+  .btn-outline,
+  .btn-outline-teal,
+  .btn-danger-outline,
+  .btn-danger-solid,
+  .btn-google,
+  .btn-guest-link,
+  .btn-mini-outline,
+  .btn-chat-send,
+  .tab-btn,
+  .btn-start-room,
+  .btn-cancel-queue,
+  .btn-link-sm {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .btn-nav-hub,
+  .btn-logout,
+  .user-pill {
+    min-height: 40px;
+  }
+
+  .btn-nav-hub,
+  .btn-logout {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .avatar-upload-label {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 960px) {
+  /* On mobile/tablet auth screen, put login card first so players don't scroll past hero */
+  .auth-layout .auth-card {
+    order: -1;
+  }
+  .auth-hero {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  main {
+    padding:
+      12px
+      max(10px, env(safe-area-inset-right, 10px))
+      max(32px, calc(20px + env(safe-area-inset-bottom, 0px)))
+      max(10px, env(safe-area-inset-left, 10px));
+  }
+
+  .topbar-credit {
+    display: none;
+  }
+
+  .topbar-inner {
+    padding: 4px 10px;
+    gap: 6px;
+  }
+
+  .topbar-left {
+    gap: 6px;
+    flex-shrink: 1;
+  }
+
+  .topbar-right {
+    gap: 6px;
+    flex-shrink: 1;
+  }
+
+  .topbar-user {
+    gap: 6px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .brand-mark svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .brand-name {
+    font-size: 15px;
+    letter-spacing: 0.4px;
+  }
+
+  .btn-nav-hub {
+    padding: 0 10px;
+  }
+
+  .user-pill {
+    padding: 4px 8px 4px 5px;
+    gap: 6px;
+    max-width: 132px;
+  }
+
+  .user-name {
+    max-width: 82px;
+    font-size: 12.5px;
+  }
+
+  .btn-logout {
+    padding: 0 10px;
+  }
+
+  .topbar-matchup {
+    gap: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    max-width: 195px;
+    overflow: hidden;
+  }
+
+  .matchup-name {
+    max-width: 56px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .room-top {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .room-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .room-footer-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .room-footer-btns button {
+    flex: 1 1 120px;
+  }
+
+  .code-tile {
+    width: 40px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  .modal-header {
+    padding: 14px 16px 12px;
+  }
+
+  .modal-body {
+    padding: 14px 16px;
+  }
+
+  .modal-footer {
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+
+  .modal-footer button {
+    flex: 1 1 110px;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand-name {
+    font-size: 13.5px;
+  }
+
+  .user-pill {
+    max-width: 108px;
+  }
+
+  .user-name {
+    max-width: 62px;
+  }
+
+  .avatar-preset-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .topbar {
+    min-height: 44px;
+  }
+
+  .topbar-inner {
+    min-height: 44px;
+    padding: 2px 12px;
+  }
+
+  main {
+    padding-top: 6px;
+    padding-bottom: 14px;
+  }
+
+  .modal-header {
+    padding: 10px 14px;
+  }
+
+  .modal-body {
+    padding: 10px 14px;
+  }
+
+  .modal-footer {
+    padding: 10px 14px;
+  }
+}

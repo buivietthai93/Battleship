@@ -1682,15 +1682,43 @@
     closeRematchModal();
   });
 
-  // ---------------- Surrender Modal ----------------
+  // ---------------- Surrender Modal (Shared across games) ----------------
+  let pendingSurrenderCallback = null;
+  const DEFAULT_SURRENDER_TITLE = 'Xác nhận đầu hàng';
+  const DEFAULT_SURRENDER_DESC = 'Bạn sẽ nhận kết quả thua và trận đấu kết thúc ngay lập tức.';
+  const DEFAULT_SURRENDER_CONFIRM = 'Đầu hàng';
+
+  function openSurrenderConfirm({ title, desc, confirmLabel, onConfirm } = {}) {
+    const modal = $('#surrender-modal');
+    if (!modal) return;
+    pendingSurrenderCallback = typeof onConfirm === 'function' ? onConfirm : null;
+    const titleEl = $('#surrender-modal-title');
+    const subEl = modal.querySelector('.modal-sub');
+    const confirmEl = $('#btn-confirm-surrender');
+    if (titleEl) titleEl.textContent = title || DEFAULT_SURRENDER_TITLE;
+    if (subEl) subEl.textContent = desc || DEFAULT_SURRENDER_DESC;
+    if (confirmEl) confirmEl.textContent = confirmLabel || DEFAULT_SURRENDER_CONFIRM;
+    modal.hidden = false;
+  }
+
   function openSurrenderModal() {
     if (!state.roomId) return;
-    $('#surrender-modal').hidden = false;
+    openSurrenderConfirm({
+      title: DEFAULT_SURRENDER_TITLE,
+      desc: DEFAULT_SURRENDER_DESC,
+      confirmLabel: DEFAULT_SURRENDER_CONFIRM,
+      onConfirm: () => {
+        if (state.socket && state.roomId) {
+          state.socket.emit('surrender', { roomId: state.roomId });
+        }
+      },
+    });
   }
 
   function closeSurrenderModal() {
     const m = $('#surrender-modal');
     if (m) m.hidden = true;
+    pendingSurrenderCallback = null;
   }
 
   $('#btn-surrender').addEventListener('click', openSurrenderModal);
@@ -1700,10 +1728,25 @@
     if (e.target === $('#surrender-modal')) closeSurrenderModal();
   });
   $('#btn-confirm-surrender').addEventListener('click', () => {
+    const cb = pendingSurrenderCallback;
     closeSurrenderModal();
-    if (state.socket && state.roomId) {
+    if (cb) {
+      cb();
+    } else if (state.socket && state.roomId) {
       state.socket.emit('surrender', { roomId: state.roomId });
     }
+  });
+
+  // Ensure focused mobile inputs scroll cleanly above virtual keyboard
+  document.addEventListener('focusin', (e) => {
+    const target = e.target;
+    if (!target || !target.matches || !target.matches('input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea')) return;
+    if (window.innerWidth > 900 && !window.matchMedia('(pointer: coarse)').matches) return;
+    setTimeout(() => {
+      try {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      } catch {}
+    }, 240);
   });
 
   document.addEventListener('keydown', (e) => {
@@ -3150,6 +3193,7 @@
         updateUserViews();
       },
       isActiveScreen: () => state.activeScreen === 'screen-2048',
+      confirmSurrender: openSurrenderConfirm,
     });
   }
 
@@ -3157,6 +3201,7 @@
     window.DrakenCaro.init({
       toast,
       renderAvatarElement,
+      confirmSurrender: openSurrenderConfirm,
       getSocket: () => state.socket,
       getAccount: () => ({
         username: state.username,
@@ -3176,6 +3221,7 @@
     window.DrakenChess.init({
       toast,
       renderAvatarElement,
+      confirmSurrender: openSurrenderConfirm,
       getSocket: () => state.socket,
       getAccount: () => ({
         username: state.username,
