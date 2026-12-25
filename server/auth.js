@@ -73,6 +73,8 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         hasGoogle: Boolean(user.google_id),
         wins: user.wins || 0,
         losses: user.losses || 0,
+        best2048: user.best_2048 || 0,
+        best2048Tile: user.best_2048_tile || 0,
       });
     } catch (err) {
       if (err && (err.code === 'USER_EXISTS' || err.code === '23505')) {
@@ -116,6 +118,8 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         hasGoogle: Boolean(user.google_id),
         wins: user.wins,
         losses: user.losses,
+        best2048: user.best_2048 || 0,
+        best2048Tile: user.best_2048_tile || 0,
       });
     } catch (err) {
       console.error('[AUTH] Lỗi đăng nhập:', err);
@@ -144,6 +148,8 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         hasGoogle: Boolean(user.google_id),
         wins: user.wins,
         losses: user.losses,
+        best2048: user.best_2048 || 0,
+        best2048Tile: user.best_2048_tile || 0,
       });
     } catch (err) {
       console.error('[AUTH] Lỗi lấy thông tin tài khoản:', err);

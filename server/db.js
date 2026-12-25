@@ -99,12 +99,16 @@ async function init() {
         email VARCHAR(255),
         wins INTEGER NOT NULL DEFAULT 0,
         losses INTEGER NOT NULL DEFAULT 0,
+        best_2048 INTEGER NOT NULL DEFAULT 0,
+        best_2048_tile INTEGER NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id VARCHAR(128)`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255)`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS best_2048 INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS best_2048_tile INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
       ON users(google_id) WHERE google_id IS NOT NULL
@@ -145,7 +149,7 @@ async function healthCheck() {
 // ---- Users ----
 
 const USER_SELECT_COLS =
-  'id, username, password_hash, avatar, google_id, email, wins, losses, created_at';
+  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, created_at';
 
 function normalizeUserRecord(u) {
   if (!u) return null;
@@ -154,6 +158,8 @@ function normalizeUserRecord(u) {
     avatar: u.avatar || null,
     google_id: u.google_id || null,
     email: u.email || null,
+    best_2048: Number(u.best_2048) || 0,
+    best_2048_tile: Number(u.best_2048_tile) || 0,
   };
 }
 
@@ -263,6 +269,8 @@ async function createUser(username, passwordHash) {
     email: null,
     wins: 0,
     losses: 0,
+    best_2048: 0,
+    best_2048_tile: 0,
     created_at: new Date().toISOString(),
   };
   data.users.push(user);
@@ -359,6 +367,8 @@ async function findOrCreateOAuthUser({
     email: normalizedEmail,
     wins: 0,
     losses: 0,
+    best_2048: 0,
+    best_2048_tile: 0,
     created_at: new Date().toISOString(),
   };
   data.users.push(user);
@@ -508,6 +518,92 @@ async function incrementLosses(id) {
     user.losses += 1;
     saveJson(data);
   }
+}
+
+// ---- 2048 High Scores & Leaderboard ----
+
+async function update2048Best(id, score, maxTile = 0) {
+  const numericId = Number(id);
+  const nextScore = Math.max(0, Math.floor(Number(score) || 0));
+  const nextTile = Math.max(0, Math.floor(Number(maxTile) || 0));
+  if (!Number.isInteger(numericId) || numericId <= 0) return null;
+
+  if (usePostgres) {
+    const existing = await getUserById(numericId);
+    if (!existing) return null;
+    const prevBest = Number(existing.best_2048) || 0;
+    const isNewBest = nextScore > prevBest;
+    const { rows } = await pool.query(
+      `UPDATE users
+       SET best_2048 = GREATEST(COALESCE(best_2048, 0), $2),
+           best_2048_tile = GREATEST(COALESCE(best_2048_tile, 0), $3)
+       WHERE id = $1
+       RETURNING best_2048, best_2048_tile`,
+      [numericId, nextScore, nextTile]
+    );
+    const row = rows[0];
+    return {
+      best2048: Number(row.best_2048) || 0,
+      best2048Tile: Number(row.best_2048_tile) || 0,
+      isNewBest,
+    };
+  }
+
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (!user) return null;
+  const prevBest = Number(user.best_2048) || 0;
+  const prevTile = Number(user.best_2048_tile) || 0;
+  const isNewBest = nextScore > prevBest;
+  user.best_2048 = Math.max(prevBest, nextScore);
+  user.best_2048_tile = Math.max(prevTile, nextTile);
+  saveJson(data);
+  return {
+    best2048: user.best_2048,
+    best2048Tile: user.best_2048_tile,
+    isNewBest,
+  };
+}
+
+async function get2048Leaderboard(limit = 10) {
+  const lim = Math.min(50, Math.max(1, Number(limit) || 10));
+
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `SELECT id, username, avatar, best_2048, best_2048_tile
+       FROM users
+       WHERE COALESCE(best_2048, 0) > 0
+       ORDER BY best_2048 DESC, best_2048_tile DESC, id ASC
+       LIMIT $1`,
+      [lim]
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      username: r.username,
+      avatar: r.avatar || null,
+      bestScore: Number(r.best_2048) || 0,
+      bestTile: Number(r.best_2048_tile) || 0,
+    }));
+  }
+
+  const data = loadJson();
+  return data.users
+    .filter((u) => (Number(u.best_2048) || 0) > 0)
+    .sort((a, b) => {
+      const sDiff = (Number(b.best_2048) || 0) - (Number(a.best_2048) || 0);
+      if (sDiff !== 0) return sDiff;
+      const tDiff = (Number(b.best_2048_tile) || 0) - (Number(a.best_2048_tile) || 0);
+      if (tDiff !== 0) return tDiff;
+      return (a.id || 0) - (b.id || 0);
+    })
+    .slice(0, lim)
+    .map((u) => ({
+      id: u.id,
+      username: u.username,
+      avatar: u.avatar || null,
+      bestScore: Number(u.best_2048) || 0,
+      bestTile: Number(u.best_2048_tile) || 0,
+    }));
 }
 
 // ---- Friendships ----
@@ -800,6 +896,8 @@ module.exports = {
   updateUsername,
   incrementWins,
   incrementLosses,
+  update2048Best,
+  get2048Leaderboard,
   getFriendshipBetween,
   sendFriendRequest,
   acceptFriendshipById,

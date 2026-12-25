@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>HẢI CHIẾN.IO — Bắn thuyền trực tuyến | from draken2kruoi</title>
+<title>DRAKENGAME — Cổng game trực tuyến | Hải Chiến · 2048</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="game2048.css" />
 </head>
 <body>
 
@@ -15,21 +16,26 @@
 
 <header class="topbar">
   <div class="topbar-inner">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
-          <circle cx="14" cy="14" r="11.5" stroke="#20D3A8" stroke-width="1.6" stroke-opacity="0.85"/>
-          <circle cx="14" cy="14" r="6.5" stroke="#20D3A8" stroke-width="1.2" stroke-opacity="0.45"/>
-          <path d="M14 2.5V25.5M2.5 14H25.5" stroke="#20D3A8" stroke-width="1.1" stroke-opacity="0.35"/>
-          <path d="M14 14L22.5 6.5A11.5 11.5 0 0 1 25.5 14Z" fill="#20D3A8" fill-opacity="0.28"/>
-          <circle cx="14" cy="14" r="2.2" fill="#20D3A8"/>
-        </svg>
-      </span>
-      <span class="brand-name">HẢI CHIẾN<span class="brand-io">.IO</span></span>
+    <div class="topbar-left">
+      <button type="button" class="brand brand-btn" id="btn-brand-home" title="Về kho game DrakenGame">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <rect x="2.2" y="2.2" width="23.6" height="23.6" rx="7" fill="rgba(32,211,168,0.1)" stroke="#20D3A8" stroke-width="1.5"/>
+            <path d="M8.5 8.5H14.5C18.1 8.5 20.5 10.7 20.5 14C20.5 17.3 18.1 19.5 14.5 19.5H8.5V8.5Z" stroke="#FF7A1A" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 12L15.5 14L12 16V12Z" fill="#20D3A8"/>
+          </svg>
+        </span>
+        <span class="brand-name">DRAKEN<span class="brand-io">GAME</span></span>
+      </button>
+
+      <button type="button" class="btn-nav-hub" id="btn-nav-hub" hidden>
+        <span aria-hidden="true">←</span>
+        <span>Kho game</span>
+      </button>
     </div>
 
     <div class="topbar-right">
-      <span class="topbar-credit" id="topbar-credit">from draken2kruoi</span>
+      <span class="topbar-credit" id="topbar-credit">drakengame · multi-game portal</span>
 
       <div class="topbar-user" id="topbar-user" hidden>
         <button type="button" class="user-pill" id="btn-open-avatar" title="Đổi tên &amp; ảnh đại diện" aria-label="Hồ sơ người chơi">
@@ -74,33 +80,33 @@
       <div class="auth-hero">
         <div class="eyebrow-row">
           <span class="live-dot"></span>
-          <span>TRỰC TUYẾN · 1 VS 1 · THỜI GIAN THỰC</span>
+          <span>DRAKENGAME · NHIỀU TRÒ CHƠI · MỘT TÀI KHOẢN</span>
         </div>
 
         <h1 class="hero-headline">
-          ĐIỀU KHIỂN HẠM ĐỘI.<br>
-          <span class="text-orange">ĐÁNH CHÌM</span> ĐỐI THỦ.
+          CHƠI NGAY.<br>
+          <span class="text-orange">CHINH PHỤC</span> MỌI BẢNG ĐẤU.
         </h1>
 
         <p class="hero-sub">
-          Bắn thuyền trực tuyến 1&nbsp;chọi&nbsp;1, thời gian thực. Tạo tài khoản để lưu chiến tích và thách đấu bạn bè.
+          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để lưu chiến tích Hải Chiến 1v1, đua top kỷ lục 2048 và nhiều trò chơi sắp ra mắt.
         </p>
 
         <div class="hero-steps">
-          <div class="hero-step">
-            <div class="step-num">01</div>
-            <div class="step-title">Bố trí hạm đội</div>
-            <div class="step-desc">Xếp 5 tàu lên hải đồ 10×10.</div>
-          </div>
-          <div class="hero-step">
-            <div class="step-num">02</div>
-            <div class="step-title">Khai hỏa theo lượt</div>
-            <div class="step-desc">Chọn tọa độ trên vùng biển địch.</div>
-          </div>
           <div class="hero-step step-accent">
-            <div class="step-num">03</div>
-            <div class="step-title">Đánh chìm cả 5 tàu</div>
-            <div class="step-desc">Ai xóa sổ hạm đội địch trước sẽ thắng.</div>
+            <div class="step-num">01 · MỚI</div>
+            <div class="step-title">2048</div>
+            <div class="step-desc">Ghép ô số cổ điển, phá kỷ lục và leo bảng xếp hạng.</div>
+          </div>
+          <div class="hero-step">
+            <div class="step-num">02 · 1V1</div>
+            <div class="step-title">Hải Chiến</div>
+            <div class="step-desc">Bắn thuyền thời gian thực cùng bạn bè hoặc AI.</div>
+          </div>
+          <div class="hero-step">
+            <div class="step-num">03 · SẮP TỚI</div>
+            <div class="step-title">Kho game mở rộng</div>
+            <div class="step-desc">Nhiều tựa game mới sẽ tiếp tục cập nhật tại DrakenGame.</div>
           </div>
         </div>
       </div>
@@ -160,10 +166,268 @@
     </div>
   </section>
 
-  <!-- ===================== PAGE 2: LOBBY SCREEN ===================== -->
+  <!-- ===================== PAGE 1.5: DRAKENGAME HUB SCREEN ===================== -->
+  <section id="screen-hub" class="screen">
+    <div class="lobby-header">
+      <div class="kicker">// DRAKENGAME · KHO TRÒ CHƠI</div>
+      <h1 class="lobby-greeting">Chào <span id="hub-username">...</span>.</h1>
+      <p class="page-sub">Chọn trò chơi bạn muốn trải nghiệm trên cổng DrakenGame.</p>
+    </div>
+
+    <div class="hub-grid">
+      <div class="hub-main">
+        <div class="hub-games-grid">
+          <!-- Game Card: 2048 -->
+          <article class="card hub-game-card hub-game-2048">
+            <div class="hub-card-visual visual-2048" aria-hidden="true">
+              <div class="mini-2048-grid">
+                <span class="m-tile mt-2">2</span>
+                <span class="m-tile mt-4">4</span>
+                <span class="m-tile mt-16">16</span>
+                <span class="m-tile mt-64">64</span>
+                <span class="m-tile mt-8">8</span>
+                <span class="m-tile mt-32">32</span>
+                <span class="m-tile mt-256">256</span>
+                <span class="m-tile mt-2048">2048</span>
+              </div>
+            </div>
+            <div class="hub-card-body">
+              <div class="hub-card-tags">
+                <span class="hub-badge badge-new">MỚI</span>
+                <span class="hub-badge">TRÍ TUỆ · XẾP HẠNG</span>
+              </div>
+              <h2 class="hub-game-title">2048</h2>
+              <p class="hub-game-desc">
+                Trượt và ghép các ô số giống nhau theo lũy thừa của 2 để chinh phục ô 2048 và lập kỷ lục mới.
+              </p>
+              <div class="hub-game-meta">
+                <span>Kỷ lục: <strong class="text-orange" id="hub-2048-best">0</strong></span>
+                <span>Ô cao nhất: <strong class="text-teal" id="hub-2048-tile">—</strong></span>
+              </div>
+              <button type="button" class="btn-primary btn-full hub-play-btn" id="btn-open-2048">
+                <span>CHƠI 2048</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Game Card: Hải Chiến (Battleship) -->
+          <article class="card hub-game-card hub-game-battleship">
+            <div class="hub-card-visual visual-battleship" aria-hidden="true">
+              <svg viewBox="0 0 180 120" fill="none">
+                <circle cx="90" cy="60" r="48" stroke="rgba(32,211,168,0.22)" stroke-width="1"/>
+                <circle cx="90" cy="60" r="32" stroke="rgba(32,211,168,0.2)" stroke-width="1"/>
+                <circle cx="90" cy="60" r="16" stroke="rgba(32,211,168,0.2)" stroke-width="1"/>
+                <line x1="34" y1="60" x2="146" y2="60" stroke="rgba(32,211,168,0.16)" stroke-width="1"/>
+                <line x1="90" y1="10" x2="90" y2="110" stroke="rgba(32,211,168,0.16)" stroke-width="1"/>
+                <path d="M90 60 L124 26 A48 48 0 0 1 138 60 Z" fill="rgba(32,211,168,0.22)"/>
+                <rect x="64" y="54" width="38" height="12" rx="6" fill="#20D3A8" fill-opacity="0.88"/>
+                <circle cx="116" cy="42" r="4" fill="#FF7A1A"/>
+                <circle cx="72" cy="84" r="3" fill="#20D3A8"/>
+              </svg>
+            </div>
+            <div class="hub-card-body">
+              <div class="hub-card-tags">
+                <span class="hub-badge badge-teal">1 VS 1 · ONLINE</span>
+                <span class="hub-badge">AI · PHÒNG RIÊNG</span>
+              </div>
+              <h2 class="hub-game-title">HẢI CHIẾN</h2>
+              <p class="hub-game-desc">
+                Triển khai hạm đội 5 tàu trên hải đồ 10×10, đối kháng thời gian thực với bạn bè, ghép trận hoặc AI.
+              </p>
+              <div class="hub-game-meta">
+                <span>Chiến tích: <strong class="text-teal" id="hub-bs-record">0T · 0B</strong></span>
+                <span>Tỉ lệ thắng: <strong id="hub-bs-winrate">—</strong></span>
+              </div>
+              <button type="button" class="btn-outline-teal btn-full hub-play-btn" id="btn-open-battleship">
+                <span>CHƠI HẢI CHIẾN</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <!-- Coming soon teaser -->
+        <div class="card hub-coming-soon">
+          <div class="hub-coming-icon" aria-hidden="true">+</div>
+          <div>
+            <div class="kicker">// SẮP RA MẮT TRÊN DRAKENGAME</div>
+            <h3 class="hub-coming-title">Thêm nhiều trò chơi mới đang được phát triển</h3>
+            <p class="hub-coming-desc">Toàn bộ tài khoản, hồ sơ và bạn bè của bạn sẽ dùng chung cho mọi trò chơi trên DrakenGame.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hub Right Sidebar -->
+      <aside class="hub-side">
+        <div class="card card-profile">
+          <button type="button" class="profile-head-btn" id="btn-hub-profile-edit" title="Chỉnh sửa hồ sơ &amp; ảnh đại diện">
+            <span class="avatar-circle avatar-profile" id="hub-profile-avatar">D</span>
+            <span class="profile-head-meta">
+              <strong class="profile-name" id="hub-profile-name">—</strong>
+              <span class="profile-role">HỒ SƠ DRAKENGAME</span>
+            </span>
+          </button>
+
+          <div class="profile-stats">
+            <div class="profile-stat-box">
+              <span class="stat-val text-orange" id="hub-stat-2048">0</span>
+              <span class="stat-lbl">Kỷ lục 2048</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-val text-teal" id="hub-stat-wins">0</span>
+              <span class="stat-lbl">Thắng HC</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-val" id="hub-stat-losses">0</span>
+              <span class="stat-lbl">Thua HC</span>
+            </div>
+          </div>
+
+          <p class="profile-note" id="hub-profile-note">Đăng nhập tài khoản để lưu điểm kỷ lục và chiến tích vĩnh viễn.</p>
+        </div>
+
+        <div class="card hub-lb-card">
+          <div class="card-head-row">
+            <h3 class="card-title-sm">Top 2048 DrakenGame</h3>
+            <button type="button" class="btn-link-sm" id="btn-hub-lb-play">Chơi ngay →</button>
+          </div>
+          <div class="g2048-lb-list" id="hub-2048-leaderboard">
+            <p class="g2048-lb-empty">Chưa có dữ liệu bảng xếp hạng.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 1.8: GAME 2048 SCREEN ===================== -->
+  <section id="screen-2048" class="screen">
+    <div class="g2048-header">
+      <div>
+        <div class="kicker">// DRAKENGAME · TRÒ CHƠI TRÍ TUỆ</div>
+        <h1 class="page-heading-lg">2048</h1>
+        <p class="page-sub">Ghép các ô số giống nhau để chạm mốc <strong class="text-orange">2048</strong> và tiếp tục phá kỷ lục.</p>
+      </div>
+
+      <div class="g2048-score-group">
+        <div class="g2048-score-box">
+          <span class="g2048-score-lbl">ĐIỂM</span>
+          <strong class="g2048-score-val" id="g2048-score">0</strong>
+          <div class="g2048-score-delta-layer" id="g2048-score-delta"></div>
+        </div>
+        <div class="g2048-score-box is-best">
+          <span class="g2048-score-lbl">KỶ LỤC</span>
+          <strong class="g2048-score-val text-orange" id="g2048-best">0</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="g2048-layout">
+      <div class="g2048-main">
+        <div class="g2048-toolbar">
+          <div class="g2048-toolbar-left">
+            <button type="button" class="btn-primary g2048-btn" id="g2048-btn-new">Ván mới</button>
+            <button type="button" class="btn-outline g2048-btn" id="g2048-btn-undo" disabled>
+              <span>↩ Hoàn tác</span>
+              <span class="g2048-undo-count" id="g2048-undo-count"></span>
+            </button>
+          </div>
+          <button type="button" class="btn-outline g2048-btn-icon" id="g2048-btn-sound" title="Bật/tắt âm thanh">
+            <span id="g2048-sound-label">🔊 Âm thanh</span>
+          </button>
+        </div>
+
+        <div class="card g2048-board-card">
+          <div class="g2048-board" id="g2048-board" aria-label="Bàn cờ 2048" role="application">
+            <div class="g2048-bg-grid" aria-hidden="true">
+              <div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div>
+              <div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div>
+              <div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div>
+              <div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div><div class="g2048-bg-cell"></div>
+            </div>
+
+            <div class="g2048-tile-layer" id="g2048-tile-layer"></div>
+
+            <!-- Win 2048 Overlay -->
+            <div class="g2048-overlay is-win" id="g2048-overlay-win" hidden>
+              <div class="g2048-overlay-badge">★ CHIẾN THẮNG ★</div>
+              <h2 class="g2048-overlay-title">BẠN ĐÃ ĐẠT 2048!</h2>
+              <p class="g2048-overlay-desc">Tuyệt vời! Bạn có thể tiếp tục chơi để chinh phục 4096, 8192 hoặc bắt đầu ván mới.</p>
+              <div class="g2048-overlay-actions">
+                <button type="button" class="btn-primary" id="g2048-btn-continue">Chơi tiếp (Vô tận)</button>
+                <button type="button" class="btn-outline" id="g2048-btn-win-new">Ván mới</button>
+              </div>
+            </div>
+
+            <!-- Game Over Overlay -->
+            <div class="g2048-overlay is-over" id="g2048-overlay-over" hidden>
+              <div class="g2048-overlay-badge over">HẾT NƯỚC ĐI</div>
+              <h2 class="g2048-overlay-title">TRÒ CHƠI KẾT THÚC</h2>
+              <p class="g2048-overlay-desc" id="g2048-over-summary">Điểm: 0 · Ô lớn nhất: 0</p>
+              <div class="g2048-overlay-actions">
+                <button type="button" class="btn-primary" id="g2048-btn-retry">Chơi lại</button>
+                <button type="button" class="btn-outline" id="g2048-btn-over-undo">↩ Hoàn tác</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="g2048-controls-hint">
+            <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> hoặc <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+            <span>Vuốt trực tiếp trên bàn cờ</span>
+            <span><kbd>Z</kbd> Hoàn tác · <kbd>R</kbd> Ván mới</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="g2048-side">
+        <div class="card g2048-stats-card">
+          <div class="card-head-row">
+            <h3 class="card-title-sm">Thông số ván đấu</h3>
+            <span class="g2048-goal-pill" id="g2048-goal-pill">Mục tiêu: 2048</span>
+          </div>
+          <div class="profile-stats">
+            <div class="profile-stat-box">
+              <span class="stat-val text-teal" id="g2048-max-tile">0</span>
+              <span class="stat-lbl">Ô lớn nhất</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-val" id="g2048-moves">0</span>
+              <span class="stat-lbl">Số lượt</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-val text-orange" id="g2048-best-tile">—</span>
+              <span class="stat-lbl">Kỷ lục ô</span>
+            </div>
+          </div>
+          <p class="profile-note" id="g2048-sync-note">Kỷ lục sẽ tự động lưu vào tài khoản DrakenGame của bạn.</p>
+        </div>
+
+        <div class="card g2048-lb-card">
+          <div class="card-head-row">
+            <h3 class="card-title-sm">Bảng xếp hạng 2048</h3>
+            <button type="button" class="btn-link-sm" id="g2048-btn-refresh-lb">Làm mới</button>
+          </div>
+          <div class="g2048-lb-list" id="g2048-leaderboard">
+            <p class="g2048-lb-empty">Đang tải bảng xếp hạng...</p>
+          </div>
+        </div>
+
+        <div class="card g2048-guide-card">
+          <h3 class="card-title-sm">Mẹo đạt 2048 nhanh</h3>
+          <ul class="g2048-tips">
+            <li>Giữ ô số lớn nhất cố định ở <strong>một góc</strong> (ví dụ góc dưới bên phải).</li>
+            <li>Sắp xếp các ô theo thứ tự giảm dần hình chữ Z cạnh góc đó.</li>
+            <li>Hạn chế trượt hướng làm ô lớn nhất rời khỏi góc.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 2: LOBBY SCREEN (BATTLESHIP) ===================== -->
   <section id="screen-lobby" class="screen">
     <div class="lobby-header">
-      <div class="kicker">// PHÒNG CHỜ CHỈ HUY</div>
+      <div class="kicker">// DRAKENGAME · HẢI CHIẾN 1 VS 1</div>
       <h1 class="lobby-greeting">Chào thuyền trưởng <span id="lobby-username">...</span>.</h1>
       <p class="page-sub">Sẵn sàng ra khơi khi bạn đã tập hợp đủ can đảm.</p>
     </div>
@@ -937,6 +1201,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="game2048.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

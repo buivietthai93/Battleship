@@ -24,6 +24,8 @@
     isGuest: false,
     wins: 0,
     losses: 0,
+    best2048: 0,
+    best2048Tile: 0,
     socket: null,
     roomId: null,
     lastMode: 'ai', // 'ai' | 'queue' | 'private'
@@ -82,11 +84,13 @@
     const userBox = $('#topbar-user');
     const logoutBtn = $('#btn-logout');
     const matchup = $('#topbar-matchup');
+    const navHubBtn = $('#btn-nav-hub');
 
     if (screenId === 'screen-auth') {
       credit.hidden = false;
       userBox.hidden = true;
       matchup.hidden = true;
+      if (navHubBtn) navHubBtn.hidden = true;
       return;
     }
 
@@ -94,15 +98,21 @@
     if (screenId === 'screen-battle') {
       userBox.hidden = true;
       matchup.hidden = false;
+      if (navHubBtn) navHubBtn.hidden = true;
       return;
     }
 
     matchup.hidden = true;
     userBox.hidden = !state.username;
-    logoutBtn.hidden = screenId !== 'screen-lobby';
+    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048';
+    logoutBtn.hidden = !showLogout;
+    if (navHubBtn) {
+      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-gameover');
+    }
   }
 
   function showScreen(id) {
+    const prevScreen = state.activeScreen;
     state.activeScreen = id;
     $$('.screen').forEach((s) => s.classList.remove('active'));
     const target = $(`#${id}`);
@@ -113,6 +123,16 @@
       stopTurnCountdown();
       const stage = $('#battle-chat-stage');
       if (stage) stage.innerHTML = '';
+    }
+    if (window.Draken2048) {
+      if (id === 'screen-2048') {
+        window.Draken2048.onEnter();
+      } else if (prevScreen === 'screen-2048') {
+        window.Draken2048.onLeave();
+      }
+      if (id === 'screen-hub') {
+        window.Draken2048.refreshLeaderboards();
+      }
     }
   }
 
@@ -530,12 +550,14 @@
     state.isGuest = true;
     state.wins = 0;
     state.losses = 0;
+    state.best2048 = 0;
+    state.best2048Tile = 0;
     state.friends = [];
     state.incomingRequests = [];
     state.outgoingRequests = [];
     syncFriendsCardVisibility();
     connectSocket();
-    showScreen('screen-lobby');
+    showScreen('screen-hub');
   });
 
   $('#btn-logout').addEventListener('click', () => {
@@ -549,6 +571,10 @@
     state.hasGoogle = false;
     state.opponentAvatar = null;
     state.isGuest = false;
+    state.wins = 0;
+    state.losses = 0;
+    state.best2048 = 0;
+    state.best2048Tile = 0;
     state.privateRoom = null;
     state.pendingRoomCode = null;
     state.friends = [];
@@ -560,6 +586,7 @@
     closeSurrenderModal();
     closeRematchModal();
     $('#room-invite-stack').innerHTML = '';
+    if (window.Draken2048) window.Draken2048.syncAccount();
     showScreen('screen-auth');
   });
 
@@ -571,13 +598,16 @@
     state.isGuest = false;
     state.wins = data.wins || 0;
     state.losses = data.losses || 0;
+    state.best2048 = data.best2048 || 0;
+    state.best2048Tile = data.best2048Tile || 0;
     localStorage.setItem('bs_token', data.token);
     localStorage.setItem('bs_username', data.username);
     updateUserViews();
     syncFriendsCardVisibility();
     fetchFriends();
     connectSocket();
-    showScreen('screen-lobby');
+    if (window.Draken2048) window.Draken2048.syncAccount();
+    showScreen(state.autoJoinRoomCode ? 'screen-lobby' : 'screen-hub');
   }
 
   function updateUserViews() {
@@ -587,13 +617,35 @@
     const losses = state.losses || 0;
     const total = wins + losses;
     const winRate = total > 0 ? `${Math.round((wins / total) * 100)}%` : '—';
+    const localBest2048 = window.Draken2048 ? window.Draken2048.getLocalBest() : 0;
+    const localBestTile = window.Draken2048 ? window.Draken2048.getLocalBestTile() : 0;
+    const best2048 = Math.max(state.best2048 || 0, localBest2048 || 0);
+    const best2048Tile = Math.max(state.best2048Tile || 0, localBestTile || 0);
 
     // Topbar user pill
     $('#user-name-display').textContent = name;
-    $('#user-stats-display').textContent = isGuest ? 'Khách' : `${wins}T · ${losses}B`;
+    $('#user-stats-display').textContent = isGuest ? 'Khách' : `${wins}T · ${best2048.toLocaleString('vi-VN')}đ`;
     renderAvatarElement($('#topbar-avatar'), state.avatar, name);
     const pill = $('#btn-open-avatar');
     pill.title = isGuest ? 'Đăng nhập để đổi tên & ảnh đại diện' : 'Đổi tên & ảnh đại diện';
+
+    // DrakenGame Hub views
+    if ($('#hub-username')) $('#hub-username').textContent = name;
+    if ($('#hub-profile-name')) $('#hub-profile-name').textContent = name;
+    if ($('#hub-profile-avatar')) renderAvatarElement($('#hub-profile-avatar'), state.avatar, name);
+    if ($('#hub-2048-best')) $('#hub-2048-best').textContent = best2048.toLocaleString('vi-VN');
+    if ($('#hub-2048-tile')) $('#hub-2048-tile').textContent = best2048Tile > 0 ? String(best2048Tile) : '—';
+    if ($('#hub-bs-record')) $('#hub-bs-record').textContent = `${wins}T · ${losses}B`;
+    if ($('#hub-bs-winrate')) $('#hub-bs-winrate').textContent = winRate;
+    if ($('#hub-stat-2048')) $('#hub-stat-2048').textContent = best2048.toLocaleString('vi-VN');
+    if ($('#hub-stat-wins')) $('#hub-stat-wins').textContent = String(wins);
+    if ($('#hub-stat-losses')) $('#hub-stat-losses').textContent = String(losses);
+    const hubNote = $('#hub-profile-note');
+    if (hubNote) {
+      hubNote.textContent = isGuest
+        ? 'Đang chơi với tư cách khách. Đăng nhập để lưu kỷ lục 2048 và chiến tích Hải Chiến.'
+        : 'Tài khoản DrakenGame của bạn được đồng bộ cho mọi trò chơi.';
+    }
 
     // Lobby greeting & Commander Profile card
     $('#lobby-username').textContent = name;
@@ -631,7 +683,10 @@
       state.hasGoogle = Boolean(data.hasGoogle);
       state.wins = data.wins || 0;
       state.losses = data.losses || 0;
+      state.best2048 = Math.max(state.best2048 || 0, data.best2048 || 0);
+      state.best2048Tile = Math.max(state.best2048Tile || 0, data.best2048Tile || 0);
       updateUserViews();
+      if (window.Draken2048) window.Draken2048.syncAccount();
     } catch {}
   }
 
@@ -891,6 +946,41 @@
 
   $('#btn-open-avatar').addEventListener('click', openAvatarModal);
   $('#btn-profile-edit').addEventListener('click', openAvatarModal);
+  if ($('#btn-hub-profile-edit')) $('#btn-hub-profile-edit').addEventListener('click', openAvatarModal);
+
+  // ---------------- DrakenGame Hub Navigation ----------------
+  function navigateToHub() {
+    if (state.activeScreen === 'screen-auth') return;
+    if (
+      state.activeScreen === 'screen-battle' ||
+      state.activeScreen === 'screen-placement' ||
+      state.activeScreen === 'screen-searching' ||
+      state.activeScreen === 'screen-room'
+    ) {
+      toast('Hãy kết thúc hoặc rời phòng/trận đấu hiện tại trước khi quay về kho game.');
+      return;
+    }
+    updateUserViews();
+    showScreen('screen-hub');
+  }
+
+  if ($('#btn-brand-home')) $('#btn-brand-home').addEventListener('click', navigateToHub);
+  if ($('#btn-nav-hub')) $('#btn-nav-hub').addEventListener('click', navigateToHub);
+  if ($('#btn-open-2048')) {
+    $('#btn-open-2048').addEventListener('click', () => {
+      showScreen('screen-2048');
+    });
+  }
+  if ($('#btn-hub-lb-play')) {
+    $('#btn-hub-lb-play').addEventListener('click', () => {
+      showScreen('screen-2048');
+    });
+  }
+  if ($('#btn-open-battleship')) {
+    $('#btn-open-battleship').addEventListener('click', () => {
+      showScreen('screen-lobby');
+    });
+  }
   $('#room-self-avatar').addEventListener('click', () => {
     if (!state.isGuest && state.token) openAvatarModal();
   });
@@ -1563,7 +1653,7 @@
     state.socket = io({ auth: { token: state.token || undefined } });
     const s = state.socket;
 
-    s.on('welcome', ({ id, username, avatar, wins, losses, isGuest }) => {
+    s.on('welcome', ({ id, username, avatar, wins, losses, best2048, best2048Tile, isGuest }) => {
       state.userId = id || null;
       state.isGuest = Boolean(isGuest);
       if (isGuest) {
@@ -1577,8 +1667,11 @@
         state.avatar = avatar || null;
         state.wins = wins || 0;
         state.losses = losses || 0;
+        state.best2048 = Math.max(state.best2048 || 0, best2048 || 0);
+        state.best2048Tile = Math.max(state.best2048Tile || 0, best2048Tile || 0);
       }
       updateUserViews();
+      if (window.Draken2048) window.Draken2048.syncAccount();
       syncFriendsCardVisibility();
       if (!isGuest) fetchFriends();
 
@@ -2960,6 +3053,27 @@
   }
 
   // ---------------- Boot ----------------
+  if (window.Draken2048) {
+    window.Draken2048.init({
+      apiBase,
+      toast,
+      createAvatarNode,
+      getAccount: () => ({
+        token: state.token,
+        username: state.username,
+        isGuest: state.isGuest || !state.token,
+        best2048: state.best2048 || 0,
+        best2048Tile: state.best2048Tile || 0,
+      }),
+      onBestUpdated: ({ best2048, best2048Tile }) => {
+        if (typeof best2048 === 'number') state.best2048 = Math.max(state.best2048 || 0, best2048);
+        if (typeof best2048Tile === 'number') state.best2048Tile = Math.max(state.best2048Tile || 0, best2048Tile);
+        updateUserViews();
+      },
+      isActiveScreen: () => state.activeScreen === 'screen-2048',
+    });
+  }
+
   function consumeOAuthHash() {
     const rawHash = (window.location.hash || '').replace(/^#/, '');
     if (!rawHash || (!rawHash.includes('oauth_token=') && !rawHash.includes('oauth_error='))) {
@@ -3010,12 +3124,15 @@
           state.hasGoogle = Boolean(data.hasGoogle);
           state.wins = data.wins || 0;
           state.losses = data.losses || 0;
+          state.best2048 = data.best2048 || 0;
+          state.best2048Tile = data.best2048Tile || 0;
           localStorage.setItem('bs_username', data.username);
           updateUserViews();
+          if (window.Draken2048) window.Draken2048.syncAccount();
           syncFriendsCardVisibility();
           fetchFriends();
           connectSocket();
-          showScreen('screen-lobby');
+          showScreen(state.autoJoinRoomCode ? 'screen-lobby' : 'screen-hub');
 
           if (oauth && oauth.token) {
             toast(oauth.linked ? 'Đã liên kết Google thành công!' : 'Đăng nhập bằng Google thành công!', 4000);

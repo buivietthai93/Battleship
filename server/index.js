@@ -10,6 +10,7 @@ const db = require('./db');
 const { createAuthRouter, JWT_SECRET } = require('./auth');
 const { createOAuthRouter } = require('./oauth');
 const { createFriendsRouter } = require('./friends');
+const { createGamesRouter } = require('./games');
 const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = require('./game');
 
 const app = express();
@@ -218,7 +219,7 @@ function renderLegalPage({ title, heading, updatedAt, activePath, bodyHtml }) {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${escapeHtml(title)} — HẢI CHIẾN.io</title>
+<title>${escapeHtml(title)} — DRAKENGAME</title>
 <style>
   :root {
     --bg-top: #e6f1f8;
@@ -317,7 +318,7 @@ function renderLegalPage({ title, heading, updatedAt, activePath, bodyHtml }) {
 <body>
   <div class="wrap">
     <div class="topbar">
-      <a class="brand" href="/">⚓ HẢI CHIẾN<span>.io</span></a>
+      <a class="brand" href="/">🐉 DRAKEN<span>GAME</span></a>
       <nav class="nav">
         <a href="/">Trang chủ</a>
         <a href="/privacy" class="${activePath === '/privacy' ? 'active' : ''}">Chính sách bảo mật</a>
@@ -340,22 +341,22 @@ app.get('/privacy', (req, res) => {
   const contactEmail = (process.env.CONTACT_EMAIL || '').trim();
   const contactLine = contactEmail
     ? `email <a href="mailto:${escapeHtml(contactEmail)}">${escapeHtml(contactEmail)}</a>`
-    : 'quản trị viên ứng dụng HẢI CHIẾN.io qua thông tin liên hệ nhà phát triển';
+    : 'quản trị viên ứng dụng DRAKENGAME qua thông tin liên hệ nhà phát triển';
 
   res.type('html').send(
     renderLegalPage({
       title: 'Chính sách bảo mật (Privacy Policy)',
-      heading: 'Chính sách bảo mật — HẢI CHIẾN.io',
+      heading: 'Chính sách bảo mật — DRAKENGAME',
       updatedAt: '2026',
       activePath: '/privacy',
       bodyHtml: `
-        <p><strong>HẢI CHIẾN.io</strong> tôn trọng quyền riêng tư của người chơi. Tài liệu này mô tả những dữ liệu chúng tôi thu thập, mục đích sử dụng và cách bạn yêu cầu xóa dữ liệu khi sử dụng trò chơi.</p>
+        <p><strong>DRAKENGAME</strong> tôn trọng quyền riêng tư của người chơi. Tài liệu này mô tả những dữ liệu chúng tôi thu thập, mục đích sử dụng và cách bạn yêu cầu xóa dữ liệu khi sử dụng các trò chơi trên cổng DRAKENGAME (Hải Chiến, 2048 và các trò chơi khác).</p>
 
         <h2>1. Dữ liệu chúng tôi thu thập</h2>
         <ul>
-          <li><strong>Tài khoản đăng ký trực tiếp:</strong> tên đăng nhập, mật khẩu (được mã hóa một chiều bằng bcrypt), ảnh đại diện bạn tự chọn và số trận thắng/thua.</li>
+          <li><strong>Tài khoản đăng ký trực tiếp:</strong> tên đăng nhập, mật khẩu (được mã hóa một chiều bằng bcrypt), ảnh đại diện bạn tự chọn, thành tích và điểm số trong các trò chơi.</li>
           <li><strong>Đăng nhập bằng Google:</strong> mã định danh Google (Google ID), tên hiển thị, địa chỉ email và ảnh đại diện cơ bản (phạm vi <code>openid email profile</code>).</li>
-          <li><strong>Dữ liệu trò chơi:</strong> danh sách bạn bè trong game và thống kê thắng/thua.</li>
+          <li><strong>Dữ liệu trò chơi:</strong> danh sách bạn bè, thống kê thắng/thua Hải Chiến và điểm kỷ lục 2048.</li>
         </ul>
 
         <h2>2. Mục đích sử dụng dữ liệu</h2>
@@ -382,14 +383,14 @@ app.get('/terms', (req, res) => {
   res.type('html').send(
     renderLegalPage({
       title: 'Điều khoản sử dụng (Terms of Service)',
-      heading: 'Điều khoản sử dụng — HẢI CHIẾN.io',
+      heading: 'Điều khoản sử dụng — DRAKENGAME',
       updatedAt: '2026',
       activePath: '/terms',
       bodyHtml: `
-        <p>Khi truy cập và chơi <strong>HẢI CHIẾN.io</strong>, bạn đồng ý tuân thủ các điều khoản sử dụng dưới đây.</p>
+        <p>Khi truy cập và chơi tại <strong>DRAKENGAME</strong>, bạn đồng ý tuân thủ các điều khoản sử dụng dưới đây.</p>
 
         <h2>1. Mục đích dịch vụ</h2>
-        <p>HẢI CHIẾN.io là trò chơi bắn thuyền trực tuyến miễn phí phục vụ nhu cầu giải trí. Bạn có thể chơi với tư cách khách hoặc đăng nhập bằng tài khoản tạo trực tiếp hoặc Google để lưu chiến tích và kết bạn.</p>
+        <p>DRAKENGAME là cổng trò chơi trực tuyến miễn phí (bao gồm Hải Chiến, 2048 và nhiều trò chơi khác) phục vụ nhu cầu giải trí. Bạn có thể chơi với tư cách khách hoặc đăng nhập bằng tài khoản tạo trực tiếp hoặc Google để lưu thành tích, bảng xếp hạng và kết bạn.</p>
 
         <h2>2. Tài khoản người chơi</h2>
         <ul>
@@ -423,6 +424,7 @@ app.get('/api/health', async (req, res) => {
 app.use('/api/auth', createOAuthRouter());
 app.use('/api', createAuthRouter({ onAvatarUpdated: handleAvatarUpdated, onUsernameUpdated: handleUsernameUpdated }));
 app.use('/api/friends', createFriendsRouter({ getUserPresence, emitToUser }));
+app.use('/api/games', createGamesRouter());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // ---- Matchmaking & game helpers ----
@@ -758,6 +760,8 @@ io.use(async (socket, next) => {
           avatar: dbUser.avatar || null,
           wins: dbUser.wins || 0,
           losses: dbUser.losses || 0,
+          best2048: dbUser.best_2048 || 0,
+          best2048Tile: dbUser.best_2048_tile || 0,
         };
       }
     } catch (e) {
@@ -770,6 +774,8 @@ io.use(async (socket, next) => {
     avatar: null,
     wins: 0,
     losses: 0,
+    best2048: 0,
+    best2048Tile: 0,
   };
   next();
 });
@@ -791,6 +797,8 @@ io.on('connection', (socket) => {
     avatar: socket.user.avatar || null,
     wins: socket.user.wins,
     losses: socket.user.losses,
+    best2048: socket.user.best2048 || 0,
+    best2048Tile: socket.user.best2048Tile || 0,
     isGuest: !socket.user.id,
   });
 
@@ -1283,7 +1291,7 @@ async function start() {
   try {
     await db.init();
     server.listen(PORT, () => {
-      console.log(`Battleship server running on port ${PORT} (storage: ${db.getStorageMode()})`);
+      console.log(`DrakenGame server running on port ${PORT} (storage: ${db.getStorageMode()})`);
     });
   } catch (err) {
     console.error('[SERVER] Không thể khởi động máy chủ do lỗi kết nối cơ sở dữ liệu:', err);

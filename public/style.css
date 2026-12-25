@@ -115,11 +115,52 @@ button, input {
   gap: 16px;
 }
 
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
   user-select: none;
+}
+
+.brand-btn {
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.brand-btn:hover {
+  opacity: 0.92;
+}
+
+.btn-nav-hub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.btn-nav-hub:hover {
+  color: var(--text);
+  border-color: var(--teal-border);
+  background: var(--surface-3);
 }
 
 .brand-mark {
@@ -4522,5 +4563,282 @@ main {
   }
   .gameover-stats-grid {
     width: 100%;
+  }
+  .btn-nav-hub span:last-child {
+    display: none;
+  }
+}
+
+/* ---------------- DrakenGame Multi-Game Hub ---------------- */
+.hub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 24px;
+  align-items: start;
+}
+
+.hub-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.hub-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.hub-games-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.hub-game-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hub-game-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.hub-game-2048:hover {
+  border-color: var(--orange-border);
+}
+
+.hub-game-battleship:hover {
+  border-color: var(--teal-border);
+}
+
+.hub-card-visual {
+  height: 152px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+}
+
+.visual-2048 {
+  background:
+    radial-gradient(circle at 75% 75%, rgba(255, 122, 26, 0.26), transparent 62%),
+    radial-gradient(circle at 20% 25%, rgba(32, 211, 168, 0.14), transparent 55%),
+    var(--bg-2);
+}
+
+.mini-2048-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 7px;
+  padding: 9px;
+  border-radius: 12px;
+  background: rgba(12, 23, 36, 0.9);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.m-tile {
+  height: 44px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.3px;
+}
+
+.mt-2 { background: #16293d; color: #cbd5e1; }
+.mt-4 { background: #1c3550; color: #e2e8f0; }
+.mt-8 { background: #154d4f; color: #5eead4; }
+.mt-16 { background: #0f6b64; color: #ccfbf1; }
+.mt-32 { background: #b45309; color: #fff7ed; }
+.mt-64 { background: #d95d0d; color: #ffffff; }
+.mt-256 { background: #f97316; color: #ffffff; font-size: 13px; }
+.mt-2048 {
+  background: linear-gradient(135deg, #ffb020, #ff6b00);
+  color: #0b121c;
+  font-size: 12px;
+  box-shadow: 0 0 18px rgba(255, 152, 20, 0.55);
+}
+
+.visual-battleship {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(32, 211, 168, 0.16), transparent 65%),
+    var(--bg-2);
+}
+
+.visual-battleship svg {
+  width: 210px;
+  height: 130px;
+}
+
+.hub-card-body {
+  padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 10px;
+}
+
+.hub-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hub-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.hub-badge.badge-new {
+  background: var(--orange-soft);
+  border-color: var(--orange-border);
+  color: var(--orange);
+}
+
+.hub-badge.badge-teal {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal);
+}
+
+.hub-game-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text);
+}
+
+.hub-game-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  flex: 1;
+}
+
+.hub-game-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: 4px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.hub-game-meta strong {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+
+.hub-play-btn {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.hub-coming-soon {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: rgba(12, 23, 36, 0.55);
+}
+
+.hub-coming-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  color: var(--teal);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.hub-coming-title {
+  margin: 4px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hub-coming-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.hub-lb-card {
+  padding: 20px;
+}
+
+.btn-link-sm {
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.btn-link-sm:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 1020px) {
+  .hub-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .hub-games-grid {
+    grid-template-columns: 1fr;
+  }
+  .mini-2048-grid {
+    grid-template-columns: repeat(4, 38px);
+    gap: 6px;
+  }
+  .m-tile {
+    height: 38px;
+    font-size: 13px;
   }
 }
