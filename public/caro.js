@@ -174,6 +174,7 @@
     $('#caro-result-banner').hidden = true;
     syncView();
     updateMyRecordHeader();
+    try { window.scrollTo(0, 0); } catch {}
   }
 
   // ---------------- Room Rendering ----------------
@@ -502,6 +503,7 @@
     syncView();
     buildBoardDom();
     startTurnTimer(payload.turnDeadline, payload.turnDurationMs);
+    try { window.scrollTo(0, 0); } catch {}
   }
 
   function describeOutcomeReason(payload) {
