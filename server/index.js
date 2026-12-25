@@ -13,6 +13,7 @@ const { createFriendsRouter } = require('./friends');
 const { createGamesRouter } = require('./games');
 const { attachSolo2048 } = require('./solo2048');
 const { attachSoloSudoku } = require('./soloSudoku');
+const { attachLudo } = require('./ludo');
 const { attachCaro } = require('./caro');
 const { attachChess } = require('./chess');
 const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = require('./game');
@@ -44,6 +45,7 @@ const rematchOffers = new Map(); // matchId -> { players: [s1, s2], pendingBy: n
 const onlineUsers = new Map(); // userId -> Set<socket>
 let solo2048 = null;
 let soloSudoku = null;
+let ludoGame = null;
 let caroGame = null;
 let chessGame = null;
 
@@ -68,6 +70,7 @@ function getUserPresence(userId) {
       (s.roomId && rooms.has(s.roomId)) ||
       (solo2048 && solo2048.isInGame(s)) ||
       (soloSudoku && soloSudoku.isInGame(s)) ||
+      (ludoGame && ludoGame.isInGame(s)) ||
       (caroGame && caroGame.isInGame(s)) ||
       (chessGame && chessGame.isInGame(s))
     ) return 'in_game';
@@ -75,6 +78,7 @@ function getUserPresence(userId) {
       (s.lobbyCode && codeRooms.has(s.lobbyCode)) ||
       (solo2048 && solo2048.isInRoom(s)) ||
       (soloSudoku && soloSudoku.isInRoom(s)) ||
+      (ludoGame && ludoGame.isInRoom(s)) ||
       (caroGame && caroGame.isInRoom(s)) ||
       (chessGame && chessGame.isInRoom(s))
     ) inRoom = true;
@@ -787,6 +791,8 @@ io.use(async (socket, next) => {
           chessWins: dbUser.chess_wins || 0,
           chessLosses: dbUser.chess_losses || 0,
           chessDraws: dbUser.chess_draws || 0,
+          ludoWins: dbUser.ludo_wins || 0,
+          ludoLosses: dbUser.ludo_losses || 0,
         };
       }
     } catch (e) {
@@ -806,18 +812,22 @@ io.use(async (socket, next) => {
     chessWins: 0,
     chessLosses: 0,
     chessDraws: 0,
+    ludoWins: 0,
+    ludoLosses: 0,
   };
   next();
 });
 
 solo2048 = attachSolo2048({ publicPlayerInfo, notifyFriendsPresence });
 soloSudoku = attachSoloSudoku({ publicPlayerInfo, notifyFriendsPresence });
+ludoGame = attachLudo({ publicPlayerInfo, notifyFriendsPresence, db });
 caroGame = attachCaro({ publicPlayerInfo, notifyFriendsPresence, db });
 chessGame = attachChess({ publicPlayerInfo, notifyFriendsPresence, db });
 
 io.on('connection', (socket) => {
   solo2048.registerSocket(socket);
   soloSudoku.registerSocket(socket);
+  ludoGame.registerSocket(socket);
   caroGame.registerSocket(socket);
   chessGame.registerSocket(socket);
   if (socket.user.id) {
@@ -843,6 +853,8 @@ io.on('connection', (socket) => {
     chessWins: socket.user.chessWins || 0,
     chessLosses: socket.user.chessLosses || 0,
     chessDraws: socket.user.chessDraws || 0,
+    ludoWins: socket.user.ludoWins || 0,
+    ludoLosses: socket.user.ludoLosses || 0,
     isGuest: !socket.user.id,
   });
 

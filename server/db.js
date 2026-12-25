@@ -124,6 +124,8 @@ async function init() {
         chess_wins INTEGER NOT NULL DEFAULT 0,
         chess_losses INTEGER NOT NULL DEFAULT 0,
         chess_draws INTEGER NOT NULL DEFAULT 0,
+        ludo_wins INTEGER NOT NULL DEFAULT 0,
+        ludo_losses INTEGER NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
@@ -137,6 +139,8 @@ async function init() {
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_wins INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_losses INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_draws INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ludo_wins INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ludo_losses INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
       ON users(google_id) WHERE google_id IS NOT NULL
@@ -218,7 +222,7 @@ async function healthCheck() {
 // ---- Users ----
 
 const USER_SELECT_COLS =
-  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, caro_wins, caro_losses, chess_wins, chess_losses, chess_draws, created_at';
+  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, caro_wins, caro_losses, chess_wins, chess_losses, chess_draws, ludo_wins, ludo_losses, created_at';
 
 function normalizeUserRecord(u) {
   if (!u) return null;
@@ -234,6 +238,8 @@ function normalizeUserRecord(u) {
     chess_wins: Number(u.chess_wins) || 0,
     chess_losses: Number(u.chess_losses) || 0,
     chess_draws: Number(u.chess_draws) || 0,
+    ludo_wins: Number(u.ludo_wins) || 0,
+    ludo_losses: Number(u.ludo_losses) || 0,
   };
 }
 
@@ -350,6 +356,8 @@ async function createUser(username, passwordHash) {
     chess_wins: 0,
     chess_losses: 0,
     chess_draws: 0,
+    ludo_wins: 0,
+    ludo_losses: 0,
     created_at: new Date().toISOString(),
   };
   data.users.push(user);
@@ -453,6 +461,8 @@ async function findOrCreateOAuthUser({
     chess_wins: 0,
     chess_losses: 0,
     chess_draws: 0,
+    ludo_wins: 0,
+    ludo_losses: 0,
     created_at: new Date().toISOString(),
   };
   data.users.push(user);
@@ -681,6 +691,76 @@ async function incrementChessDraws(id) {
     user.chess_draws = (Number(user.chess_draws) || 0) + 1;
     saveJson(data);
   }
+}
+
+async function incrementLudoWins(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (usePostgres) {
+    await pool.query('UPDATE users SET ludo_wins = COALESCE(ludo_wins, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.ludo_wins = (Number(user.ludo_wins) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function incrementLudoLosses(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (usePostgres) {
+    await pool.query('UPDATE users SET ludo_losses = COALESCE(ludo_losses, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.ludo_losses = (Number(user.ludo_losses) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function getLudoLeaderboard(limit = 10) {
+  const lim = Math.min(50, Math.max(1, Number(limit) || 10));
+  if (usePostgres) {
+    const { rows } = await pool.query(
+      `SELECT id, username, avatar, COALESCE(ludo_wins, 0) AS ludo_wins, COALESCE(ludo_losses, 0) AS ludo_losses
+       FROM users
+       WHERE COALESCE(ludo_wins, 0) > 0
+       ORDER BY ludo_wins DESC, ludo_losses ASC, id ASC
+       LIMIT $1`,
+      [lim]
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      username: r.username,
+      avatar: r.avatar || null,
+      wins: Number(r.ludo_wins) || 0,
+      losses: Number(r.ludo_losses) || 0,
+    }));
+  }
+
+  const data = loadJson();
+  return data.users
+    .filter((u) => (Number(u.ludo_wins) || 0) > 0)
+    .sort((a, b) => {
+      const wDiff = (Number(b.ludo_wins) || 0) - (Number(a.ludo_wins) || 0);
+      if (wDiff !== 0) return wDiff;
+      const lDiff = (Number(a.ludo_losses) || 0) - (Number(b.ludo_losses) || 0);
+      if (lDiff !== 0) return lDiff;
+      return (a.id || 0) - (b.id || 0);
+    })
+    .slice(0, lim)
+    .map((u) => ({
+      id: u.id,
+      username: u.username,
+      avatar: u.avatar || null,
+      wins: Number(u.ludo_wins) || 0,
+      losses: Number(u.ludo_losses) || 0,
+    }));
 }
 
 // ---- 2048 High Scores & Leaderboard ----
@@ -1445,6 +1525,9 @@ module.exports = {
   incrementChessWins,
   incrementChessLosses,
   incrementChessDraws,
+  incrementLudoWins,
+  incrementLudoLosses,
+  getLudoLeaderboard,
   update2048Best,
   get2048Leaderboard,
   getFriendshipBetween,

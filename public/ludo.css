@@ -1,0 +1,713 @@
+/* ==========================================================================
+   DrakenGame — Cờ Cá Ngựa (Vietnamese Ludo) Styles (Desktop & Mobile >=360px)
+   Dark mode + Amber/Gold DrakenGame accents + 4 glowing color quadrants
+   ========================================================================== */
+
+#screen-ludo {
+  --ld-red: #ef4444;
+  --ld-red-soft: rgba(239, 68, 68, 0.18);
+  --ld-yellow: #f5b82e;
+  --ld-yellow-soft: rgba(245, 184, 46, 0.18);
+  --ld-green: #22c55e;
+  --ld-green-soft: rgba(34, 197, 94, 0.18);
+  --ld-blue: #3b82f6;
+  --ld-blue-soft: rgba(59, 130, 246, 0.18);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#screen-ludo input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ludo-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.ludo-header-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------------- Lobby / Mode Cards ---------------- */
+.ludo-lobby-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ludo-lobby-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ludo-card {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ludo-card-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ludo-count-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ludo-count-btn {
+  padding: 11px 8px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.ludo-count-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.ludo-count-btn.active {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.ludo-lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ludo-join-row {
+  display: flex;
+  gap: 10px;
+}
+
+.ludo-join-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.ludo-join-row input:focus {
+  outline: none;
+  border-color: var(--orange);
+}
+
+/* ---------------- 4-Seat Private Room ---------------- */
+.ludo-room-seats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.ludo-seat-card {
+  position: relative;
+  padding: 16px 12px;
+  border-radius: 14px;
+  background: var(--bg-2);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.ludo-seat-card.c-0 { border-color: rgba(239, 68, 68, 0.45); }
+.ludo-seat-card.c-1 { border-color: rgba(245, 184, 46, 0.45); }
+.ludo-seat-card.c-2 { border-color: rgba(34, 197, 94, 0.45); }
+.ludo-seat-card.c-3 { border-color: rgba(59, 130, 246, 0.45); }
+
+.ludo-seat-color-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.ludo-seat-color-pill.c-0 { background: var(--ld-red-soft); color: #fca5a5; }
+.ludo-seat-color-pill.c-1 { background: var(--ld-yellow-soft); color: #fde68a; }
+.ludo-seat-color-pill.c-2 { background: var(--ld-green-soft); color: #86efac; }
+.ludo-seat-color-pill.c-3 { background: var(--ld-blue-soft); color: #93c5fd; }
+
+.ludo-seat-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ludo-seat-status {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ludo-seat-btn {
+  margin-top: auto;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+/* ---------------- Active Match Layout ---------------- */
+.ludo-arena {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) minmax(290px, 1fr);
+  gap: 22px;
+  align-items: start;
+  justify-content: center;
+}
+
+.ludo-board-wrap {
+  position: relative;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: rgba(245, 184, 46, 0.25);
+}
+
+.ludo-board-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #07111c;
+  border: 2px solid var(--border-strong);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  touch-action: manipulation;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ludo-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* SVG Piece Interactive Animations */
+.ludo-piece-group {
+  transition: transform 0.11s ease-out;
+  cursor: default;
+}
+
+.ludo-piece-group.is-movable {
+  cursor: pointer;
+}
+
+.ludo-piece-group.is-movable .ludo-piece-halo {
+  animation: ludo-halo-pulse 1s ease-in-out infinite;
+}
+
+.ludo-piece-group.is-movable .ludo-piece-body {
+  animation: ludo-hop-idle 0.85s ease-in-out infinite;
+}
+
+@keyframes ludo-halo-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.95; transform: scale(1.22); }
+}
+
+@keyframes ludo-hop-idle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.ludo-kick-fx {
+  animation: ludo-kick-burst 0.55s ease-out forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ludo-kick-burst {
+  0% { opacity: 1; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(2.1); }
+}
+
+/* Turn Toast Banner over board */
+.ludo-board-banner {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(6, 14, 23, 0.92);
+  border: 1px solid rgba(245, 184, 46, 0.55);
+  color: #fde68a;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+/* Victory Overlay & Fireworks */
+.ludo-win-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: rgba(6, 14, 23, 0.92);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.ludo-fireworks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ludo-spark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  animation: ludo-confetti 1.6s ease-out infinite;
+}
+
+@keyframes ludo-confetti {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; }
+}
+
+.ludo-rankings {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+  position: relative;
+  z-index: 2;
+}
+
+.ludo-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.ludo-rank-row.is-winner {
+  border-color: rgba(245, 184, 46, 0.6);
+  background: rgba(245, 184, 46, 0.12);
+}
+
+/* ---------------- Right Control Sidebar ---------------- */
+.ludo-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ludo-players-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ludo-player-chip {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.ludo-player-chip.is-active {
+  background: var(--surface-3);
+  box-shadow: 0 0 18px rgba(245, 184, 46, 0.22);
+}
+.ludo-player-chip.c-0.is-active { border-color: var(--ld-red); }
+.ludo-player-chip.c-1.is-active { border-color: var(--ld-yellow); }
+.ludo-player-chip.c-2.is-active { border-color: var(--ld-green); }
+.ludo-player-chip.c-3.is-active { border-color: var(--ld-blue); }
+
+.ludo-color-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ludo-color-dot.c-0 { background: var(--ld-red); box-shadow: 0 0 8px var(--ld-red); }
+.ludo-color-dot.c-1 { background: var(--ld-yellow); box-shadow: 0 0 8px var(--ld-yellow); }
+.ludo-color-dot.c-2 { background: var(--ld-green); box-shadow: 0 0 8px var(--ld-green); }
+.ludo-color-dot.c-3 { background: var(--ld-blue); box-shadow: 0 0 8px var(--ld-blue); }
+
+.ludo-chip-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.ludo-chip-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ludo-chip-sub {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* Dice & Action Panel */
+.ludo-dice-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-color: rgba(245, 184, 46, 0.3);
+}
+
+.ludo-turn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ludo-turn-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ludo-timer-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ld-yellow);
+}
+
+.ludo-timer-badge.is-danger {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.6);
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.ludo-dice-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ludo-die {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #ffffff, #e2e8f0);
+  border: 2px solid #94a3b8;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), inset 0 -3px 0 rgba(15, 23, 42, 0.16);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 9px;
+  gap: 3px;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ludo-die.is-rolling {
+  animation: ludo-die-spin 0.36s linear infinite;
+}
+
+.ludo-die.is-bonus {
+  border-color: #f5b82e;
+  box-shadow: 0 0 24px rgba(245, 184, 46, 0.65);
+}
+
+@keyframes ludo-die-spin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.ludo-pip {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #0f172a;
+  opacity: 0;
+}
+
+.ludo-pip.on {
+  opacity: 1;
+}
+
+.ludo-die[data-val="1"] .ludo-pip.on,
+.ludo-die[data-val="6"] .ludo-pip.on {
+  background: #dc2626;
+}
+
+.ludo-roll-btn {
+  flex: 1;
+  min-height: 54px;
+  font-size: 15px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.ludo-action-hint {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.ludo-utility-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ludo-utility-row button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 12.5px;
+}
+
+.ludo-log-card {
+  padding: 14px;
+}
+
+.ludo-log-list {
+  margin-top: 8px;
+  max-height: 168px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ludo-log-item {
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--bg-2);
+  border-left: 3px solid var(--border-strong);
+}
+
+.ludo-log-item.c-0 { border-left-color: var(--ld-red); }
+.ludo-log-item.c-1 { border-left-color: var(--ld-yellow); }
+.ludo-log-item.c-2 { border-left-color: var(--ld-green); }
+.ludo-log-item.c-3 { border-left-color: var(--ld-blue); }
+
+/* ---------------- Responsive (Desktop compact & Mobile >=360px) ---------------- */
+@media (max-width: 1000px) {
+  .ludo-lobby-grid {
+    grid-template-columns: 1fr;
+  }
+  .ludo-room-seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ludo-arena {
+    grid-template-columns: minmax(0, 560px);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  #screen-ludo.ludo-in-match .ludo-header {
+    display: none;
+  }
+
+  .ludo-board-wrap {
+    padding: 8px;
+  }
+
+  .ludo-board-stage {
+    width: min(calc(100vw - 28px), calc(100vh - 235px), calc(100dvh - 235px), 480px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  .ludo-players-panel {
+    gap: 6px;
+  }
+
+  .ludo-player-chip {
+    padding: 7px 8px;
+    gap: 6px;
+  }
+
+  .ludo-dice-card {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .ludo-die {
+    width: 52px;
+    height: 52px;
+    padding: 7px;
+  }
+
+  .ludo-roll-btn {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  .ludo-log-card {
+    padding: 12px;
+  }
+
+  .ludo-log-list {
+    max-height: 110px;
+  }
+
+  .ludo-count-btn,
+  .ludo-seat-btn,
+  .ludo-utility-row button,
+  .ludo-win-overlay button {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+}
+
+@media (max-width: 480px) {
+  .ludo-room-seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ludo-join-row {
+    flex-direction: column;
+  }
+  .ludo-card {
+    padding: 16px 14px;
+  }
+}
+
+/* Mobile Landscape (e.g. 844x390): Board on Left, Players & Dice on Right in 1 Viewport */
+@media (max-height: 520px) and (orientation: landscape) {
+  #screen-ludo.ludo-in-match .ludo-header {
+    display: none;
+  }
+
+  .ludo-arena {
+    grid-template-columns: auto minmax(240px, 1fr);
+    gap: 10px;
+    align-items: center;
+  }
+
+  .ludo-board-wrap {
+    padding: 6px;
+  }
+
+  .ludo-board-stage {
+    width: min(calc(100vh - 82px), calc(100dvh - 82px), 310px);
+    max-width: 100%;
+    margin: 0;
+  }
+
+  .ludo-side {
+    gap: 8px;
+  }
+
+  .ludo-players-panel {
+    gap: 6px;
+  }
+
+  .ludo-player-chip {
+    padding: 6px 8px;
+  }
+
+  .ludo-dice-card {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .ludo-die {
+    width: 46px;
+    height: 46px;
+    padding: 6px;
+  }
+
+  .ludo-roll-btn {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .ludo-action-hint {
+    display: none;
+  }
+
+  .ludo-log-card {
+    display: none;
+  }
+}

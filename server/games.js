@@ -67,6 +67,18 @@ function createGamesRouter() {
     }
   });
 
+  // GET /api/games/ludo/leaderboard — public top players for Cờ Cá Ngựa
+  router.get('/ludo/leaderboard', async (req, res) => {
+    try {
+      const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 10));
+      const leaderboard = await db.getLudoLeaderboard(limit);
+      res.json({ leaderboard });
+    } catch (err) {
+      console.error('[GAMES] Lỗi tải bảng xếp hạng Cờ Cá Ngựa:', err);
+      res.status(500).json({ error: 'Không tải được bảng xếp hạng Cờ Cá Ngựa.' });
+    }
+  });
+
   // Sudoku 9x9 API (sessions, hints, verification, leaderboards)
   router.use('/sudoku', createSudokuRouter());
 

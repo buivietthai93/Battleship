@@ -81,6 +81,8 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         chessWins: user.chess_wins || 0,
         chessLosses: user.chess_losses || 0,
         chessDraws: user.chess_draws || 0,
+        ludoWins: user.ludo_wins || 0,
+        ludoLosses: user.ludo_losses || 0,
         sudokuSummary,
       });
     } catch (err) {
@@ -133,6 +135,8 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         chessWins: user.chess_wins || 0,
         chessLosses: user.chess_losses || 0,
         chessDraws: user.chess_draws || 0,
+        ludoWins: user.ludo_wins || 0,
+        ludoLosses: user.ludo_losses || 0,
         sudokuSummary,
       });
     } catch (err) {
@@ -170,6 +174,8 @@ function createAuthRouter({ onAvatarUpdated, onUsernameUpdated } = {}) {
         chessWins: user.chess_wins || 0,
         chessLosses: user.chess_losses || 0,
         chessDraws: user.chess_draws || 0,
+        ludoWins: user.ludo_wins || 0,
+        ludoLosses: user.ludo_losses || 0,
         sudokuSummary,
       });
     } catch (err) {

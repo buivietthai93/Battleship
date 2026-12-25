@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='7' fill='%23060e17' stroke='%2320D3A8' stroke-width='2'/%3E%3Cpath d='M8.5 8.5H14.5C18.1 8.5 20.5 10.7 20.5 14C20.5 17.3 18.1 19.5 14.5 19.5H8.5V8.5Z' fill='none' stroke='%23FF7A1A' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M12 12L15.5 14L12 16V12Z' fill='%2320D3A8'/%3E%3C/svg%3E" />
-<title>DRAKENGAME — Cổng game trực tuyến | Sudoku · Cờ Vua · Cờ Caro · 2048 · Hải Chiến</title>
+<title>DRAKENGAME — Cổng game trực tuyến | Cờ Cá Ngựa · Sudoku · Cờ Vua · Cờ Caro · 2048 · Hải Chiến</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="caro.css" />
 <link rel="stylesheet" href="chess.css" />
 <link rel="stylesheet" href="sudoku.css" />
+<link rel="stylesheet" href="ludo.css" />
 </head>
 <body>
 
@@ -95,7 +96,7 @@
         </h1>
 
         <p class="hero-sub">
-          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để giải Sudoku 9×9, chiến Cờ Vua, Cờ Caro 1v1, Hải Chiến 1v1 và đua top kỷ lục 2048.
+          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để chơi Cờ Cá Ngựa, giải Sudoku 9×9, chiến Cờ Vua, Cờ Caro 1v1, Hải Chiến 1v1 và đua top kỷ lục 2048.
         </p>
 
         <div class="hero-steps">
@@ -344,6 +345,41 @@
               </button>
             </div>
           </article>
+
+          <!-- Game Card: Cờ Cá Ngựa (Ludo) -->
+          <article class="card hub-game-card hub-game-ludo">
+            <div class="hub-card-visual visual-ludo" aria-hidden="true">
+              <div class="mini-ludo-board">
+                <span class="ml-yard ml-r">♞</span>
+                <span class="ml-arm"></span>
+                <span class="ml-yard ml-y">♞</span>
+                <span class="ml-arm"></span>
+                <span class="ml-center">★</span>
+                <span class="ml-arm"></span>
+                <span class="ml-yard ml-b">♞</span>
+                <span class="ml-arm"></span>
+                <span class="ml-yard ml-g">♞</span>
+              </div>
+            </div>
+            <div class="hub-card-body">
+              <div class="hub-card-tags">
+                <span class="hub-badge badge-new">MỚI</span>
+                <span class="hub-badge badge-teal">2–4 NGƯỜI · BOT</span>
+              </div>
+              <h2 class="hub-game-title">CỜ CÁ NGỰA</h2>
+              <p class="hub-game-desc">
+                Cờ Cá Ngựa phong cách Việt Nam — tung xúc xắc, xuất chuồng, đá quân, về chuồng bậc 3–6 cùng 2–4 người hoặc Bot AI.
+              </p>
+              <div class="hub-game-meta">
+                <span>Chiến tích: <strong class="text-teal" id="hub-ludo-record">0T · 0B</strong></span>
+                <span>Tỉ lệ thắng: <strong id="hub-ludo-winrate">—</strong></span>
+              </div>
+              <button type="button" class="btn-primary btn-full hub-play-btn" id="btn-open-ludo">
+                <span>CHƠI CỜ CÁ NGỰA</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
         </div>
       </div>
 
@@ -384,6 +420,204 @@
           <div class="g2048-lb-list" id="hub-2048-leaderboard">
             <p class="g2048-lb-empty">Chưa có dữ liệu bảng xếp hạng.</p>
           </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== PAGE 1.6: GAME CỜ CÁ NGỰA (LUDO) SCREEN ===================== -->
+  <section id="screen-ludo" class="screen">
+    <div class="ludo-header">
+      <div>
+        <div class="kicker">// DRAKENGAME · 2–4 NGƯỜI CHƠI &amp; BOT AI</div>
+        <h1 class="page-heading-lg">CỜ CÁ NGỰA</h1>
+        <p class="page-sub">Tung 1 hoặc 6 để xuất chuồng và nhận thêm lượt. Đưa đủ 4 quân vào các bậc 3–6 trong chuồng để giành chiến thắng!</p>
+      </div>
+      <div class="ludo-header-stats">
+        <div class="caro-stat-pill">
+          <span>Chiến tích Cờ Cá Ngựa</span>
+          <strong class="text-teal" id="ludo-my-record">0T · 0B</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 1: Lobby (Solo vs Bot / Private Room / Quick Match / Leaderboard) -->
+    <div id="ludo-view-lobby" class="ludo-lobby-grid">
+      <div class="ludo-lobby-col">
+        <div class="card ludo-card">
+          <div class="kicker">// CHƠI NGAY KHÔNG CẦN CHỜ</div>
+          <h2 class="ludo-card-title">ĐẤU VỚI MÁY (BOT AI)</h2>
+          <p class="page-sub">Chọn số người chơi trong bàn (bạn cầm quân Đỏ, các ghế còn lại do Bot AI thông minh điều khiển).</p>
+          <div class="ludo-count-picker" id="ludo-ai-counts">
+            <button type="button" class="ludo-count-btn" data-count="2">2 Người</button>
+            <button type="button" class="ludo-count-btn" data-count="3">3 Người</button>
+            <button type="button" class="ludo-count-btn active" data-count="4">4 Người</button>
+          </div>
+          <button type="button" class="btn-primary btn-full" id="ludo-btn-play-ai">
+            <span>CHƠI VỚI BOT NGAY</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div class="card ludo-card">
+          <div class="kicker">// CHƠI VỚI BẠN BÈ &amp; GHÉP TRẬN (2–4 NGƯỜI)</div>
+          <h2 class="ludo-card-title">PHÒNG RIÊNG HOẶC TÌM TRẬN</h2>
+          <p class="page-sub">Tạo phòng gửi mã cho bạn bè (có thể thêm/bớt Bot vào ghế trống) hoặc ghép trận ngẫu nhiên.</p>
+
+          <div class="ludo-lobby-actions">
+            <button type="button" class="btn-primary g2048-btn" id="ludo-btn-create-room">
+              <span>Tạo phòng riêng</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <form id="ludo-join-form" class="ludo-join-row">
+            <input type="text" id="ludo-code-input" placeholder="MÃ PHÒNG" maxlength="5" autocomplete="off" />
+            <button type="submit" class="btn-outline-teal g2048-btn">Vào phòng</button>
+          </form>
+
+          <div class="divider"><span>HOẶC GHÉP TRẬN NHANH</span></div>
+
+          <div class="ludo-count-picker" id="ludo-queue-counts">
+            <button type="button" class="ludo-count-btn active" data-count="2">Ghép 2P</button>
+            <button type="button" class="ludo-count-btn" data-count="3">Ghép 3P</button>
+            <button type="button" class="ludo-count-btn" data-count="4">Ghép 4P</button>
+          </div>
+          <button type="button" class="btn-outline-teal btn-full" id="ludo-btn-queue">Tìm trận ngẫu nhiên</button>
+        </div>
+      </div>
+
+      <div class="ludo-lobby-col">
+        <div class="card ludo-card">
+          <div class="card-head-row">
+            <h3 class="card-title-sm">Bảng xếp hạng Cờ Cá Ngựa</h3>
+            <button type="button" class="btn-link-sm" id="ludo-btn-refresh-lb">Làm mới</button>
+          </div>
+          <div class="g2048-lb-list" id="ludo-leaderboard">
+            <p class="g2048-lb-empty">Đang tải bảng xếp hạng...</p>
+          </div>
+        </div>
+
+        <div class="card ludo-card">
+          <h3 class="card-title-sm">Luật chơi nhanh</h3>
+          <ul class="sdk-shortcuts-list">
+            <li>Tung <strong>1</strong> hoặc <strong>6</strong> để xuất chuồng và nhận thêm 1 lượt (3 lần liên tiếp mất lượt).</li>
+            <li>Không được nhảy qua đầu quân mình hoặc quân đối thủ trên đường chạy lẫn trong chuồng.</li>
+            <li>Đáp đúng ô đối thủ để <strong>đá quân</strong> đối thủ về chuồng chờ.</li>
+            <li>Đưa đủ 4 quân lên các bậc <strong>3, 4, 5, 6</strong> trong chuồng sẽ thắng ngay!</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 2: Private Waiting Room (4 Seats + Host Add/Remove Bot) -->
+    <div id="ludo-view-room" class="card room-card" hidden>
+      <div class="room-top">
+        <div class="room-top-left">
+          <div class="kicker">// PHÒNG CỜ CÁ NGỰA (2–4 NGƯỜI)</div>
+          <h2 class="room-heading">PHÒNG CHỜ CỜ CÁ NGỰA</h2>
+          <p class="page-sub">Gửi mã phòng bên phải cho bạn bè hoặc bấm <strong>+ Thêm Bot</strong> vào các ghế trống rồi bắt đầu.</p>
+        </div>
+
+        <div class="room-code-panel">
+          <div class="room-code-caption">MÃ PHÒNG CỜ CÁ NGỰA</div>
+          <div class="room-code-tiles" id="ludo-room-code" title="Bấm để sao chép mã phòng">
+            <span class="code-tile">-</span><span class="code-tile">-</span><span class="code-tile">-</span><span class="code-tile">-</span><span class="code-tile">-</span>
+          </div>
+          <div class="room-code-actions">
+            <button type="button" class="btn-mini-outline" id="ludo-btn-copy-code">Sao chép mã</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ludo-room-seats" id="ludo-room-seats"></div>
+
+      <div class="room-footer">
+        <div class="room-footer-status">
+          <span id="ludo-room-status">Cần ít nhất 2 ghế để bắt đầu</span>
+        </div>
+        <div class="room-footer-btns">
+          <button type="button" class="btn-danger-outline" id="ludo-btn-leave-room">Hủy phòng</button>
+          <button type="button" class="btn-start-room" id="ludo-btn-start-room" disabled>
+            <span>BẮT ĐẦU TRẬN ĐẤU</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 3: Searching Matchmaking Queue -->
+    <div id="ludo-view-searching" class="card g2048-solo-searching" hidden>
+      <div class="eyebrow-row searching-eyebrow">
+        <span class="live-dot"></span>
+        <span id="ludo-queue-label">ĐANG TÌM TRẬN · CỜ CÁ NGỰA</span>
+      </div>
+      <h2 class="searching-title">ĐANG GHÉP NGƯỜI CHƠI...</h2>
+      <p class="searching-sub">Giữ trang này mở. Ván đấu sẽ bắt đầu ngay khi đủ người chơi.</p>
+      <div class="searching-controls">
+        <div class="timer-box">
+          <span class="timer-lbl">Thời gian chờ</span>
+          <strong class="timer-val" id="ludo-queue-timer">00:00</strong>
+        </div>
+        <button type="button" class="btn-outline btn-cancel-queue" id="ludo-btn-cancel-queue">
+          <span aria-hidden="true">×</span>
+          <span>Hủy tìm trận</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- View 4: Active Ludo Match -->
+    <div id="ludo-view-match" class="ludo-arena" hidden>
+      <div class="card ludo-board-wrap">
+        <div class="ludo-board-stage">
+          <div class="ludo-board-banner" id="ludo-board-banner" hidden></div>
+          <svg id="ludo-svg" class="ludo-svg" viewBox="0 0 600 600" role="img" aria-label="Bàn cờ Cờ Cá Ngựa"></svg>
+
+          <!-- Victory Overlay -->
+          <div class="ludo-win-overlay" id="ludo-win-overlay" hidden>
+            <div class="ludo-fireworks" id="ludo-fireworks" aria-hidden="true"></div>
+            <div class="sdk-overlay-badge" id="ludo-win-badge">★ CHIẾN THẮNG ★</div>
+            <h2 class="sdk-overlay-title" id="ludo-win-title">CHIẾN THẮNG!</h2>
+            <p class="sdk-overlay-desc" id="ludo-win-sub"></p>
+            <div class="ludo-rankings" id="ludo-rankings"></div>
+            <div class="g2048-overlay-actions">
+              <button type="button" class="btn-primary" id="ludo-btn-win-again">Chơi ván mới</button>
+              <button type="button" class="btn-outline" id="ludo-btn-win-lobby">Về sảnh</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="ludo-side">
+        <div class="ludo-players-panel" id="ludo-players-panel"></div>
+
+        <div class="card ludo-dice-card">
+          <div class="ludo-turn-row">
+            <span class="ludo-turn-label" id="ludo-turn-label">Đang tải lượt...</span>
+            <span class="ludo-timer-badge" id="ludo-timer-badge">20s</span>
+          </div>
+
+          <div class="ludo-dice-row">
+            <div class="ludo-die" id="ludo-die" data-val="6" role="button" aria-label="Xúc xắc">
+              <span class="ludo-pip on"></span><span class="ludo-pip"></span><span class="ludo-pip on"></span>
+              <span class="ludo-pip on"></span><span class="ludo-pip"></span><span class="ludo-pip on"></span>
+              <span class="ludo-pip on"></span><span class="ludo-pip"></span><span class="ludo-pip on"></span>
+            </div>
+            <button type="button" class="btn-primary ludo-roll-btn" id="ludo-btn-roll">🎲 TUNG XÚC XẮC</button>
+          </div>
+
+          <p class="ludo-action-hint" id="ludo-action-hint">Chạm nút hoặc bấm Space để tung xúc xắc.</p>
+
+          <div class="ludo-utility-row">
+            <button type="button" class="btn-outline" id="ludo-btn-sound">
+              <span id="ludo-sound-label">🔊 Âm thanh</span>
+            </button>
+            <button type="button" class="btn-danger-outline" id="ludo-btn-leave-match">Rời trận</button>
+          </div>
+        </div>
+
+        <div class="card ludo-log-card">
+          <h3 class="card-title-sm">Diễn biến ván đấu</h3>
+          <div class="ludo-log-list" id="ludo-log-list"></div>
         </div>
       </aside>
     </div>
@@ -2592,6 +2826,7 @@
 <script src="chessAssets.js"></script>
 <script src="chess.js"></script>
 <script src="sudoku.js"></script>
+<script src="ludo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
