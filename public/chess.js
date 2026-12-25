@@ -54,6 +54,7 @@
     matchId: null,
     lastMatchId: null,
     isBot: false,
+    matchMinutes: 10,
     yourColor: 'w',
     oppColor: 'b',
     flipped: false,
@@ -199,13 +200,23 @@
     const botColor = getBottomColor();
     const topEl = $('#chess-top-clock');
     const botEl = $('#chess-bottom-clock');
+    const topStateEl = $('#chess-top-clock-state');
+    const botStateEl = $('#chess-bottom-clock-state');
     if (!topEl || !botEl) return;
 
     if (state.isBot) {
       topEl.textContent = '∞';
       botEl.textContent = '∞';
-      topEl.classList.remove('is-active', 'is-low');
-      botEl.classList.remove('is-active', 'is-low');
+      topEl.classList.remove('is-active', 'is-paused', 'is-low');
+      botEl.classList.remove('is-active', 'is-paused', 'is-low');
+      if (topStateEl) {
+        topStateEl.textContent = 'Không giới hạn';
+        topStateEl.className = 'chess-clock-state';
+      }
+      if (botStateEl) {
+        botStateEl.textContent = 'Không giới hạn';
+        botStateEl.className = 'chess-clock-state';
+      }
       return;
     }
 
@@ -217,14 +228,27 @@
 
     const topMs = live[topColor];
     const botMs = live[botColor];
+    const topActive = !state.ended && state.turn === topColor;
+    const botActive = !state.ended && state.turn === botColor;
 
     topEl.textContent = formatClock(topMs);
     botEl.textContent = formatClock(botMs);
 
-    topEl.classList.toggle('is-active', !state.ended && state.turn === topColor);
-    botEl.classList.toggle('is-active', !state.ended && state.turn === botColor);
-    topEl.classList.toggle('is-low', !state.ended && state.turn === topColor && topMs <= 20000);
-    botEl.classList.toggle('is-low', !state.ended && state.turn === botColor && botMs <= 20000);
+    topEl.classList.toggle('is-active', topActive);
+    botEl.classList.toggle('is-active', botActive);
+    topEl.classList.toggle('is-paused', !state.ended && !topActive);
+    botEl.classList.toggle('is-paused', !state.ended && !botActive);
+    topEl.classList.toggle('is-low', topActive && topMs <= 20000);
+    botEl.classList.toggle('is-low', botActive && botMs <= 20000);
+
+    if (topStateEl) {
+      topStateEl.textContent = state.ended ? 'Đã dừng' : (topActive ? '● Đang đếm' : '⏸ Tạm dừng');
+      topStateEl.className = `chess-clock-state${topActive ? ' is-running' : ' is-paused'}`;
+    }
+    if (botStateEl) {
+      botStateEl.textContent = state.ended ? 'Đã dừng' : (botActive ? '● Đang đếm' : '⏸ Tạm dừng');
+      botStateEl.className = `chess-clock-state${botActive ? ' is-running' : ' is-paused'}`;
+    }
   }
 
   function startClockLoop() {
@@ -299,8 +323,8 @@
       kickBtn.hidden = !r.isHost;
       $('#chess-room-heading').textContent = 'SẴN SÀNG ĐẤU CỜ VUA';
       $('#chess-room-sub').textContent = r.isHost
-        ? `Đối thủ đã vào phòng (${r.minutes} phút/bên). Bấm "Bắt đầu ván cờ"!`
-        : `Thời gian mỗi bên: ${r.minutes} phút. Đang chờ chủ phòng bắt đầu...`;
+        ? `Đối thủ đã vào phòng (Tổng ${r.minutes} phút/bên). Bấm "Bắt đầu ván cờ"!`
+        : `Tổng thời gian mỗi bên: ${r.minutes} phút/trận. Đang chờ chủ phòng bắt đầu...`;
       statusText.textContent = r.isHost
         ? 'Đã đủ 2 kỳ thủ — sẵn sàng bắt đầu (2/2)'
         : 'Đang chờ chủ phòng bắt đầu ván cờ (2/2)';
@@ -389,6 +413,10 @@
       }
     }
 
+    const timePill = $('#chess-match-time-pill');
+    if (timePill) {
+      timePill.textContent = state.isBot ? '🤖 AI' : `⏱️ ${state.matchMinutes} phút`;
+    }
     $('#chess-series-pill').textContent = `${state.series.self} — ${state.series.opponent}`;
     $('#chess-btn-offer-draw').hidden = state.isBot || state.ended;
     $('#chess-btn-resign').hidden = state.ended;
@@ -610,6 +638,7 @@
     state.matchId = payload.matchId;
     state.lastMatchId = payload.matchId;
     state.isBot = Boolean(payload.isBot);
+    state.matchMinutes = Number(payload.minutes) || 10;
     state.yourColor = payload.yourColor;
     state.oppColor = payload.oppColor;
     state.turn = payload.turn;

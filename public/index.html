@@ -997,16 +997,16 @@
           <div>
             <div class="chess-card-eyebrow">XẾP TRẬN NGẪU NHIÊN · 1 VS 1</div>
             <h2 class="chess-card-heading">Tìm Trận Cờ Vua</h2>
-            <p class="chess-card-desc">Chọn thời gian thi đấu mỗi bên rồi bấm Tìm trận để ghép với kỳ thủ trực tuyến cùng mức thời gian.</p>
+            <p class="chess-card-desc">Chọn tổng thời gian mỗi bên cho cả ván đấu rồi bấm Tìm trận. Đồng hồ sẽ đếm ngược khi đến lượt bạn và tự dừng khi chờ đối thủ.</p>
           </div>
 
           <div>
-            <div class="chess-field-label">Thời gian mỗi bên:</div>
+            <div class="chess-field-label">Tổng thời gian mỗi bên (1 trận):</div>
             <div class="chess-time-picker" id="chess-time-picker">
-              <button type="button" class="chess-chip" data-chess-mins="3">⚡ 3 phút</button>
-              <button type="button" class="chess-chip" data-chess-mins="5">⚡ 5 phút</button>
+              <button type="button" class="chess-chip" data-chess-mins="8">⏱️ 8 phút</button>
               <button type="button" class="chess-chip active" data-chess-mins="10">⏱️ 10 phút</button>
               <button type="button" class="chess-chip" data-chess-mins="15">⏱️ 15 phút</button>
+              <button type="button" class="chess-chip" data-chess-mins="20">⏱️ 20 phút</button>
             </div>
           </div>
 
@@ -1098,12 +1098,12 @@
         </div>
 
         <div class="chess-room-time-bar">
-          <span class="chess-field-label">Thời gian mỗi bên:</span>
+          <span class="chess-field-label">Tổng thời gian mỗi bên (1 trận):</span>
           <div class="g2048-room-mode-switch" id="chess-room-time-switch">
-            <button type="button" class="chess-chip" data-room-mins="3">3 phút</button>
-            <button type="button" class="chess-chip" data-room-mins="5">5 phút</button>
+            <button type="button" class="chess-chip" data-room-mins="8">8 phút</button>
             <button type="button" class="chess-chip active" data-room-mins="10">10 phút</button>
             <button type="button" class="chess-chip" data-room-mins="15">15 phút</button>
+            <button type="button" class="chess-chip" data-room-mins="20">20 phút</button>
           </div>
         </div>
 
@@ -1185,7 +1185,10 @@
                   <div class="chess-captured-row" id="chess-top-captured"></div>
                 </div>
               </div>
-              <div class="chess-clock" id="chess-top-clock">10:00</div>
+              <div class="chess-clock-box">
+                <div class="chess-clock" id="chess-top-clock">10:00</div>
+                <span class="chess-clock-state" id="chess-top-clock-state">⏸ Tạm dừng</span>
+              </div>
             </div>
 
             <!-- Fixed-Perspective Pseudo-3D Royal Wooden Board Stage -->
@@ -1235,7 +1238,10 @@
                   <div class="chess-captured-row" id="chess-bottom-captured"></div>
                 </div>
               </div>
-              <div class="chess-clock" id="chess-bottom-clock">10:00</div>
+              <div class="chess-clock-box">
+                <div class="chess-clock" id="chess-bottom-clock">10:00</div>
+                <span class="chess-clock-state" id="chess-bottom-clock-state">● Đang đếm</span>
+              </div>
             </div>
           </div>
 
@@ -1243,7 +1249,10 @@
             <div class="card chess-royal-card chess-actions-card">
               <div class="card-head-row">
                 <h3 class="chess-side-title" id="chess-turn-status">Lượt quân Trắng</h3>
-                <span class="chess-series-pill" id="chess-series-pill">0 — 0</span>
+                <div class="chess-side-badges">
+                  <span class="chess-time-pill" id="chess-match-time-pill">⏱️ 10 phút</span>
+                  <span class="chess-series-pill" id="chess-series-pill">0 — 0</span>
+                </div>
               </div>
               <div class="chess-action-btns">
                 <button type="button" class="chess-btn-royal-outline" id="chess-btn-flip">⇅ Lật bàn</button>

@@ -9,7 +9,7 @@ const {
   chooseAIMove,
 } = require('./chessEngine');
 
-const VALID_TIME_MINUTES = new Set([3, 5, 10, 15]);
+const VALID_TIME_MINUTES = new Set([8, 10, 15, 20]);
 
 function normalizeMinutes(raw) {
   const n = Number(raw);
@@ -207,7 +207,11 @@ function attachChess({ publicPlayerInfo, notifyFriendsPresence, db }) {
   function finishMatch(matchId, { winnerColor, reason }) {
     const match = matches.get(matchId);
     if (!match || match.ended) return;
+    if (reason !== 'timeout') {
+      match.clocks = getLiveClocks(match);
+    }
     match.ended = true;
+    match.turnStartedAt = null;
     clearClockTimer(match);
     matches.delete(matchId);
 
@@ -358,11 +362,13 @@ function attachChess({ publicPlayerInfo, notifyFriendsPresence, db }) {
     const color = match.colors[playerIdx];
     if (match.game.turn !== color) return false;
 
-    // Deduct elapsed time for current mover (PvP only)
+    // Check remaining time for current mover before applying move (PvP only)
+    let remainingAfterMove = match.clocks[color];
     if (!match.isBot && match.turnStartedAt) {
       const elapsed = Math.max(0, Date.now() - match.turnStartedAt);
-      match.clocks[color] = Math.max(0, match.clocks[color] - elapsed);
-      if (match.clocks[color] <= 0) {
+      remainingAfterMove = Math.max(0, match.clocks[color] - elapsed);
+      if (remainingAfterMove <= 0) {
+        match.clocks[color] = 0;
         finishMatch(matchId, { winnerColor: color === 'w' ? 'b' : 'w', reason: 'timeout' });
         return false;
       }
@@ -371,12 +377,18 @@ function attachChess({ publicPlayerInfo, notifyFriendsPresence, db }) {
     const res = makeMove(match.game, from, to, promotion);
     if (!res) return false;
 
+    if (!match.isBot && match.turnStartedAt) {
+      match.clocks[color] = remainingAfterMove;
+    }
+
     match.game = res.state;
     match.drawOfferBy = null;
     clearClockTimer(match);
 
     if (!res.status.over && !match.isBot) {
       scheduleFlagTimer(matchId);
+    } else {
+      match.turnStartedAt = null;
     }
 
     match.players.forEach((p, idx) => {
