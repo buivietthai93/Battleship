@@ -7,9 +7,10 @@ Cổng trò chơi web thời gian thực với hệ thống tài khoản dùng c
 1. **Hải Chiến (Battleship 1v1)**
    - Đấu đối kháng 1v1 thời gian thực (ghép trận ngẫu nhiên, phòng riêng bằng mã 5 ký tự, mời bạn bè trực tuyến, hoặc luyện tập với AI).
    - Bố trí 5 tàu trên hải đồ 10×10, đồng hồ đếm ngược 30 giây/lượt, chat trong trận, hiệu ứng nổ/sóng nước và tua lại diễn biến trận đấu.
-2. **2048**
-   - Trò chơi ghép số cổ điển trên lưới 4×4 với hiệu ứng trượt & ghép ô mượt mà.
-   - Hỗ trợ bàn phím (`← ↑ → ↓` / `W A S D`), vuốt cảm ứng/chuột, hoàn tác (`Z`), tự động lưu ván đang chơi, chế độ chơi vô tận sau khi đạt 2048, âm thanh bật/tắt và **Bảng xếp hạng Top DrakenGame**.
+2. **2048 (Chơi đơn & Solo 1v1)**
+   - Trò chơi ghép số cổ điển trên lưới 4×4 với hiệu ứng trượt & ghép ô mượt mà, không hoàn tác bước.
+   - **Chế độ Solo 1v1 thời gian thực:** tạo phòng bằng mã 5 ký tự hoặc ghép trận ngẫu nhiên với 2 thể thức — **Đua điểm trong 1 phút** và **Đạt đến 2048 nhanh nhất** — kèm xem bàn cờ đối thủ trực tiếp, đếm ngược 3-2-1 và tái đấu.
+   - Hỗ trợ bàn phím (`← ↑ → ↓` / `W A S D`), vuốt cảm ứng/chuột, tự động lưu ván chơi đơn, âm thanh bật/tắt và **Bảng xếp hạng Top DrakenGame**.
 
 *(Dễ dàng mở rộng thêm các trò chơi mới vào kho game DrakenGame.)*
 

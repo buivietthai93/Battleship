@@ -193,12 +193,12 @@
             </div>
             <div class="hub-card-body">
               <div class="hub-card-tags">
-                <span class="hub-badge badge-new">MỚI</span>
+                <span class="hub-badge badge-new">SOLO 1V1</span>
                 <span class="hub-badge">TRÍ TUỆ · XẾP HẠNG</span>
               </div>
               <h2 class="hub-game-title">2048</h2>
               <p class="hub-game-desc">
-                Trượt và ghép các ô số giống nhau theo lũy thừa của 2 để chinh phục ô 2048 và lập kỷ lục mới.
+                Chơi đơn lập kỷ lục hoặc Solo 1v1 đua điểm trong 1 phút và đua chạm ô 2048 nhanh nhất cùng bạn bè.
               </p>
               <div class="hub-game-meta">
                 <span>Kỷ lục: <strong class="text-orange" id="hub-2048-best">0</strong></span>
@@ -306,31 +306,227 @@
       <div>
         <div class="kicker">// DRAKENGAME · TRÒ CHƠI TRÍ TUỆ</div>
         <h1 class="page-heading-lg">2048</h1>
-        <p class="page-sub">Ghép các ô số giống nhau để chạm mốc <strong class="text-orange">2048</strong> và tiếp tục phá kỷ lục.</p>
+        <p class="page-sub" id="g2048-page-sub">Ghép các ô số giống nhau để chạm mốc <strong class="text-orange">2048</strong> hoặc đấu Solo 1v1 cùng bạn bè.</p>
       </div>
 
-      <div class="g2048-score-group">
-        <div class="g2048-score-box">
-          <span class="g2048-score-lbl">ĐIỂM</span>
-          <strong class="g2048-score-val" id="g2048-score">0</strong>
-          <div class="g2048-score-delta-layer" id="g2048-score-delta"></div>
+      <div class="g2048-header-right">
+        <div class="g2048-mode-tabs" role="tablist">
+          <button type="button" class="g2048-mode-tab active" id="g2048-tab-classic" data-mode-tab="classic" role="tab" aria-selected="true">
+            Chơi đơn
+          </button>
+          <button type="button" class="g2048-mode-tab" id="g2048-tab-solo" data-mode-tab="solo" role="tab" aria-selected="false">
+            <span>Solo 1 vs 1</span>
+            <span class="g2048-tab-pill">1V1</span>
+          </button>
         </div>
-        <div class="g2048-score-box is-best">
-          <span class="g2048-score-lbl">KỶ LỤC</span>
-          <strong class="g2048-score-val text-orange" id="g2048-best">0</strong>
+
+        <div class="g2048-score-group" id="g2048-classic-scores">
+          <div class="g2048-score-box">
+            <span class="g2048-score-lbl">ĐIỂM</span>
+            <strong class="g2048-score-val" id="g2048-score">0</strong>
+            <div class="g2048-score-delta-layer" id="g2048-score-delta"></div>
+          </div>
+          <div class="g2048-score-box is-best">
+            <span class="g2048-score-lbl">KỶ LỤC</span>
+            <strong class="g2048-score-val text-orange" id="g2048-best">0</strong>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="g2048-layout">
+    <!-- ===== SOLO 1V1 LOBBY / WAITING ROOM / QUEUE ===== -->
+    <div id="g2048-solo-panel" class="g2048-solo-panel" hidden>
+      <!-- State A: Create / Join / Quick Match -->
+      <div id="g2048-solo-lobby" class="g2048-solo-lobby-grid">
+        <div class="card g2048-solo-card">
+          <div class="kicker">// TẠO PHÒNG HOẶC GHÉP TRẬN</div>
+          <h2 class="g2048-solo-title">CHỌN CHẾ ĐỘ SOLO 2048</h2>
+          <p class="page-sub">Hai người chơi bắt đầu với cùng một bàn cờ ban đầu. Không có hoàn tác bước — công bằng tuyệt đối!</p>
+
+          <div class="g2048-rule-picker" id="g2048-rule-picker">
+            <button type="button" class="g2048-rule-card active" data-solo-mode="timed_60s">
+              <div class="g2048-rule-icon">⏱️</div>
+              <div class="g2048-rule-info">
+                <strong>Đua điểm trong 1 phút</strong>
+                <span>Ai ghi được nhiều điểm hơn khi hết 60 giây sẽ giành chiến thắng.</span>
+              </div>
+              <span class="g2048-rule-check" aria-hidden="true">✓</span>
+            </button>
+
+            <button type="button" class="g2048-rule-card" data-solo-mode="race_2048">
+              <div class="g2048-rule-icon">🏆</div>
+              <div class="g2048-rule-info">
+                <strong>Đạt đến 2048 nhanh nhất</strong>
+                <span>Ai ghép được ô 2048 đầu tiên sẽ thắng ngay lập tức.</span>
+              </div>
+              <span class="g2048-rule-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+
+          <div class="g2048-solo-actions">
+            <button type="button" class="btn-primary g2048-btn" id="g2048-solo-create">
+              <span>Tạo phòng riêng</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn-outline-teal g2048-btn" id="g2048-solo-queue">
+              <span>Tìm trận ngẫu nhiên</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card g2048-solo-card g2048-solo-join-card">
+          <div class="kicker">// VÀO PHÒNG BẠN BÈ</div>
+          <h2 class="g2048-solo-title">NHẬP MÃ PHÒNG</h2>
+          <p class="page-sub">Nhận mã 5 ký tự từ bạn bè để vào ngay phòng Solo 2048 của họ.</p>
+
+          <form id="g2048-solo-join-form" class="g2048-join-form">
+            <input
+              type="text"
+              id="g2048-solo-code-input"
+              placeholder="MÃ PHÒNG (VD: K7M2P)"
+              maxlength="5"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-primary btn-full g2048-btn" id="g2048-solo-join">
+              <span>VÀO PHÒNG SOLO</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- State B: Private Solo Waiting Room -->
+      <div id="g2048-solo-room" class="card room-card g2048-solo-room-card" hidden>
+        <div class="room-top">
+          <div class="room-top-left">
+            <div class="kicker">// PHÒNG SOLO 2048</div>
+            <h2 class="room-heading" id="g2048-room-heading">CHỜ ĐỐI THỦ VÀO PHÒNG</h2>
+            <p class="page-sub" id="g2048-room-sub">Gửi mã phòng bên phải cho bạn bè để cùng thi đấu 2048.</p>
+          </div>
+
+          <div class="room-code-panel">
+            <div class="room-code-caption">MÃ PHÒNG SOLO 2048</div>
+            <div class="room-code-tiles" id="g2048-solo-room-code" title="Bấm để sao chép mã phòng">
+              <span class="code-tile">-</span>
+              <span class="code-tile">-</span>
+              <span class="code-tile">-</span>
+              <span class="code-tile">-</span>
+              <span class="code-tile">-</span>
+            </div>
+            <div class="room-code-actions">
+              <button type="button" class="btn-mini-outline" id="g2048-solo-copy-code">Sao chép mã</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="g2048-room-mode-bar">
+          <span class="g2048-room-mode-label">Chế độ thi đấu:</span>
+          <div class="g2048-room-mode-switch" id="g2048-room-mode-switch">
+            <button type="button" class="g2048-room-mode-btn active" id="g2048-room-mode-timed" data-room-mode="timed_60s">
+              ⏱️ Đua điểm 1 phút
+            </button>
+            <button type="button" class="g2048-room-mode-btn" id="g2048-room-mode-race" data-room-mode="race_2048">
+              🏆 Đạt 2048 nhanh nhất
+            </button>
+          </div>
+        </div>
+
+        <div class="room-duel">
+          <div class="room-slot slot-self">
+            <span class="slot-role-pill" id="g2048-room-self-role">CHỦ PHÒNG · BẠN</span>
+            <div class="avatar-circle avatar-room" id="g2048-room-self-avatar">D</div>
+            <div class="slot-name" id="g2048-room-self-name">—</div>
+            <div class="slot-status">✓ Đã sẵn sàng</div>
+          </div>
+
+          <div class="room-vs-circle" aria-hidden="true">VS</div>
+
+          <div class="room-slot slot-invite-btn g2048-room-wait-slot" id="g2048-room-wait-slot">
+            <span class="slot-plus-circle" aria-hidden="true">⏳</span>
+            <span class="slot-invite-title">Đang chờ đối thủ</span>
+            <span class="slot-invite-hint">Gửi mã <strong class="text-orange" id="g2048-room-code-inline">-----</strong> cho bạn bè nhập vào mục Solo 1v1</span>
+          </div>
+
+          <div class="room-slot slot-opponent" id="g2048-room-opp-card" hidden>
+            <button type="button" class="slot-kick-btn" id="g2048-room-kick" title="Mời đối thủ ra khỏi phòng" hidden>×</button>
+            <span class="slot-role-pill opponent" id="g2048-room-opp-role">ĐỐI THỦ</span>
+            <div class="avatar-circle avatar-room opponent" id="g2048-room-opp-avatar">D</div>
+            <div class="slot-name" id="g2048-room-opp-name">—</div>
+            <div class="slot-status">✓ Đã vào phòng</div>
+          </div>
+        </div>
+
+        <div class="room-footer">
+          <div class="room-footer-status">
+            <span id="g2048-room-status-text">Cần đủ 2 người chơi để bắt đầu (1/2)</span>
+          </div>
+          <div class="room-footer-btns">
+            <button type="button" class="btn-danger-outline" id="g2048-solo-leave-room">Hủy phòng</button>
+            <button type="button" class="btn-start-room" id="g2048-solo-start-room" disabled>
+              <span>BẮT ĐẦU TRẬN ĐẤU</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- State C: Searching Queue -->
+      <div id="g2048-solo-searching" class="card g2048-solo-searching" hidden>
+        <div class="eyebrow-row searching-eyebrow">
+          <span class="live-dot"></span>
+          <span id="g2048-queue-mode-label">ĐANG TÌM ĐỐI THỦ · ĐUA ĐIỂM 1 PHÚT</span>
+        </div>
+        <h2 class="searching-title">ĐANG GHÉP TRẬN SOLO 2048...</h2>
+        <p class="searching-sub">Giữ trang này mở, trận đấu sẽ bắt đầu ngay khi có đối thủ cùng chế độ.</p>
+        <div class="searching-controls">
+          <div class="timer-box">
+            <span class="timer-lbl">Thời gian chờ</span>
+            <strong class="timer-val" id="g2048-solo-queue-timer">00:00</strong>
+          </div>
+          <button type="button" class="btn-outline btn-cancel-queue" id="g2048-solo-cancel-queue">
+            <span aria-hidden="true">×</span>
+            <span>Hủy tìm trận</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SOLO ACTIVE MATCH HUD ===== -->
+    <div id="g2048-solo-hud" class="card g2048-solo-hud" hidden>
+      <div class="g2048-hud-player is-self">
+        <span class="avatar-circle avatar-sm" id="g2048-hud-self-avatar">D</span>
+        <div class="g2048-hud-meta">
+          <span class="g2048-hud-name" id="g2048-hud-self-name">Bạn</span>
+          <div class="g2048-hud-nums">
+            <strong class="text-teal" id="g2048-hud-self-score">0</strong>
+            <span class="g2048-hud-tile" id="g2048-hud-self-tile">Ô 2</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="g2048-hud-center">
+        <span class="g2048-hud-mode" id="g2048-hud-mode">ĐUA ĐIỂM 1 PHÚT</span>
+        <strong class="g2048-hud-timer" id="g2048-solo-timer">01:00</strong>
+      </div>
+
+      <div class="g2048-hud-player is-opp">
+        <div class="g2048-hud-meta align-right">
+          <span class="g2048-hud-name" id="g2048-hud-opp-name">Đối thủ</span>
+          <div class="g2048-hud-nums">
+            <span class="g2048-hud-tile" id="g2048-hud-opp-tile">Ô 2</span>
+            <strong class="text-orange" id="g2048-hud-opp-score">0</strong>
+          </div>
+        </div>
+        <span class="avatar-circle avatar-sm opponent" id="g2048-hud-opp-avatar">D</span>
+        <button type="button" class="btn-surrender g2048-surrender-btn" id="g2048-solo-surrender">Đầu hàng</button>
+      </div>
+    </div>
+
+    <!-- ===== GAME ARENA (SHARED BY CLASSIC & SOLO MATCH) ===== -->
+    <div class="g2048-layout" id="g2048-arena">
       <div class="g2048-main">
-        <div class="g2048-toolbar">
+        <div class="g2048-toolbar" id="g2048-toolbar">
           <div class="g2048-toolbar-left">
             <button type="button" class="btn-primary g2048-btn" id="g2048-btn-new">Ván mới</button>
-            <button type="button" class="btn-outline g2048-btn" id="g2048-btn-undo" disabled>
-              <span>↩ Hoàn tác</span>
-              <span class="g2048-undo-count" id="g2048-undo-count"></span>
-            </button>
           </div>
           <button type="button" class="btn-outline g2048-btn-icon" id="g2048-btn-sound" title="Bật/tắt âm thanh">
             <span id="g2048-sound-label">🔊 Âm thanh</span>
@@ -348,7 +544,14 @@
 
             <div class="g2048-tile-layer" id="g2048-tile-layer"></div>
 
-            <!-- Win 2048 Overlay -->
+            <!-- Solo Countdown Overlay -->
+            <div class="g2048-overlay is-countdown" id="g2048-overlay-countdown" hidden>
+              <div class="g2048-overlay-badge" id="g2048-countdown-mode">SOLO 2048</div>
+              <div class="g2048-countdown-num" id="g2048-countdown-num">3</div>
+              <p class="g2048-overlay-desc">Chuẩn bị sẵn sàng trên bàn phím hoặc tay vuốt!</p>
+            </div>
+
+            <!-- Win 2048 Overlay (Classic) -->
             <div class="g2048-overlay is-win" id="g2048-overlay-win" hidden>
               <div class="g2048-overlay-badge">★ CHIẾN THẮNG ★</div>
               <h2 class="g2048-overlay-title">BẠN ĐÃ ĐẠT 2048!</h2>
@@ -359,14 +562,41 @@
               </div>
             </div>
 
-            <!-- Game Over Overlay -->
+            <!-- Game Over Overlay (Classic / Solo Out-of-Moves Waiting) -->
             <div class="g2048-overlay is-over" id="g2048-overlay-over" hidden>
               <div class="g2048-overlay-badge over">HẾT NƯỚC ĐI</div>
-              <h2 class="g2048-overlay-title">TRÒ CHƠI KẾT THÚC</h2>
+              <h2 class="g2048-overlay-title" id="g2048-over-title">TRÒ CHƠI KẾT THÚC</h2>
               <p class="g2048-overlay-desc" id="g2048-over-summary">Điểm: 0 · Ô lớn nhất: 0</p>
-              <div class="g2048-overlay-actions">
+              <div class="g2048-overlay-actions" id="g2048-over-actions">
                 <button type="button" class="btn-primary" id="g2048-btn-retry">Chơi lại</button>
-                <button type="button" class="btn-outline" id="g2048-btn-over-undo">↩ Hoàn tác</button>
+              </div>
+            </div>
+
+            <!-- Solo Match Result Overlay -->
+            <div class="g2048-overlay is-solo-result" id="g2048-overlay-solo-result" hidden>
+              <div class="g2048-overlay-badge" id="g2048-solo-res-badge">KẾT QUẢ SOLO</div>
+              <h2 class="g2048-overlay-title" id="g2048-solo-res-title">CHIẾN THẮNG!</h2>
+              <p class="g2048-overlay-desc" id="g2048-solo-res-reason">Hết 1 phút thi đấu.</p>
+
+              <div class="g2048-solo-res-compare">
+                <div class="g2048-res-col is-self">
+                  <span class="g2048-res-who" id="g2048-res-self-name">Bạn</span>
+                  <strong class="g2048-res-score text-teal" id="g2048-res-self-score">0</strong>
+                  <span class="g2048-res-meta" id="g2048-res-self-meta">Ô 0</span>
+                </div>
+                <div class="g2048-res-vs">VS</div>
+                <div class="g2048-res-col is-opp">
+                  <span class="g2048-res-who" id="g2048-res-opp-name">Đối thủ</span>
+                  <strong class="g2048-res-score text-orange" id="g2048-res-opp-score">0</strong>
+                  <span class="g2048-res-meta" id="g2048-res-opp-meta">Ô 0</span>
+                </div>
+              </div>
+
+              <p class="g2048-rematch-notice" id="g2048-solo-rematch-notice" hidden></p>
+
+              <div class="g2048-overlay-actions">
+                <button type="button" class="btn-primary" id="g2048-solo-rematch">Tái đấu</button>
+                <button type="button" class="btn-outline" id="g2048-solo-back">Về sảnh Solo</button>
               </div>
             </div>
           </div>
@@ -374,51 +604,68 @@
           <div class="g2048-controls-hint">
             <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> hoặc <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
             <span>Vuốt trực tiếp trên bàn cờ</span>
-            <span><kbd>Z</kbd> Hoàn tác · <kbd>R</kbd> Ván mới</span>
+            <span id="g2048-hint-restart"><kbd>R</kbd> Ván mới</span>
           </div>
         </div>
       </div>
 
       <aside class="g2048-side">
-        <div class="card g2048-stats-card">
-          <div class="card-head-row">
-            <h3 class="card-title-sm">Thông số ván đấu</h3>
-            <span class="g2048-goal-pill" id="g2048-goal-pill">Mục tiêu: 2048</span>
-          </div>
-          <div class="profile-stats">
-            <div class="profile-stat-box">
-              <span class="stat-val text-teal" id="g2048-max-tile">0</span>
-              <span class="stat-lbl">Ô lớn nhất</span>
+        <!-- Solo Live Opponent Mini-Board Sidebar -->
+        <div id="g2048-solo-side" class="g2048-solo-side" hidden>
+          <div class="card g2048-opp-live-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm">Bàn cờ đối thủ (Trực tiếp)</h3>
+              <span class="g2048-opp-status-pill" id="g2048-opp-status">Đang chơi</span>
             </div>
-            <div class="profile-stat-box">
-              <span class="stat-val" id="g2048-moves">0</span>
-              <span class="stat-lbl">Số lượt</span>
-            </div>
-            <div class="profile-stat-box">
-              <span class="stat-val text-orange" id="g2048-best-tile">—</span>
-              <span class="stat-lbl">Kỷ lục ô</span>
-            </div>
-          </div>
-          <p class="profile-note" id="g2048-sync-note">Kỷ lục sẽ tự động lưu vào tài khoản DrakenGame của bạn.</p>
-        </div>
 
-        <div class="card g2048-lb-card">
-          <div class="card-head-row">
-            <h3 class="card-title-sm">Bảng xếp hạng 2048</h3>
-            <button type="button" class="btn-link-sm" id="g2048-btn-refresh-lb">Làm mới</button>
-          </div>
-          <div class="g2048-lb-list" id="g2048-leaderboard">
-            <p class="g2048-lb-empty">Đang tải bảng xếp hạng...</p>
+            <div class="g2048-opp-mini-grid" id="g2048-opp-mini-grid" aria-label="Bàn cờ trực tiếp của đối thủ"></div>
+
+            <div class="g2048-solo-diff" id="g2048-solo-diff">Đang cân bằng điểm số</div>
           </div>
         </div>
 
-        <div class="card g2048-guide-card">
-          <h3 class="card-title-sm">Mẹo đạt 2048 nhanh</h3>
-          <ul class="g2048-tips">
-            <li>Giữ ô số lớn nhất cố định ở <strong>một góc</strong> (ví dụ góc dưới bên phải).</li>
-            <li>Sắp xếp các ô theo thứ tự giảm dần hình chữ Z cạnh góc đó.</li>
-            <li>Hạn chế trượt hướng làm ô lớn nhất rời khỏi góc.</li>
-          </ul>
+        <!-- Classic Sidebar -->
+        <div id="g2048-classic-side" class="g2048-classic-side">
+          <div class="card g2048-stats-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm">Thông số ván đấu</h3>
+              <span class="g2048-goal-pill" id="g2048-goal-pill">Mục tiêu: 2048</span>
+            </div>
+            <div class="profile-stats">
+              <div class="profile-stat-box">
+                <span class="stat-val text-teal" id="g2048-max-tile">0</span>
+                <span class="stat-lbl">Ô lớn nhất</span>
+              </div>
+              <div class="profile-stat-box">
+                <span class="stat-val" id="g2048-moves">0</span>
+                <span class="stat-lbl">Số lượt</span>
+              </div>
+              <div class="profile-stat-box">
+                <span class="stat-val text-orange" id="g2048-best-tile">—</span>
+                <span class="stat-lbl">Kỷ lục ô</span>
+              </div>
+            </div>
+            <p class="profile-note" id="g2048-sync-note">Kỷ lục sẽ tự động lưu vào tài khoản DrakenGame của bạn.</p>
+          </div>
+
+          <div class="card g2048-lb-card">
+            <div class="card-head-row">
+              <h3 class="card-title-sm">Bảng xếp hạng 2048</h3>
+              <button type="button" class="btn-link-sm" id="g2048-btn-refresh-lb">Làm mới</button>
+            </div>
+            <div class="g2048-lb-list" id="g2048-leaderboard">
+              <p class="g2048-lb-empty">Đang tải bảng xếp hạng...</p>
+            </div>
+          </div>
+
+          <div class="card g2048-guide-card">
+            <h3 class="card-title-sm">Mẹo đạt 2048 nhanh</h3>
+            <ul class="g2048-tips">
+              <li>Giữ ô số lớn nhất cố định ở <strong>một góc</strong> (ví dụ góc dưới bên phải).</li>
+              <li>Sắp xếp các ô theo thứ tự giảm dần hình chữ Z cạnh góc đó.</li>
+              <li>Hạn chế trượt hướng làm ô lớn nhất rời khỏi góc.</li>
+            </ul>
+          </div>
         </div>
       </aside>
     </div>

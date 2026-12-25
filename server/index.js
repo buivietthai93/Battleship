@@ -11,6 +11,7 @@ const { createAuthRouter, JWT_SECRET } = require('./auth');
 const { createOAuthRouter } = require('./oauth');
 const { createFriendsRouter } = require('./friends');
 const { createGamesRouter } = require('./games');
+const { attachSolo2048 } = require('./solo2048');
 const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = require('./game');
 
 const app = express();
@@ -38,6 +39,7 @@ const rooms = new Map(); // roomId -> active battle room state
 const codeRooms = new Map(); // roomCode -> { code, host: socket, guest: socket | null }
 const rematchOffers = new Map(); // matchId -> { players: [s1, s2], pendingBy: number | null, timeout }
 const onlineUsers = new Map(); // userId -> Set<socket>
+let solo2048 = null;
 
 function emitToUser(userId, event, payload) {
   const uid = Number(userId);
@@ -56,8 +58,8 @@ function getUserPresence(userId) {
   let inRoom = false;
   for (const s of sockets) {
     if (!s.connected) continue;
-    if (s.roomId && rooms.has(s.roomId)) return 'in_game';
-    if (s.lobbyCode && codeRooms.has(s.lobbyCode)) inRoom = true;
+    if ((s.roomId && rooms.has(s.roomId)) || (solo2048 && solo2048.isInGame(s))) return 'in_game';
+    if ((s.lobbyCode && codeRooms.has(s.lobbyCode)) || (solo2048 && solo2048.isInRoom(s))) inRoom = true;
   }
   return inRoom ? 'in_room' : 'online';
 }
@@ -780,7 +782,10 @@ io.use(async (socket, next) => {
   next();
 });
 
+solo2048 = attachSolo2048({ publicPlayerInfo, notifyFriendsPresence });
+
 io.on('connection', (socket) => {
+  solo2048.registerSocket(socket);
   if (socket.user.id) {
     let set = onlineUsers.get(socket.user.id);
     if (!set) {

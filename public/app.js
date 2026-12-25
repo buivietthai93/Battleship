@@ -955,7 +955,8 @@
       state.activeScreen === 'screen-battle' ||
       state.activeScreen === 'screen-placement' ||
       state.activeScreen === 'screen-searching' ||
-      state.activeScreen === 'screen-room'
+      state.activeScreen === 'screen-room' ||
+      (state.activeScreen === 'screen-2048' && window.Draken2048 && window.Draken2048.isInActiveSoloMatch())
     ) {
       toast('Hãy kết thúc hoặc rời phòng/trận đấu hiện tại trước khi quay về kho game.');
       return;
@@ -1652,6 +1653,7 @@
     if (state.socket) state.socket.disconnect();
     state.socket = io({ auth: { token: state.token || undefined } });
     const s = state.socket;
+    if (window.Draken2048) window.Draken2048.bindSocket(s);
 
     s.on('welcome', ({ id, username, avatar, wins, losses, best2048, best2048Tile, isGuest }) => {
       state.userId = id || null;
@@ -3058,6 +3060,8 @@
       apiBase,
       toast,
       createAvatarNode,
+      renderAvatarElement,
+      getSocket: () => state.socket,
       getAccount: () => ({
         token: state.token,
         username: state.username,

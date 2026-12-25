@@ -1,6 +1,5 @@
 (() => {
   const SIZE = 4;
-  const MAX_UNDO = 15;
   const STORAGE_STATE = 'dg_2048_state_v1';
   const STORAGE_BEST = 'dg_2048_best_v1';
   const STORAGE_BEST_TILE = 'dg_2048_best_tile_v1';
@@ -10,31 +9,70 @@
     apiBase: () => window.location.origin,
     toast: () => {},
     createAvatarNode: null,
+    renderAvatarElement: null,
+    getSocket: () => null,
     getAccount: () => ({ token: null, username: null, isGuest: true, best2048: 0, best2048Tile: 0 }),
     onBestUpdated: () => {},
     isActiveScreen: () => false,
   };
 
   let initialized = false;
+  let boundSocket = null;
   let nextTileId = 1;
-  let grid = createEmptyGrid(); // 4x4 of null | { id, value }
+
+  // Active board state (used by both Classic & active Solo match)
+  let grid = createEmptyGrid();
   let score = 0;
   let moves = 0;
   let won = false;
   let keepPlaying = false;
   let gameOver = false;
-  let undoStack = [];
+
+  // Classic saved snapshot (so switching to Solo never loses Classic progress)
+  let classicSnapshot = null;
+
+  // Persistence & audio
   let soundEnabled = localStorage.getItem(STORAGE_SOUND) !== 'off';
   let localBest = Math.max(0, Number(localStorage.getItem(STORAGE_BEST)) || 0);
   let localBestTile = Math.max(0, Number(localStorage.getItem(STORAGE_BEST_TILE)) || 0);
-  let tileDomMap = new Map(); // tileId -> outer div
+  let tileDomMap = new Map();
   let cleanupGhostTimer = null;
   let syncDebounceTimer = null;
   let lastSyncedScore = 0;
   let lastSyncedTile = 0;
   let audioCtx = null;
 
+  // Tab & Solo 1v1 state
+  let activeTab = 'classic'; // 'classic' | 'solo'
+  const solo = {
+    view: 'lobby', // 'lobby' | 'room' | 'searching' | 'match' | 'result'
+    selectedMode: 'timed_60s', // 'timed_60s' | 'race_2048'
+    room: null, // { code, mode, isHost, self, opponent }
+    queueMode: null,
+    queueStartedAt: 0,
+    queueTimerId: null,
+    matchId: null,
+    mode: null,
+    locked: false,
+    startedAt: 0,
+    durationMs: null,
+    matchTimerId: null,
+    countdownTimerId: null,
+    self: null,
+    opponent: null,
+    oppScore: 0,
+    oppMaxTile: 0,
+    oppMoves: 0,
+    oppBoard: null,
+    oppGameOver: false,
+    lastMatchId: null,
+    rematchPending: false,
+    incomingRematch: false,
+    canRematch: false,
+  };
+
   const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => document.querySelectorAll(sel);
 
   function createEmptyGrid() {
     return Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
@@ -75,6 +113,25 @@
   function getEffectiveBestTile() {
     const acc = cfg.getAccount ? cfg.getAccount() : {};
     return Math.max(localBestTile, Number(acc.best2048Tile) || 0, getMaxTile());
+  }
+
+  function modeLabel(mode) {
+    return mode === 'race_2048' ? 'ĐẠT 2048 NHANH NHẤT' : 'ĐUA ĐIỂM 1 PHÚT';
+  }
+
+  function formatMMSS(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function isInSoloMatch() {
+    return activeTab === 'solo' && solo.view === 'match';
+  }
+
+  function isInSoloMatchOrResult() {
+    return activeTab === 'solo' && (solo.view === 'match' || solo.view === 'result');
   }
 
   // ---------------- Web Audio Synth SFX ----------------
@@ -134,6 +191,10 @@
     playTone(165, 0.24, 'sawtooth', 0.03, 0.13);
   }
 
+  function playBeep(high = false) {
+    playTone(high ? 880 : 440, high ? 0.16 : 0.09, 'triangle', 0.05);
+  }
+
   // ---------------- Core 2048 Logic ----------------
   function getEmptyCells() {
     const empty = [];
@@ -167,17 +228,46 @@
     return false;
   }
 
+  function captureClassicSnapshot() {
+    classicSnapshot = {
+      grid: cloneGridValues(grid),
+      score,
+      moves,
+      won,
+      keepPlaying,
+      gameOver,
+    };
+  }
+
+  function restoreClassicSnapshot() {
+    if (!classicSnapshot) {
+      if (!loadLocalState()) startNewClassicGame();
+      return;
+    }
+    grid = restoreGridFromValues(classicSnapshot.grid);
+    score = classicSnapshot.score;
+    moves = classicSnapshot.moves;
+    won = classicSnapshot.won;
+    keepPlaying = classicSnapshot.keepPlaying;
+    gameOver = classicSnapshot.gameOver;
+    renderBoardFull();
+    updateHud();
+  }
+
   function saveLocalState() {
     try {
-      const payload = {
-        grid: cloneGridValues(grid),
-        score,
-        moves,
-        won,
-        keepPlaying,
-        gameOver,
-      };
-      localStorage.setItem(STORAGE_STATE, JSON.stringify(payload));
+      if (!isInSoloMatchOrResult()) {
+        const payload = {
+          grid: cloneGridValues(grid),
+          score,
+          moves,
+          won,
+          keepPlaying,
+          gameOver,
+        };
+        classicSnapshot = payload;
+        localStorage.setItem(STORAGE_STATE, JSON.stringify(payload));
+      }
       localStorage.setItem(STORAGE_BEST, String(localBest));
       localStorage.setItem(STORAGE_BEST_TILE, String(localBestTile));
     } catch {}
@@ -203,7 +293,7 @@
       won = Boolean(parsed.won);
       keepPlaying = Boolean(parsed.keepPlaying);
       gameOver = Boolean(parsed.gameOver) || !hasMovesAvailable();
-      undoStack = [];
+      captureClassicSnapshot();
       return true;
     } catch {
       return false;
@@ -264,7 +354,6 @@
 
     flushMergingGhosts();
 
-    // 1) Slide surviving moved tiles to their new positions
     for (const m of movedTiles) {
       const el = tileDomMap.get(m.tile.id);
       if (el) {
@@ -279,7 +368,6 @@
       }
     }
 
-    // 2) Slide both source tiles of each merge into destination, then replace with merged tile
     const ghostsToRemove = [];
     for (const mg of merges) {
       for (const src of mg.sources) {
@@ -298,7 +386,6 @@
       tileDomMap.set(mg.result.id, mergedEl);
     }
 
-    // 3) Spawn new random tile
     if (spawned) {
       const spawnEl = createTileEl(spawned.tile, spawned.r, spawned.c, 'is-new');
       layer.appendChild(spawnEl);
@@ -326,6 +413,93 @@
     setTimeout(() => el.remove(), 700);
   }
 
+  // ---------------- Layout & HUD Sync ----------------
+  function syncSectionVisibility() {
+    const isSolo = activeTab === 'solo';
+    const inSoloArena = isSolo && (solo.view === 'match' || solo.view === 'result');
+
+    $('#g2048-tab-classic').classList.toggle('active', !isSolo);
+    $('#g2048-tab-classic').setAttribute('aria-selected', String(!isSolo));
+    $('#g2048-tab-solo').classList.toggle('active', isSolo);
+    $('#g2048-tab-solo').setAttribute('aria-selected', String(isSolo));
+
+    $('#g2048-classic-scores').hidden = isSolo;
+    $('#g2048-solo-panel').hidden = !isSolo || inSoloArena;
+    $('#g2048-solo-lobby').hidden = solo.view !== 'lobby';
+    $('#g2048-solo-room').hidden = solo.view !== 'room';
+    $('#g2048-solo-searching').hidden = solo.view !== 'searching';
+
+    $('#g2048-solo-hud').hidden = !inSoloArena;
+    $('#g2048-arena').hidden = isSolo && !inSoloArena;
+    $('#g2048-classic-side').hidden = inSoloArena;
+    $('#g2048-solo-side').hidden = !inSoloArena;
+
+    const btnNew = $('#g2048-btn-new');
+    if (btnNew) btnNew.hidden = inSoloArena;
+    const hintRestart = $('#g2048-hint-restart');
+    if (hintRestart) hintRestart.hidden = inSoloArena;
+
+    const surrenderBtn = $('#g2048-solo-surrender');
+    if (surrenderBtn) surrenderBtn.hidden = !(isSolo && solo.view === 'match');
+  }
+
+  function updateSoloHudStats() {
+    if (!isInSoloMatchOrResult()) return;
+    const myTile = getMaxTile();
+    $('#g2048-hud-self-score').textContent = score.toLocaleString('vi-VN');
+    $('#g2048-hud-self-tile').textContent = `Ô ${myTile}`;
+    $('#g2048-hud-opp-score').textContent = solo.oppScore.toLocaleString('vi-VN');
+    $('#g2048-hud-opp-tile').textContent = `Ô ${solo.oppMaxTile}`;
+
+    const statusEl = $('#g2048-opp-status');
+    if (statusEl) {
+      statusEl.textContent = solo.oppGameOver ? 'Hết nước đi' : 'Đang chơi';
+      statusEl.classList.toggle('is-over', Boolean(solo.oppGameOver));
+    }
+
+    const diffEl = $('#g2048-solo-diff');
+    if (diffEl) {
+      diffEl.classList.remove('is-leading', 'is-trailing');
+      if (solo.mode === 'race_2048') {
+        diffEl.textContent = `Ô cao nhất: Bạn ${myTile} vs Đối thủ ${solo.oppMaxTile} (Mục tiêu 2048)`;
+        if (myTile > solo.oppMaxTile) diffEl.classList.add('is-leading');
+        else if (myTile < solo.oppMaxTile) diffEl.classList.add('is-trailing');
+      } else {
+        const diff = score - solo.oppScore;
+        if (diff > 0) {
+          diffEl.textContent = `Bạn đang dẫn +${diff.toLocaleString('vi-VN')} điểm`;
+          diffEl.classList.add('is-leading');
+        } else if (diff < 0) {
+          diffEl.textContent = `Đang kém ${Math.abs(diff).toLocaleString('vi-VN')} điểm`;
+          diffEl.classList.add('is-trailing');
+        } else {
+          diffEl.textContent = 'Hai bên đang hòa điểm!';
+        }
+      }
+    }
+  }
+
+  function renderOpponentMiniBoard(board) {
+    const host = $('#g2048-opp-mini-grid');
+    if (!host) return;
+    host.innerHTML = '';
+    const mat = Array.isArray(board) && board.length === 4
+      ? board
+      : Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const val = Number(mat[r][c]) || 0;
+        const cell = document.createElement('div');
+        cell.className = val > 0
+          ? `g2048-mini-cell g2048-tile-inner ${tileClassForValue(val)}`
+          : 'g2048-mini-cell';
+        cell.textContent = val > 0 ? String(val) : '';
+        host.appendChild(cell);
+      }
+    }
+  }
+
   function updateHud() {
     const maxTile = getMaxTile();
     if (score > localBest) localBest = score;
@@ -340,9 +514,6 @@
     const movesEl = $('#g2048-moves');
     const bestTileEl = $('#g2048-best-tile');
     const goalEl = $('#g2048-goal-pill');
-    const undoBtn = $('#g2048-btn-undo');
-    const undoCount = $('#g2048-undo-count');
-    const overUndoBtn = $('#g2048-btn-over-undo');
     const soundLabel = $('#g2048-sound-label');
     const syncNote = $('#g2048-sync-note');
 
@@ -353,14 +524,10 @@
     if (bestTileEl) bestTileEl.textContent = effBestTile > 0 ? String(effBestTile) : '—';
 
     if (goalEl) {
-      let nextGoal = 2048;
-      if (maxTile >= 2048) nextGoal = maxTile * 2;
+      const nextGoal = maxTile >= 2048 ? maxTile * 2 : 2048;
       goalEl.textContent = `Mục tiêu: ${nextGoal}`;
     }
 
-    if (undoBtn) undoBtn.disabled = undoStack.length === 0;
-    if (undoCount) undoCount.textContent = undoStack.length > 0 ? `(${undoStack.length})` : '';
-    if (overUndoBtn) overUndoBtn.hidden = undoStack.length === 0;
     if (soundLabel) soundLabel.textContent = soundEnabled ? '🔊 Âm thanh' : '🔇 Tắt âm';
 
     if (syncNote) {
@@ -370,36 +537,52 @@
         : 'Đang chơi khách: kỷ lục lưu trên trình duyệt. Đăng nhập để lên bảng xếp hạng!';
     }
 
+    const inSolo = isInSoloMatchOrResult();
     const winOverlay = $('#g2048-overlay-win');
     const overOverlay = $('#g2048-overlay-over');
-    if (winOverlay) winOverlay.hidden = !(won && !keepPlaying && !gameOver);
+    const overTitle = $('#g2048-over-title');
+    const overSummary = $('#g2048-over-summary');
+    const overActions = $('#g2048-over-actions');
+
+    if (winOverlay) {
+      winOverlay.hidden = inSolo || !(won && !keepPlaying && !gameOver);
+    }
+
     if (overOverlay) {
-      overOverlay.hidden = !gameOver;
-      if (gameOver) {
-        const sum = $('#g2048-over-summary');
-        if (sum) {
-          sum.textContent = `Điểm: ${score.toLocaleString('vi-VN')} · Ô lớn nhất: ${maxTile} · ${moves} lượt đi`;
+      const showOver = inSolo
+        ? (solo.view === 'match' && gameOver)
+        : gameOver;
+      overOverlay.hidden = !showOver;
+      if (showOver) {
+        if (inSolo) {
+          if (overTitle) overTitle.textContent = 'BẠN ĐÃ HẾT NƯỚC ĐI';
+          if (overSummary) {
+            overSummary.textContent = `Điểm hiện tại: ${score.toLocaleString('vi-VN')} · Ô lớn nhất: ${maxTile}. Đang chờ đối thủ hoàn thành...`;
+          }
+          if (overActions) overActions.hidden = true;
+        } else {
+          if (overTitle) overTitle.textContent = 'TRÒ CHƠI KẾT THÚC';
+          if (overSummary) {
+            overSummary.textContent = `Điểm: ${score.toLocaleString('vi-VN')} · Ô lớn nhất: ${maxTile} · ${moves} lượt đi`;
+          }
+          if (overActions) overActions.hidden = false;
         }
       }
     }
+
+    updateSoloHudStats();
 
     if (cfg.onBestUpdated) {
       cfg.onBestUpdated({ best2048: effBest, best2048Tile: effBestTile });
     }
   }
 
-  // ---------------- Move Execution ----------------
+  // ---------------- Move Execution (No Undo) ----------------
   function move(direction) {
+    if (activeTab === 'solo' && solo.view !== 'match') return false;
+    if (isInSoloMatch() && solo.locked) return false;
     if (gameOver) return false;
-    if (won && !keepPlaying) return false;
-
-    const prevSnapshot = {
-      grid: cloneGridValues(grid),
-      score,
-      moves,
-      won,
-      keepPlaying,
-    };
+    if (!isInSoloMatch() && won && !keepPlaying) return false;
 
     const nextGrid = createEmptyGrid();
     const movedTiles = [];
@@ -409,7 +592,6 @@
     let highestMerged = 0;
 
     for (let i = 0; i < SIZE; i++) {
-      // Extract line in traversal order (from destination edge outward)
       const line = [];
       for (let j = 0; j < SIZE; j++) {
         let r, c;
@@ -463,24 +645,22 @@
 
     if (!moved) return false;
 
-    undoStack.push(prevSnapshot);
-    if (undoStack.length > MAX_UNDO) undoStack.shift();
-
     grid = nextGrid;
     score += gained;
     moves += 1;
 
     const spawned = spawnRandomTile();
-    const justWon = !won && highestMerged >= 2048;
-    if (justWon) won = true;
+    const maxTileNow = getMaxTile();
+    const justWonClassic = !isInSoloMatch() && !won && highestMerged >= 2048;
+    if (justWonClassic) won = true;
 
     const noMovesLeft = !hasMovesAvailable();
     if (noMovesLeft) gameOver = true;
 
     animateBoardTransition({ movedTiles, merges, spawned });
-    if (gained > 0) showScoreDelta(gained);
+    if (gained > 0 && !isInSoloMatch()) showScoreDelta(gained);
 
-    if (justWon) {
+    if (justWonClassic) {
       playWinSfx();
       if (cfg.toast) cfg.toast('🎉 Chúc mừng! Bạn đã tạo ra ô 2048!', 4000);
     } else if (gameOver) {
@@ -493,18 +673,33 @@
 
     updateHud();
     saveLocalState();
-    scheduleServerSync(justWon || gameOver);
+    scheduleServerSync(justWonClassic || gameOver);
+
+    // Broadcast live progress to Solo 1v1 server
+    if (isInSoloMatch()) {
+      const s = cfg.getSocket ? cfg.getSocket() : null;
+      if (s && solo.matchId) {
+        s.emit('s2048_progress', {
+          matchId: solo.matchId,
+          score,
+          maxTile: maxTileNow,
+          moves,
+          board: cloneGridValues(grid),
+          gameOver,
+        });
+      }
+    }
     return true;
   }
 
-  function startNewGame() {
+  function startNewClassicGame() {
+    if (isInSoloMatch()) return;
     grid = createEmptyGrid();
     score = 0;
     moves = 0;
     won = false;
     keepPlaying = false;
     gameOver = false;
-    undoStack = [];
     spawnRandomTile();
     spawnRandomTile();
     renderBoardFull();
@@ -512,19 +707,439 @@
     saveLocalState();
   }
 
-  function undoMove() {
-    if (!undoStack.length) return;
-    const snap = undoStack.pop();
-    grid = restoreGridFromValues(snap.grid);
-    score = snap.score;
-    moves = snap.moves;
-    won = snap.won;
-    keepPlaying = snap.keepPlaying;
+  // ---------------- Solo 1v1 Timers & Views ----------------
+  function stopSoloTimers() {
+    clearInterval(solo.queueTimerId);
+    clearInterval(solo.matchTimerId);
+    clearInterval(solo.countdownTimerId);
+    solo.queueTimerId = null;
+    solo.matchTimerId = null;
+    solo.countdownTimerId = null;
+  }
+
+  function renderRoomCodeTiles(code) {
+    const container = $('#g2048-solo-room-code');
+    const chars = String(code || '-----').padEnd(5, '-').slice(0, 5).split('');
+    if (container) {
+      container.innerHTML = chars.map((ch) => `<span class="code-tile">${ch}</span>`).join('');
+    }
+    const inline = $('#g2048-room-code-inline');
+    if (inline) inline.textContent = code || '-----';
+  }
+
+  function renderSoloRoom() {
+    const r = solo.room;
+    if (!r) return;
+
+    renderRoomCodeTiles(r.code);
+    $('#g2048-room-self-name').textContent = r.self.username;
+    $('#g2048-room-self-role').textContent = r.isHost ? 'CHỦ PHÒNG · BẠN' : 'BẠN';
+    if (cfg.renderAvatarElement) {
+      cfg.renderAvatarElement($('#g2048-room-self-avatar'), r.self.avatar, r.self.username);
+    }
+
+    const btnTimed = $('#g2048-room-mode-timed');
+    const btnRace = $('#g2048-room-mode-race');
+    btnTimed.classList.toggle('active', r.mode === 'timed_60s');
+    btnRace.classList.toggle('active', r.mode === 'race_2048');
+    btnTimed.disabled = !r.isHost;
+    btnRace.disabled = !r.isHost;
+
+    const waitSlot = $('#g2048-room-wait-slot');
+    const oppCard = $('#g2048-room-opp-card');
+    const kickBtn = $('#g2048-room-kick');
+    const startBtn = $('#g2048-solo-start-room');
+    const leaveBtn = $('#g2048-solo-leave-room');
+    const statusText = $('#g2048-room-status-text');
+
+    if (r.opponent) {
+      waitSlot.hidden = true;
+      oppCard.hidden = false;
+      $('#g2048-room-opp-name').textContent = r.opponent.username;
+      $('#g2048-room-opp-role').textContent = r.isHost ? 'ĐỐI THỦ' : 'CHỦ PHÒNG';
+      if (cfg.renderAvatarElement) {
+        cfg.renderAvatarElement($('#g2048-room-opp-avatar'), r.opponent.avatar, r.opponent.username);
+      }
+      kickBtn.hidden = !r.isHost;
+      $('#g2048-room-heading').textContent = 'SẴN SÀNG THI ĐẤU 2048';
+      $('#g2048-room-sub').textContent = r.isHost
+        ? 'Đối thủ đã vào phòng. Chọn chế độ rồi bấm "Bắt đầu trận đấu"!'
+        : `Chế độ hiện tại: ${modeLabel(r.mode)}. Đang chờ chủ phòng bắt đầu...`;
+      statusText.textContent = r.isHost
+        ? 'Đã đủ 2 người chơi — sẵn sàng bắt đầu (2/2)'
+        : 'Đang chờ chủ phòng bắt đầu trận đấu (2/2)';
+    } else {
+      waitSlot.hidden = false;
+      oppCard.hidden = true;
+      kickBtn.hidden = true;
+      $('#g2048-room-heading').textContent = 'CHỜ ĐỐI THỦ VÀO PHÒNG';
+      $('#g2048-room-sub').textContent = 'Gửi mã phòng bên phải cho bạn bè để cùng thi đấu 2048.';
+      statusText.textContent = 'Cần đủ 2 người chơi để bắt đầu (1/2)';
+    }
+
+    if (r.isHost) {
+      startBtn.hidden = false;
+      startBtn.disabled = !r.opponent;
+      leaveBtn.textContent = 'Hủy phòng';
+    } else {
+      startBtn.hidden = true;
+      leaveBtn.textContent = 'Rời phòng';
+    }
+  }
+
+  function startSoloQueueTimer() {
+    clearInterval(solo.queueTimerId);
+    solo.queueStartedAt = Date.now();
+    $('#g2048-solo-queue-timer').textContent = '00:00';
+    solo.queueTimerId = setInterval(() => {
+      $('#g2048-solo-queue-timer').textContent = formatMMSS(Date.now() - solo.queueStartedAt);
+    }, 500);
+  }
+
+  function beginSoloMatch(payload) {
+    stopSoloTimers();
+    if (!isInSoloMatchOrResult()) {
+      captureClassicSnapshot();
+    }
+
+    activeTab = 'solo';
+    solo.view = 'match';
+    solo.room = null;
+    solo.queueMode = null;
+    solo.matchId = payload.matchId;
+    solo.lastMatchId = payload.matchId;
+    solo.mode = payload.mode;
+    solo.durationMs = payload.durationMs || null;
+    solo.self = payload.self;
+    solo.opponent = payload.opponent;
+    solo.oppScore = 0;
+    solo.oppMoves = 0;
+    solo.oppBoard = payload.initialBoard;
+    solo.oppGameOver = false;
+    solo.rematchPending = false;
+    solo.incomingRematch = false;
+    solo.canRematch = false;
+    solo.locked = true;
+
+    grid = restoreGridFromValues(payload.initialBoard);
+    score = 0;
+    moves = 0;
+    won = false;
+    keepPlaying = true;
     gameOver = false;
+    solo.oppMaxTile = getMaxTile(grid);
+
+    // Populate HUD header
+    $('#g2048-hud-self-name').textContent = payload.self.username;
+    $('#g2048-hud-opp-name').textContent = payload.opponent.username;
+    if (cfg.renderAvatarElement) {
+      cfg.renderAvatarElement($('#g2048-hud-self-avatar'), payload.self.avatar, payload.self.username);
+      cfg.renderAvatarElement($('#g2048-hud-opp-avatar'), payload.opponent.avatar, payload.opponent.username);
+    }
+    $('#g2048-hud-mode').textContent = modeLabel(payload.mode);
+    const timerEl = $('#g2048-solo-timer');
+    timerEl.classList.remove('is-warning', 'is-danger');
+    timerEl.textContent = payload.mode === 'timed_60s' ? '01:00' : '00:00';
+
+    $('#g2048-overlay-solo-result').hidden = true;
+    $('#g2048-overlay-win').hidden = true;
+    $('#g2048-overlay-over').hidden = true;
+
+    syncSectionVisibility();
     renderBoardFull();
+    renderOpponentMiniBoard(payload.initialBoard);
     updateHud();
-    saveLocalState();
-    playSlideSfx();
+
+    // Run 3-2-1 countdown locally synchronized to countdownMs
+    const countdownMs = Number(payload.countdownMs) || 3000;
+    const unlockAt = Date.now() + countdownMs;
+    const cdOverlay = $('#g2048-overlay-countdown');
+    const cdNum = $('#g2048-countdown-num');
+    $('#g2048-countdown-mode').textContent = modeLabel(payload.mode);
+    cdOverlay.hidden = false;
+
+    let lastStep = null;
+    const tickCountdown = () => {
+      const rem = unlockAt - Date.now();
+      if (rem <= 0) {
+        clearInterval(solo.countdownTimerId);
+        solo.countdownTimerId = null;
+        cdNum.textContent = 'BẮT ĐẦU!';
+        playBeep(true);
+        setTimeout(() => {
+          cdOverlay.hidden = true;
+        }, 320);
+        solo.locked = false;
+        solo.startedAt = Date.now();
+        startSoloMatchClock();
+        return;
+      }
+      const sec = Math.ceil(rem / 1000);
+      if (sec !== lastStep) {
+        lastStep = sec;
+        cdNum.textContent = String(sec);
+        playBeep(false);
+      }
+    };
+    tickCountdown();
+    solo.countdownTimerId = setInterval(tickCountdown, 100);
+  }
+
+  function startSoloMatchClock() {
+    clearInterval(solo.matchTimerId);
+    const timerEl = $('#g2048-solo-timer');
+    const tick = () => {
+      if (solo.view !== 'match') {
+        clearInterval(solo.matchTimerId);
+        solo.matchTimerId = null;
+        return;
+      }
+      const elapsed = Date.now() - solo.startedAt;
+      if (solo.mode === 'timed_60s') {
+        const rem = Math.max(0, (solo.durationMs || 60000) - elapsed);
+        const remSec = Math.ceil(rem / 1000);
+        timerEl.textContent = formatMMSS(remSec * 1000);
+        timerEl.classList.toggle('is-danger', remSec <= 10);
+        timerEl.classList.toggle('is-warning', remSec > 10 && remSec <= 20);
+      } else {
+        timerEl.textContent = formatMMSS(elapsed);
+        timerEl.classList.remove('is-warning', 'is-danger');
+      }
+    };
+    tick();
+    solo.matchTimerId = setInterval(tick, 150);
+  }
+
+  function describeSoloReason(payload) {
+    const secs = Math.max(1, Math.round((payload.elapsedMs || 0) / 1000));
+    switch (payload.reason) {
+      case 'time_up':
+        return 'Hết 1 phút thi đấu — kết quả được tính theo tổng điểm!';
+      case 'reached_2048':
+        if (payload.outcome === 'win') return `Bạn đã chạm ô 2048 đầu tiên sau ${secs} giây!`;
+        return `${payload.opponent.username} đã chạm ô 2048 trước sau ${secs} giây!`;
+      case 'both_gameover':
+        return 'Cả hai người chơi đều hết nước đi.';
+      case 'surrender':
+        return payload.outcome === 'win'
+          ? `${payload.opponent.username} đã đầu hàng.`
+          : 'Bạn đã đầu hàng.';
+      case 'opponent_left':
+        return `${payload.opponent.username} đã rời trận đấu.`;
+      default:
+        return 'Trận đấu đã kết thúc.';
+    }
+  }
+
+  function showSoloResult(payload) {
+    stopSoloTimers();
+    solo.locked = true;
+    solo.view = 'result';
+    solo.matchId = null;
+    solo.lastMatchId = payload.matchId;
+    solo.canRematch = Boolean(payload.canRematch);
+    solo.rematchPending = false;
+    solo.incomingRematch = false;
+
+    $('#g2048-overlay-countdown').hidden = true;
+    $('#g2048-overlay-over').hidden = true;
+
+    const badge = $('#g2048-solo-res-badge');
+    const title = $('#g2048-solo-res-title');
+    if (payload.outcome === 'win') {
+      badge.textContent = '★ CHIẾN THẮNG ★';
+      badge.classList.remove('over');
+      title.textContent = 'BẠN ĐÃ THẮNG!';
+      playWinSfx();
+    } else if (payload.outcome === 'lose') {
+      badge.textContent = 'THẤT BẠI';
+      badge.classList.add('over');
+      title.textContent = 'BẠN ĐÃ THUA!';
+      playOverSfx();
+    } else {
+      badge.textContent = 'HÒA';
+      badge.classList.remove('over');
+      title.textContent = 'HÒA NHAU!';
+      playSlideSfx();
+    }
+
+    $('#g2048-solo-res-reason').textContent = describeSoloReason(payload);
+    $('#g2048-res-self-name').textContent = payload.self.username;
+    $('#g2048-res-self-score').textContent = Number(payload.self.score || 0).toLocaleString('vi-VN');
+    $('#g2048-res-self-meta').textContent = `Ô lớn nhất: ${payload.self.maxTile}`;
+
+    $('#g2048-res-opp-name').textContent = payload.opponent.username;
+    $('#g2048-res-opp-score').textContent = Number(payload.opponent.score || 0).toLocaleString('vi-VN');
+    $('#g2048-res-opp-meta').textContent = `Ô lớn nhất: ${payload.opponent.maxTile}`;
+
+    const notice = $('#g2048-solo-rematch-notice');
+    notice.hidden = true;
+    notice.textContent = '';
+
+    const rematchBtn = $('#g2048-solo-rematch');
+    rematchBtn.hidden = !solo.canRematch;
+    rematchBtn.disabled = false;
+    rematchBtn.textContent = 'Tái đấu';
+
+    $('#g2048-overlay-solo-result').hidden = false;
+    syncSectionVisibility();
+    scheduleServerSync(true);
+  }
+
+  function returnToSoloLobby() {
+    stopSoloTimers();
+    solo.view = 'lobby';
+    solo.room = null;
+    solo.queueMode = null;
+    solo.matchId = null;
+    solo.locked = false;
+    $('#g2048-overlay-countdown').hidden = true;
+    $('#g2048-overlay-solo-result').hidden = true;
+    $('#g2048-overlay-over').hidden = true;
+    syncSectionVisibility();
+  }
+
+  function switchTab(nextTab) {
+    const target = nextTab === 'solo' ? 'solo' : 'classic';
+    if (target === activeTab) return;
+
+    if (activeTab === 'solo' && solo.view === 'match') {
+      if (cfg.toast) cfg.toast('Bạn đang trong trận Solo 2048! Hãy hoàn thành hoặc đầu hàng trước.');
+      return;
+    }
+
+    // Leave waiting room or queue cleanly when switching back to Classic
+    if (activeTab === 'solo') {
+      const s = cfg.getSocket ? cfg.getSocket() : null;
+      if (solo.view === 'room' && s) s.emit('s2048_leave_room');
+      if (solo.view === 'searching' && s) s.emit('s2048_leave_queue');
+      returnToSoloLobby();
+    } else {
+      captureClassicSnapshot();
+    }
+
+    activeTab = target;
+    if (activeTab === 'classic') {
+      restoreClassicSnapshot();
+    }
+    syncSectionVisibility();
+  }
+
+  // ---------------- Socket Binding ----------------
+  function bindSocket(socket) {
+    if (!socket || boundSocket === socket) return;
+    boundSocket = socket;
+
+    socket.on('s2048_room_state', (roomData) => {
+      activeTab = 'solo';
+      solo.view = 'room';
+      solo.room = roomData;
+      solo.selectedMode = roomData.mode;
+      renderSoloRoom();
+      syncSectionVisibility();
+    });
+
+    socket.on('s2048_room_closed', ({ message }) => {
+      solo.room = null;
+      if (solo.view === 'room') {
+        returnToSoloLobby();
+      }
+      if (message && cfg.toast) cfg.toast(message);
+    });
+
+    socket.on('s2048_notice', ({ message }) => {
+      if (message && cfg.toast) cfg.toast(message);
+    });
+
+    socket.on('s2048_error', ({ message }) => {
+      if (message && cfg.toast) cfg.toast(message);
+    });
+
+    socket.on('s2048_queue_joined', ({ mode }) => {
+      activeTab = 'solo';
+      solo.view = 'searching';
+      solo.queueMode = mode;
+      $('#g2048-queue-mode-label').textContent = `ĐANG TÌM ĐỐI THỦ · ${modeLabel(mode)}`;
+      startSoloQueueTimer();
+      syncSectionVisibility();
+    });
+
+    socket.on('s2048_queue_left', () => {
+      if (solo.view === 'searching') {
+        returnToSoloLobby();
+      }
+    });
+
+    socket.on('s2048_match_start', (payload) => {
+      beginSoloMatch(payload);
+    });
+
+    socket.on('s2048_opponent_update', (upd) => {
+      if (!solo.matchId || upd.matchId !== solo.matchId) return;
+      solo.oppScore = Number(upd.score) || 0;
+      solo.oppMaxTile = Number(upd.maxTile) || 0;
+      solo.oppMoves = Number(upd.moves) || 0;
+      if (upd.board) {
+        solo.oppBoard = upd.board;
+        renderOpponentMiniBoard(upd.board);
+      }
+      if (upd.gameOver && !solo.oppGameOver) {
+        solo.oppGameOver = true;
+        if (cfg.toast) cfg.toast(`${solo.opponent ? solo.opponent.username : 'Đối thủ'} đã hết nước đi!`);
+      }
+      updateSoloHudStats();
+    });
+
+    socket.on('s2048_match_over', (payload) => {
+      showSoloResult(payload);
+    });
+
+    socket.on('s2048_rematch_waiting', ({ opponent }) => {
+      solo.rematchPending = true;
+      const btn = $('#g2048-solo-rematch');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Đang chờ đối thủ...';
+      }
+      if (cfg.toast) cfg.toast(`Đã gửi lời mời tái đấu tới ${opponent || 'đối thủ'}!`);
+    });
+
+    socket.on('s2048_rematch_invite', ({ matchId, fromUsername }) => {
+      if (solo.lastMatchId !== matchId) return;
+      solo.incomingRematch = true;
+      const notice = $('#g2048-solo-rematch-notice');
+      if (notice) {
+        notice.textContent = `${fromUsername} muốn tái đấu! Bấm "Chấp nhận tái đấu" để bắt đầu ngay.`;
+        notice.hidden = false;
+      }
+      const btn = $('#g2048-solo-rematch');
+      if (btn) {
+        btn.hidden = false;
+        btn.disabled = false;
+        btn.textContent = 'Chấp nhận tái đấu';
+      }
+    });
+
+    socket.on('s2048_rematch_declined', ({ byUsername }) => {
+      solo.rematchPending = false;
+      const btn = $('#g2048-solo-rematch');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Tái đấu';
+      }
+      if (cfg.toast) cfg.toast(`${byUsername || 'Đối thủ'} đã từ chối tái đấu.`);
+    });
+
+    socket.on('s2048_rematch_unavailable', ({ message }) => {
+      solo.canRematch = false;
+      solo.rematchPending = false;
+      solo.incomingRematch = false;
+      const btn = $('#g2048-solo-rematch');
+      if (btn) btn.hidden = true;
+      const notice = $('#g2048-solo-rematch-notice');
+      if (notice) notice.hidden = true;
+      if (message && cfg.toast) cfg.toast(message);
+    });
   }
 
   // ---------------- Server Sync & Leaderboard ----------------
@@ -655,7 +1270,7 @@
     refreshLeaderboards();
   }
 
-  // ---------------- Input Handlers (Keyboard + Touch/Pointer Swipe) ----------------
+  // ---------------- Input Handlers (Keyboard + Swipe) ----------------
   function isModalOrInputFocused() {
     const active = document.activeElement;
     if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) {
@@ -671,6 +1286,7 @@
   function onKeyDown(e) {
     if (!cfg.isActiveScreen || !cfg.isActiveScreen()) return;
     if (isModalOrInputFocused()) return;
+    if (activeTab === 'solo' && solo.view !== 'match') return;
 
     const key = e.key;
     let dir = null;
@@ -685,15 +1301,9 @@
       return;
     }
 
-    if ((key === 'z' || key === 'Z') && !e.altKey) {
+    if (activeTab === 'classic' && (key === 'r' || key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      undoMove();
-      return;
-    }
-
-    if ((key === 'r' || key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      startNewGame();
+      startNewClassicGame();
     }
   }
 
@@ -732,19 +1342,41 @@
     });
   }
 
+  function requireSocket() {
+    const s = cfg.getSocket ? cfg.getSocket() : null;
+    if (!s || !s.connected) {
+      if (cfg.toast) cfg.toast('Chưa kết nối được máy chủ. Vui lòng thử lại sau vài giây.');
+      return null;
+    }
+    bindSocket(s);
+    return s;
+  }
+
+  function copySoloRoomCode() {
+    const code = solo.room && solo.room.code;
+    if (!code) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(
+        () => cfg.toast && cfg.toast(`Đã sao chép mã phòng Solo 2048: ${code}`),
+        () => cfg.toast && cfg.toast(`Mã phòng Solo 2048: ${code}`)
+      );
+    } else if (cfg.toast) {
+      cfg.toast(`Mã phòng Solo 2048: ${code}`);
+    }
+  }
+
   function bindControls() {
+    // Classic controls
     const btnNew = $('#g2048-btn-new');
     const btnWinNew = $('#g2048-btn-win-new');
     const btnRetry = $('#g2048-btn-retry');
     const btnContinue = $('#g2048-btn-continue');
-    const btnUndo = $('#g2048-btn-undo');
-    const btnOverUndo = $('#g2048-btn-over-undo');
     const btnSound = $('#g2048-btn-sound');
     const btnRefreshLb = $('#g2048-btn-refresh-lb');
 
-    if (btnNew) btnNew.addEventListener('click', startNewGame);
-    if (btnWinNew) btnWinNew.addEventListener('click', startNewGame);
-    if (btnRetry) btnRetry.addEventListener('click', startNewGame);
+    if (btnNew) btnNew.addEventListener('click', startNewClassicGame);
+    if (btnWinNew) btnWinNew.addEventListener('click', startNewClassicGame);
+    if (btnRetry) btnRetry.addEventListener('click', startNewClassicGame);
     if (btnContinue) {
       btnContinue.addEventListener('click', () => {
         keepPlaying = true;
@@ -752,8 +1384,6 @@
         saveLocalState();
       });
     }
-    if (btnUndo) btnUndo.addEventListener('click', undoMove);
-    if (btnOverUndo) btnOverUndo.addEventListener('click', undoMove);
     if (btnSound) {
       btnSound.addEventListener('click', () => {
         soundEnabled = !soundEnabled;
@@ -763,6 +1393,137 @@
       });
     }
     if (btnRefreshLb) btnRefreshLb.addEventListener('click', refreshLeaderboards);
+
+    // Mode tabs (Classic vs Solo 1v1)
+    $$('.g2048-mode-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.modeTab));
+    });
+
+    // Solo mode picker cards (timed_60s vs race_2048)
+    $$('#g2048-rule-picker .g2048-rule-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        solo.selectedMode = card.dataset.soloMode === 'race_2048' ? 'race_2048' : 'timed_60s';
+        $$('#g2048-rule-picker .g2048-rule-card').forEach((c) => {
+          c.classList.toggle('active', c.dataset.soloMode === solo.selectedMode);
+        });
+      });
+    });
+
+    // Solo Create / Queue / Join
+    const btnCreate = $('#g2048-solo-create');
+    if (btnCreate) {
+      btnCreate.addEventListener('click', () => {
+        const s = requireSocket();
+        if (!s) return;
+        s.emit('s2048_create_room', { mode: solo.selectedMode });
+      });
+    }
+
+    const btnQueue = $('#g2048-solo-queue');
+    if (btnQueue) {
+      btnQueue.addEventListener('click', () => {
+        const s = requireSocket();
+        if (!s) return;
+        s.emit('s2048_join_queue', { mode: solo.selectedMode });
+      });
+    }
+
+    const btnCancelQueue = $('#g2048-solo-cancel-queue');
+    if (btnCancelQueue) {
+      btnCancelQueue.addEventListener('click', () => {
+        const s = cfg.getSocket ? cfg.getSocket() : null;
+        if (s) s.emit('s2048_leave_queue');
+        returnToSoloLobby();
+      });
+    }
+
+    const joinForm = $('#g2048-solo-join-form');
+    if (joinForm) {
+      joinForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const codeEl = $('#g2048-solo-code-input');
+        const code = codeEl ? codeEl.value.trim().toUpperCase() : '';
+        if (!code) {
+          if (cfg.toast) cfg.toast('Vui lòng nhập mã phòng gồm 5 ký tự.');
+          return;
+        }
+        const s = requireSocket();
+        if (!s) return;
+        s.emit('s2048_join_room', { code });
+      });
+    }
+
+    // Solo Waiting Room controls
+    const roomCodeEl = $('#g2048-solo-room-code');
+    const btnCopyCode = $('#g2048-solo-copy-code');
+    if (roomCodeEl) roomCodeEl.addEventListener('click', copySoloRoomCode);
+    if (btnCopyCode) btnCopyCode.addEventListener('click', copySoloRoomCode);
+
+    $$('#g2048-room-mode-switch .g2048-room-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!solo.room || !solo.room.isHost) return;
+        const s = requireSocket();
+        if (!s) return;
+        s.emit('s2048_set_mode', { mode: btn.dataset.roomMode });
+      });
+    });
+
+    const btnKick = $('#g2048-room-kick');
+    if (btnKick) {
+      btnKick.addEventListener('click', () => {
+        const s = cfg.getSocket ? cfg.getSocket() : null;
+        if (s) s.emit('s2048_kick_guest');
+      });
+    }
+
+    const btnLeaveRoom = $('#g2048-solo-leave-room');
+    if (btnLeaveRoom) {
+      btnLeaveRoom.addEventListener('click', () => {
+        const s = cfg.getSocket ? cfg.getSocket() : null;
+        if (s) s.emit('s2048_leave_room');
+        returnToSoloLobby();
+      });
+    }
+
+    const btnStartRoom = $('#g2048-solo-start-room');
+    if (btnStartRoom) {
+      btnStartRoom.addEventListener('click', () => {
+        const s = requireSocket();
+        if (!s) return;
+        s.emit('s2048_start_room');
+      });
+    }
+
+    // Active Solo match & result controls
+    const btnSurrender = $('#g2048-solo-surrender');
+    if (btnSurrender) {
+      btnSurrender.addEventListener('click', () => {
+        if (!solo.matchId) return;
+        const s = cfg.getSocket ? cfg.getSocket() : null;
+        if (s) s.emit('s2048_surrender', { matchId: solo.matchId });
+      });
+    }
+
+    const btnRematch = $('#g2048-solo-rematch');
+    if (btnRematch) {
+      btnRematch.addEventListener('click', () => {
+        if (!solo.lastMatchId || solo.rematchPending) return;
+        const s = requireSocket();
+        if (!s) return;
+        if (solo.incomingRematch) {
+          s.emit('s2048_respond_rematch', { matchId: solo.lastMatchId, accept: true });
+        } else {
+          s.emit('s2048_request_rematch', { matchId: solo.lastMatchId });
+        }
+      });
+    }
+
+    const btnSoloBack = $('#g2048-solo-back');
+    if (btnSoloBack) {
+      btnSoloBack.addEventListener('click', () => {
+        returnToSoloLobby();
+      });
+    }
 
     bindBoardSwipe($('#g2048-board'));
     document.addEventListener('keydown', onKeyDown);
@@ -775,29 +1536,47 @@
 
     bindControls();
     if (!loadLocalState()) {
-      startNewGame();
+      startNewClassicGame();
     } else {
       renderBoardFull();
       updateHud();
     }
+    syncSectionVisibility();
     refreshLeaderboards();
   }
 
   function onEnter() {
+    const s = cfg.getSocket ? cfg.getSocket() : null;
+    if (s) bindSocket(s);
+    syncSectionVisibility();
     updateHud();
     refreshLeaderboards();
   }
 
   function onLeave() {
+    const s = cfg.getSocket ? cfg.getSocket() : null;
+    if (activeTab === 'solo' && solo.view === 'room' && s) {
+      s.emit('s2048_leave_room');
+      returnToSoloLobby();
+    } else if (activeTab === 'solo' && solo.view === 'searching' && s) {
+      s.emit('s2048_leave_queue');
+      returnToSoloLobby();
+    }
     scheduleServerSync(true);
+  }
+
+  function isInActiveSoloMatch() {
+    return activeTab === 'solo' && solo.view === 'match';
   }
 
   window.Draken2048 = {
     init,
     onEnter,
     onLeave,
+    bindSocket,
     syncAccount,
     refreshLeaderboards,
+    isInActiveSoloMatch,
     getLocalBest: () => localBest,
     getLocalBestTile: () => localBestTile,
   };
