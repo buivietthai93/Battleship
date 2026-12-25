@@ -277,6 +277,7 @@
   }
 
   function returnToLobby() {
+    clearDragVisuals();
     stopQueueTimer();
     stopClocks();
     state.view = 'lobby';
@@ -290,6 +291,7 @@
     $('#chess-draw-offer-bar').hidden = true;
     syncView();
     updateMyRecordHeader();
+    try { window.scrollTo(0, 0); } catch {}
   }
 
   // ---------------- Room Rendering ----------------
@@ -571,6 +573,30 @@
     }
   }
 
+  function syncSelectionHighlights() {
+    const boardEl = $('#chess-board');
+    if (!boardEl || !state.board) return;
+    const targets = getSelectedTargets();
+    const targetMap = new Map();
+    for (const t of targets) targetMap.set(`${t.r},${t.c}`, t);
+
+    boardEl.querySelectorAll('.chess-sq').forEach((sq) => {
+      const r = Number(sq.dataset.r);
+      const c = Number(sq.dataset.c);
+      const piece = state.board[r] ? state.board[r][c] : null;
+      const isSelected = Boolean(state.selectedSq && state.selectedSq[0] === r && state.selectedSq[1] === c);
+      const target = targetMap.get(`${r},${c}`);
+
+      sq.classList.toggle('is-selected', isSelected);
+      sq.classList.toggle('is-legal-move', Boolean(target && !target.capture));
+      sq.classList.toggle('is-legal-capture', Boolean(target && target.capture));
+      sq.classList.toggle(
+        'is-clickable',
+        Boolean(target) || (!state.ended && state.yourTurn && Boolean(piece) && piece[0] === state.yourColor)
+      );
+    });
+  }
+
   function clearDragVisuals() {
     if (drag.ghostEl) {
       drag.ghostEl.remove();
@@ -628,10 +654,10 @@
     if (drag.dragging || !drag.piece) return;
     drag.dragging = true;
 
-    // Ensure origin piece is selected so legal moves light up immediately
+    // Ensure origin piece is selected so legal moves light up immediately (without tearing down DOM)
     if (!state.selectedSq || state.selectedSq[0] !== drag.fromR || state.selectedSq[1] !== drag.fromC) {
       state.selectedSq = [drag.fromR, drag.fromC];
-      renderBoard();
+      syncSelectionHighlights();
     }
 
     const originSq = document.querySelector(`#chess-board .chess-sq[data-r="${drag.fromR}"][data-c="${drag.fromC}"]`);
@@ -699,10 +725,10 @@
         drag.piece = piece;
         drag.wasSelectedBefore = wasSelected;
         try { boardEl.setPointerCapture(e.pointerId); } catch {}
-        // Select immediately on press so legal moves appear without lag
+        // Select immediately in-place so DOM nodes stay intact during drag
         if (!wasSelected) {
           state.selectedSq = [r, c];
-          renderBoard();
+          syncSelectionHighlights();
         }
         return;
       }
@@ -710,11 +736,11 @@
       // Pressed an empty non-legal square or enemy piece -> clear selection
       if (state.selectedSq) {
         state.selectedSq = null;
-        renderBoard();
+        syncSelectionHighlights();
       }
     });
 
-    boardEl.addEventListener('pointermove', (e) => {
+    const onPointerMove = (e) => {
       if (!drag.active || drag.pointerId !== e.pointerId) return;
       if (!drag.piece) return;
 
@@ -727,7 +753,7 @@
         positionDragGhost(e.clientX, e.clientY);
         updateDragHover(e.clientX, e.clientY);
       }
-    });
+    };
 
     const finishPointer = (e, cancelled = false) => {
       if (!drag.active || drag.pointerId !== e.pointerId) return;
@@ -745,7 +771,7 @@
       clearDragVisuals();
 
       if (cancelled || state.ended || !state.yourTurn) {
-        renderBoard();
+        syncSelectionHighlights();
         return;
       }
 
@@ -753,9 +779,8 @@
         const dropHit = findSquareAtPoint(e.clientX, e.clientY);
         if (dropHit) {
           if (dropHit.r === fromR && dropHit.c === fromC) {
-            // Dropped back on origin square -> keep selected
             state.selectedSq = [fromR, fromC];
-            renderBoard();
+            syncSelectionHighlights();
             return;
           }
           const targets = getSelectedTargets();
@@ -769,27 +794,25 @@
             return;
           }
         }
-        // Invalid drop -> snap back (keep piece selected so user can still tap destination)
-        renderBoard();
+        syncSelectionHighlights();
         return;
       }
 
       // Simple tap (not a drag)
       if (!hadPiece) {
-        // Was tapping a legal destination square
         const hit = findSquareAtPoint(e.clientX, e.clientY);
         if (hit && hit.r === fromR && hit.c === fromC) {
           onSquareTap(fromR, fromC);
         }
       } else if (wasSelectedBefore) {
-        // Tapped an already-selected piece again -> toggle off
         state.selectedSq = null;
-        renderBoard();
+        syncSelectionHighlights();
       }
     };
 
-    boardEl.addEventListener('pointerup', (e) => finishPointer(e, false));
-    boardEl.addEventListener('pointercancel', (e) => finishPointer(e, true));
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', (e) => finishPointer(e, false));
+    window.addEventListener('pointercancel', (e) => finishPointer(e, true));
   }
 
   function openPromotionPicker(from, to) {
@@ -913,6 +936,9 @@
     renderCapturedAndPlayers();
     renderMoveHistory();
     startClockLoop();
+    if (isStart) {
+      try { window.scrollTo(0, 0); } catch {}
+    }
   }
 
   function describeEndReason(payload) {
