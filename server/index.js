@@ -16,6 +16,7 @@ const { attachSoloSudoku } = require('./soloSudoku');
 const { attachLudo } = require('./ludo');
 const { attachCaro } = require('./caro');
 const { attachChess } = require('./chess');
+const { attachXiangqi } = require('./xiangqi');
 const { SHIPS, BOARD_SIZE, validatePlacement, allCells, randomShipPlacement } = require('./game');
 
 const app = express();
@@ -48,6 +49,7 @@ let soloSudoku = null;
 let ludoGame = null;
 let caroGame = null;
 let chessGame = null;
+let xiangqiGame = null;
 
 function emitToUser(userId, event, payload) {
   const uid = Number(userId);
@@ -72,7 +74,8 @@ function getUserPresence(userId) {
       (soloSudoku && soloSudoku.isInGame(s)) ||
       (ludoGame && ludoGame.isInGame(s)) ||
       (caroGame && caroGame.isInGame(s)) ||
-      (chessGame && chessGame.isInGame(s))
+      (chessGame && chessGame.isInGame(s)) ||
+      (xiangqiGame && xiangqiGame.isInGame(s))
     ) return 'in_game';
     if (
       (s.lobbyCode && codeRooms.has(s.lobbyCode)) ||
@@ -80,7 +83,8 @@ function getUserPresence(userId) {
       (soloSudoku && soloSudoku.isInRoom(s)) ||
       (ludoGame && ludoGame.isInRoom(s)) ||
       (caroGame && caroGame.isInRoom(s)) ||
-      (chessGame && chessGame.isInRoom(s))
+      (chessGame && chessGame.isInRoom(s)) ||
+      (xiangqiGame && xiangqiGame.isInRoom(s))
     ) inRoom = true;
   }
   return inRoom ? 'in_room' : 'online';
@@ -791,6 +795,9 @@ io.use(async (socket, next) => {
           chessWins: dbUser.chess_wins || 0,
           chessLosses: dbUser.chess_losses || 0,
           chessDraws: dbUser.chess_draws || 0,
+          xiangqiWins: dbUser.xiangqi_wins || 0,
+          xiangqiLosses: dbUser.xiangqi_losses || 0,
+          xiangqiDraws: dbUser.xiangqi_draws || 0,
           ludoWins: dbUser.ludo_wins || 0,
           ludoLosses: dbUser.ludo_losses || 0,
         };
@@ -812,6 +819,9 @@ io.use(async (socket, next) => {
     chessWins: 0,
     chessLosses: 0,
     chessDraws: 0,
+    xiangqiWins: 0,
+    xiangqiLosses: 0,
+    xiangqiDraws: 0,
     ludoWins: 0,
     ludoLosses: 0,
   };
@@ -823,6 +833,7 @@ soloSudoku = attachSoloSudoku({ publicPlayerInfo, notifyFriendsPresence });
 ludoGame = attachLudo({ publicPlayerInfo, notifyFriendsPresence, db });
 caroGame = attachCaro({ publicPlayerInfo, notifyFriendsPresence, db });
 chessGame = attachChess({ publicPlayerInfo, notifyFriendsPresence, db });
+xiangqiGame = attachXiangqi({ publicPlayerInfo, notifyFriendsPresence, db });
 
 io.on('connection', (socket) => {
   solo2048.registerSocket(socket);
@@ -830,6 +841,7 @@ io.on('connection', (socket) => {
   ludoGame.registerSocket(socket);
   caroGame.registerSocket(socket);
   chessGame.registerSocket(socket);
+  xiangqiGame.registerSocket(socket);
   if (socket.user.id) {
     let set = onlineUsers.get(socket.user.id);
     if (!set) {
@@ -853,6 +865,9 @@ io.on('connection', (socket) => {
     chessWins: socket.user.chessWins || 0,
     chessLosses: socket.user.chessLosses || 0,
     chessDraws: socket.user.chessDraws || 0,
+    xiangqiWins: socket.user.xiangqiWins || 0,
+    xiangqiLosses: socket.user.xiangqiLosses || 0,
+    xiangqiDraws: socket.user.xiangqiDraws || 0,
     ludoWins: socket.user.ludoWins || 0,
     ludoLosses: socket.user.ludoLosses || 0,
     isGuest: !socket.user.id,

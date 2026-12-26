@@ -4,14 +4,15 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='7' fill='%23060e17' stroke='%2320D3A8' stroke-width='2'/%3E%3Cpath d='M8.5 8.5H14.5C18.1 8.5 20.5 10.7 20.5 14C20.5 17.3 18.1 19.5 14.5 19.5H8.5V8.5Z' fill='none' stroke='%23FF7A1A' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M12 12L15.5 14L12 16V12Z' fill='%2320D3A8'/%3E%3C/svg%3E" />
-<title>DRAKENGAME — Cổng game trực tuyến | Cờ Cá Ngựa · Sudoku · Cờ Vua · Cờ Caro · 2048 · Hải Chiến</title>
+<title>DRAKENGAME — Cổng game trực tuyến | Cờ Tướng · Cờ Cá Ngựa · Sudoku · Cờ Vua · Cờ Caro · 2048 · Hải Chiến</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+TC:wght@700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="game2048.css" />
 <link rel="stylesheet" href="caro.css" />
 <link rel="stylesheet" href="chess.css" />
+<link rel="stylesheet" href="xiangqi.css" />
 <link rel="stylesheet" href="sudoku.css" />
 <link rel="stylesheet" href="ludo.css" />
 </head>
@@ -96,7 +97,7 @@
         </h1>
 
         <p class="hero-sub">
-          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để chơi Cờ Cá Ngựa, giải Sudoku 9×9, chiến Cờ Vua, Cờ Caro 1v1, Hải Chiến 1v1 và đua top kỷ lục 2048.
+          Cổng game trực tuyến của <strong>DrakenGame</strong>. Đăng nhập một lần để chơi Cờ Tướng, Cờ Cá Ngựa, giải Sudoku 9×9, chiến Cờ Vua, Cờ Caro 1v1, Hải Chiến 1v1 và đua top kỷ lục 2048.
         </p>
 
         <div class="hero-steps">
@@ -184,6 +185,78 @@
     <div class="hub-grid">
       <div class="hub-main">
         <div class="hub-games-grid">
+          <!-- Game Card: Cờ Tướng (Xiangqi) -->
+          <article class="card hub-game-card hub-game-xiangqi">
+            <div class="hub-card-visual visual-xiangqi" aria-hidden="true">
+              <svg class="mini-xq-svg" viewBox="0 0 180 120" fill="none">
+                <defs>
+                  <linearGradient id="mxq-frame" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#9C522B"/>
+                    <stop offset="100%" stop-color="#5B2911"/>
+                  </linearGradient>
+                  <linearGradient id="mxq-wood" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#F4BC5E"/>
+                    <stop offset="100%" stop-color="#E5A443"/>
+                  </linearGradient>
+                </defs>
+                <rect x="26" y="6" width="128" height="108" rx="8" fill="url(#mxq-frame)" stroke="#B66B3D" stroke-width="1.2"/>
+                <rect x="33" y="13" width="114" height="94" rx="3" fill="url(#mxq-wood)"/>
+                <g stroke="#2B180B" stroke-width="1">
+                  <rect x="42" y="21" width="96" height="78" fill="none" stroke-width="1.3"/>
+                  <path d="M42 36.6H138 M42 52.2H138 M42 67.8H138 M42 83.4H138"/>
+                  <path d="M58 21V52.2 M74 21V52.2 M90 21V52.2 M106 21V52.2 M122 21V52.2"/>
+                  <path d="M58 67.8V99 M74 67.8V99 M90 67.8V99 M106 67.8V99 M122 67.8V99"/>
+                  <path d="M74 21L106 36.6 M106 21L74 36.6 M74 83.4L106 99 M106 83.4L74 99"/>
+                </g>
+                <!-- Black Pieces -->
+                <g font-family="KaiTi, DFKai-SB, Noto Serif TC, serif" font-weight="700" font-size="10.5" text-anchor="middle" dominant-baseline="central">
+                  <circle cx="90" cy="21" r="9.5" fill="#F6E6A8" stroke="#221105" stroke-width="1.4"/>
+                  <circle cx="90" cy="21" r="7.4" fill="none" stroke="#111" stroke-width="0.9"/>
+                  <text x="90" y="21.5" fill="#111111">將</text>
+
+                  <circle cx="58" cy="36.6" r="9.5" fill="#F6E6A8" stroke="#221105" stroke-width="1.4"/>
+                  <circle cx="58" cy="36.6" r="7.4" fill="none" stroke="#111" stroke-width="0.9"/>
+                  <text x="58" y="37.1" fill="#111111">馬</text>
+
+                  <circle cx="122" cy="52.2" r="9.5" fill="#F6E6A8" stroke="#221105" stroke-width="1.4"/>
+                  <circle cx="122" cy="52.2" r="7.4" fill="none" stroke="#111" stroke-width="0.9"/>
+                  <text x="122" y="52.7" fill="#111111">車</text>
+
+                  <!-- Red Pieces -->
+                  <circle cx="90" cy="99" r="9.5" fill="#F6E6A8" stroke="#221105" stroke-width="1.4"/>
+                  <circle cx="90" cy="99" r="7.4" fill="none" stroke="#C81010" stroke-width="0.9"/>
+                  <text x="90" y="99.5" fill="#C81010">帥</text>
+
+                  <circle cx="90" cy="67.8" r="9.5" fill="#F6E6A8" stroke="#221105" stroke-width="1.4"/>
+                  <circle cx="90" cy="67.8" r="7.4" fill="none" stroke="#C81010" stroke-width="0.9"/>
+                  <text x="90" y="68.3" fill="#C81010">炮</text>
+
+                  <circle cx="58" cy="83.4" r="9.5" fill="#F6E6A8" stroke="#221105" stroke-width="1.4"/>
+                  <circle cx="58" cy="83.4" r="7.4" fill="none" stroke="#C81010" stroke-width="0.9"/>
+                  <text x="58" y="83.9" fill="#C81010">俥</text>
+                </g>
+              </svg>
+            </div>
+            <div class="hub-card-body">
+              <div class="hub-card-tags">
+                <span class="hub-badge badge-new">MỚI</span>
+                <span class="hub-badge badge-teal">1V1 · AI</span>
+              </div>
+              <h2 class="hub-game-title">CỜ TƯỚNG</h2>
+              <p class="hub-game-desc">
+                Cờ Tướng bàn gỗ cổ điển chuẩn luật quốc tế/Việt Nam — đấu 1v1 tính giờ với bạn bè hoặc luyện cờ cùng AI 3 cấp độ.
+              </p>
+              <div class="hub-game-meta">
+                <span>Chiến tích: <strong class="text-teal" id="hub-xiangqi-record">0T · 0H · 0B</strong></span>
+                <span>Tỉ lệ thắng: <strong id="hub-xiangqi-winrate">—</strong></span>
+              </div>
+              <button type="button" class="btn-primary btn-full hub-play-btn" id="btn-open-xiangqi">
+                <span>CHƠI CỜ TƯỚNG</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+
           <!-- Game Card: Sudoku 9x9 -->
           <article class="card hub-game-card hub-game-sudoku">
             <div class="hub-card-visual visual-sudoku" aria-hidden="true">
@@ -2043,6 +2116,288 @@
     </div>
   </section>
 
+  <!-- ===================== PAGE 1.98: GAME CỜ TƯỚNG (XIANGQI) SCREEN ===================== -->
+  <section id="screen-xiangqi" class="screen xq-screen">
+    <div class="xq-header">
+      <div>
+        <div class="xq-kicker">// DRAKENGAME · KỲ ĐÀI CỔ ĐIỂN</div>
+        <h1 class="xq-title">Cờ Tướng</h1>
+        <p class="xq-sub">Chuẩn luật quốc tế &amp; Việt Nam (lộ mặt Tướng, cản chân Mã, chẹt mắt Tượng, chiếu bí &amp; hết nước đi) — Đấu 1v1 hoặc luyện tập cùng AI.</p>
+      </div>
+      <div class="caro-header-stats">
+        <div class="xq-record-pill">
+          <span>Chiến tích Cờ Tướng</span>
+          <strong id="xq-my-record">0T · 0H · 0B</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 1: Lobby -->
+    <div id="xq-view-lobby" class="xq-lobby-grid">
+      <div class="card xq-card xq-hero-card">
+        <div>
+          <div class="xq-eyebrow">ĐẤU 1V1 TRỰC TUYẾN · ĐỒNG HỒ TÍNH GIỜ</div>
+          <h2 class="xq-card-heading">Tìm Trận &amp; Đấu Bạn Bè</h2>
+          <p class="xq-card-desc">Chọn quỹ thời gian mỗi bên rồi ghép trận nhanh hoặc tạo phòng riêng gửi mã 5 ký tự mời bạn bè. Đỏ đi trước, hỗ trợ kết nối lại khi tải lại trang.</p>
+        </div>
+
+        <div>
+          <div class="xq-field-label">Thời gian mỗi bên cho cả ván đấu:</div>
+          <div class="xq-chip-row" id="xq-time-picker">
+            <button type="button" class="xq-chip active" data-xq-mins="10">⏱️ 10 phút</button>
+            <button type="button" class="xq-chip" data-xq-mins="15">⏱️ 15 phút</button>
+            <button type="button" class="xq-chip" data-xq-mins="20">⏱️ 20 phút</button>
+          </div>
+        </div>
+
+        <div class="g2048-solo-actions">
+          <button type="button" class="xq-btn-primary" id="xq-btn-queue">
+            <span>Tìm trận nhanh</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="xq-btn-outline" id="xq-btn-create">
+            <span>Tạo phòng riêng</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="xq-lobby-right">
+        <div class="card xq-card xq-side-lobby-card">
+          <div>
+            <div class="xq-eyebrow">VÀO PHÒNG BẠN BÈ</div>
+            <h2 class="xq-card-heading-sm">Nhập Mã Phòng</h2>
+            <p class="xq-card-desc">Nhập mã 5 ký tự từ bạn bè để vào ngay bàn Cờ Tướng riêng.</p>
+          </div>
+          <form id="xq-join-form" class="caro-join-row xq-join-row">
+            <input type="text" id="xq-code-input" placeholder="MÃ PHÒNG" maxlength="5" autocomplete="off" />
+            <button type="submit" class="xq-btn-primary" id="xq-btn-join">Vào phòng</button>
+          </form>
+        </div>
+
+        <div class="card xq-card xq-side-lobby-card">
+          <div class="xq-eyebrow">LUYỆN TẬP VỚI MÁY</div>
+          <h3 class="xq-card-heading-sm">Đấu Với AI Cờ Tướng</h3>
+          <div class="xq-ai-controls">
+            <div class="xq-chip-row" id="xq-ai-diff-picker">
+              <button type="button" class="xq-chip" data-ai-diff="easy">Dễ</button>
+              <button type="button" class="xq-chip active" data-ai-diff="medium">Trung bình</button>
+              <button type="button" class="xq-chip" data-ai-diff="hard">Khó</button>
+            </div>
+            <div class="xq-chip-row" id="xq-ai-color-picker">
+              <button type="button" class="xq-chip is-red active" data-ai-color="r">Quân Đỏ (Đi trước)</button>
+              <button type="button" class="xq-chip" data-ai-color="b">Quân Đen (Đi sau)</button>
+            </div>
+          </div>
+          <button type="button" class="xq-btn-outline btn-full" id="xq-btn-play-ai">
+            <span>Bắt đầu đấu với AI</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 2: Searching Queue -->
+    <div id="xq-view-searching" class="card xq-card caro-searching-card" hidden>
+      <div class="xq-eyebrow" id="xq-queue-label">ĐANG TÌM ĐỐI THỦ CỜ TƯỚNG · 10 PHÚT</div>
+      <h2 class="xq-card-heading">Đang Ghép Trận Cờ Tướng...</h2>
+      <p class="xq-card-desc">Giữ trang này mở. Ván cờ sẽ bắt đầu ngay khi tìm thấy kỳ thủ cùng mốc thời gian.</p>
+      <div class="searching-controls">
+        <div class="chess-timer-box">
+          <span class="timer-lbl">Thời gian chờ</span>
+          <strong class="timer-val" id="xq-queue-timer">00:00</strong>
+        </div>
+        <button type="button" class="xq-btn-outline" id="xq-btn-cancel-queue">
+          <span aria-hidden="true">×</span>
+          <span>Hủy tìm trận</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- State 3: Private Waiting Room -->
+    <div id="xq-view-room" class="card xq-card room-card" hidden>
+      <div class="room-top">
+        <div class="room-top-left">
+          <div class="xq-eyebrow">PHÒNG RIÊNG CỜ TƯỚNG</div>
+          <h2 class="xq-card-heading" id="xq-room-heading">Chờ Đối Thủ Vào Phòng</h2>
+          <p class="xq-card-desc" id="xq-room-sub">Gửi mã phòng bên phải cho bạn bè để cùng đấu Cờ Tướng 1v1.</p>
+        </div>
+
+        <div class="room-code-panel">
+          <div class="room-code-caption">MÃ PHÒNG CỜ TƯỚNG</div>
+          <div class="room-code-tiles xq-code-tiles" id="xq-room-code" title="Bấm để sao chép mã phòng">
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+            <span class="code-tile">-</span>
+          </div>
+          <div class="room-code-actions">
+            <button type="button" class="chess-btn-mini" id="xq-btn-copy-code">Sao chép mã</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="xq-room-time-bar">
+        <span class="xq-field-label">Thời gian mỗi bên:</span>
+        <div class="g2048-room-mode-switch" id="xq-room-time-switch">
+          <button type="button" class="xq-chip active" data-room-mins="10">10 phút</button>
+          <button type="button" class="xq-chip" data-room-mins="15">15 phút</button>
+          <button type="button" class="xq-chip" data-room-mins="20">20 phút</button>
+        </div>
+      </div>
+
+      <div class="room-duel">
+        <div class="room-slot xq-room-slot">
+          <span class="xq-slot-pill" id="xq-room-self-role">CHỦ PHÒNG · BẠN</span>
+          <div class="avatar-circle avatar-room" id="xq-room-self-avatar">D</div>
+          <div class="slot-name" id="xq-room-self-name">—</div>
+          <div class="slot-stats" id="xq-room-self-stats">0T · 0H · 0B</div>
+          <div class="chess-slot-ready">✓ Đã sẵn sàng</div>
+        </div>
+
+        <div class="room-vs-circle chess-vs-crest" aria-hidden="true">VS</div>
+
+        <div class="room-slot xq-room-slot g2048-room-wait-slot" id="xq-room-wait-slot">
+          <span class="chess-wait-icon" aria-hidden="true">⌛</span>
+          <span class="slot-invite-title">Đang chờ đối thủ</span>
+          <span class="slot-invite-hint">Gửi mã <strong class="chess-gold-text" id="xq-room-code-inline">-----</strong> cho bạn bè nhập vào mục Cờ Tướng</span>
+        </div>
+
+        <div class="room-slot xq-room-slot" id="xq-room-opp-card" hidden>
+          <button type="button" class="slot-kick-btn" id="xq-room-kick" title="Mời đối thủ ra khỏi phòng" hidden>×</button>
+          <span class="xq-slot-pill opp" id="xq-room-opp-role">ĐỐI THỦ</span>
+          <div class="avatar-circle avatar-room opponent" id="xq-room-opp-avatar">D</div>
+          <div class="slot-name" id="xq-room-opp-name">—</div>
+          <div class="slot-stats" id="xq-room-opp-stats">0T · 0H · 0B</div>
+          <div class="chess-slot-ready">✓ Đã vào phòng</div>
+        </div>
+      </div>
+
+      <div class="room-footer chess-room-footer">
+        <div class="room-footer-status">
+          <span id="xq-room-status-text">Cần đủ 2 kỳ thủ để bắt đầu (1/2)</span>
+        </div>
+        <div class="room-footer-btns">
+          <button type="button" class="xq-btn-danger" id="xq-btn-leave-room">Hủy phòng</button>
+          <button type="button" class="xq-btn-primary" id="xq-btn-start-room" disabled>
+            <span>Bắt đầu ván cờ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 4: Active Xiangqi Match -->
+    <div id="xq-view-match" hidden>
+      <!-- Result Banner -->
+      <div class="card xq-card xq-result-banner" id="xq-result-banner" hidden>
+        <div class="caro-result-copy">
+          <h2 id="xq-result-title">CHIẾN THẮNG!</h2>
+          <p id="xq-result-desc">Chiếu bí!</p>
+          <p class="chess-rematch-notice" id="xq-rematch-notice" hidden></p>
+        </div>
+        <div class="caro-result-actions">
+          <button type="button" class="xq-btn-primary" id="xq-btn-rematch">Tái đấu</button>
+          <button type="button" class="xq-btn-outline" id="xq-btn-back-lobby">Về sảnh Cờ Tướng</button>
+        </div>
+      </div>
+
+      <!-- Incoming Draw Offer Bar -->
+      <div class="card xq-card xq-draw-bar" id="xq-draw-offer-bar" hidden>
+        <span id="xq-draw-offer-text">Đối thủ xin hòa ván cờ này.</span>
+        <div class="caro-result-actions">
+          <button type="button" class="xq-btn-primary" id="xq-btn-accept-draw">Đồng ý hòa</button>
+          <button type="button" class="xq-btn-outline" id="xq-btn-decline-draw">Từ chối</button>
+        </div>
+      </div>
+
+      <div class="xq-match-layout">
+        <div class="xq-board-column">
+          <!-- Top Player (Opponent) -->
+          <div class="xq-player-strip" id="xq-strip-top">
+            <div class="xq-player-left">
+              <span class="avatar-circle avatar-sm opponent" id="xq-top-avatar">D</span>
+              <div class="xq-player-meta">
+                <div class="xq-player-name-row">
+                  <span class="xq-player-name" id="xq-top-name">Đối thủ</span>
+                  <span class="xq-side-tag is-black" id="xq-top-color">ĐEN</span>
+                  <span class="xq-offline-pill" id="xq-top-offline" hidden>Mất kết nối</span>
+                </div>
+                <div class="xq-captured-row" id="xq-top-captured"></div>
+              </div>
+            </div>
+            <div class="xq-clock-box">
+              <div class="xq-clock" id="xq-top-clock">10:00</div>
+              <span class="xq-clock-state" id="xq-top-clock-state">⏸ Chờ lượt</span>
+            </div>
+          </div>
+
+          <!-- Classic Mahogany & Honey Wood SVG Xiangqi Board -->
+          <div class="xq-board-wrap" id="xq-board-wrap">
+            <svg id="xq-board-svg" class="xq-board-svg" viewBox="0 0 600 664" role="application" aria-label="Bàn cờ Tướng 10 hàng 9 cột"></svg>
+          </div>
+
+          <!-- Bottom Player (Self) -->
+          <div class="xq-player-strip" id="xq-strip-bottom">
+            <div class="xq-player-left">
+              <span class="avatar-circle avatar-sm" id="xq-bottom-avatar">D</span>
+              <div class="xq-player-meta">
+                <div class="xq-player-name-row">
+                  <span class="xq-player-name" id="xq-bottom-name">Bạn</span>
+                  <span class="xq-side-tag is-red" id="xq-bottom-color">ĐỎ</span>
+                </div>
+                <div class="xq-captured-row" id="xq-bottom-captured"></div>
+              </div>
+            </div>
+            <div class="xq-clock-box">
+              <div class="xq-clock" id="xq-bottom-clock">10:00</div>
+              <span class="xq-clock-state" id="xq-bottom-clock-state">● Đang đếm</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="xq-side">
+          <div class="card xq-card xq-side-card">
+            <div class="card-head-row">
+              <h3 class="xq-side-title" id="xq-turn-status">Lượt quân Đỏ</h3>
+              <div class="xq-side-badges">
+                <span class="xq-badge-pill" id="xq-match-time-pill">⏱️ 10 phút</span>
+                <span class="xq-badge-pill" id="xq-series-pill">0 — 0</span>
+              </div>
+            </div>
+            <div class="xq-action-grid">
+              <button type="button" class="xq-btn-outline" id="xq-btn-flip">⇅ Lật bàn</button>
+              <button type="button" class="xq-btn-outline" id="xq-btn-sound">🔊 Âm thanh</button>
+              <button type="button" class="xq-btn-outline" id="xq-btn-undo" hidden disabled>↩ Đi lại</button>
+              <button type="button" class="xq-btn-outline" id="xq-btn-offer-draw">½ Xin hòa</button>
+              <button type="button" class="xq-btn-danger" id="xq-btn-resign">⚑ Đầu hàng</button>
+            </div>
+          </div>
+
+          <div class="card xq-card xq-side-card">
+            <div class="card-head-row">
+              <h3 class="xq-side-title">Lịch sử nước đi</h3>
+              <span class="chess-meta-muted" id="xq-move-count">0 nước</span>
+            </div>
+            <div class="xq-moves-list" id="xq-moves-list">
+              <p class="xq-empty-note">Chưa có nước đi nào.</p>
+            </div>
+          </div>
+
+          <div class="card xq-card xq-side-card" id="xq-chat-card">
+            <h3 class="xq-side-title">Trò chuyện</h3>
+            <div class="xq-chat-messages" id="xq-chat-messages">
+              <p class="xq-empty-note">Gửi lời chào tới đối thủ của bạn!</p>
+            </div>
+            <form id="xq-chat-form" class="xq-chat-form" autocomplete="off">
+              <input type="text" id="xq-chat-input" maxlength="140" placeholder="Nhắn tin..." autocomplete="off" />
+              <button type="submit" class="xq-btn-primary">Gửi</button>
+            </form>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
   <!-- ===================== PAGE 2: LOBBY SCREEN (BATTLESHIP) ===================== -->
   <section id="screen-lobby" class="screen">
     <div class="lobby-header">
@@ -2825,6 +3180,7 @@
 <script src="chessConfig.js"></script>
 <script src="chessAssets.js"></script>
 <script src="chess.js"></script>
+<script src="xiangqi.js"></script>
 <script src="sudoku.js"></script>
 <script src="ludo.js"></script>
 <script src="app.js"></script>

@@ -124,6 +124,9 @@ async function init() {
         chess_wins INTEGER NOT NULL DEFAULT 0,
         chess_losses INTEGER NOT NULL DEFAULT 0,
         chess_draws INTEGER NOT NULL DEFAULT 0,
+        xiangqi_wins INTEGER NOT NULL DEFAULT 0,
+        xiangqi_losses INTEGER NOT NULL DEFAULT 0,
+        xiangqi_draws INTEGER NOT NULL DEFAULT 0,
         ludo_wins INTEGER NOT NULL DEFAULT 0,
         ludo_losses INTEGER NOT NULL DEFAULT 0,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -139,6 +142,9 @@ async function init() {
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_wins INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_losses INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS chess_draws INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS xiangqi_wins INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS xiangqi_losses INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS xiangqi_draws INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ludo_wins INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ludo_losses INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`
@@ -222,7 +228,7 @@ async function healthCheck() {
 // ---- Users ----
 
 const USER_SELECT_COLS =
-  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, caro_wins, caro_losses, chess_wins, chess_losses, chess_draws, ludo_wins, ludo_losses, created_at';
+  'id, username, password_hash, avatar, google_id, email, wins, losses, best_2048, best_2048_tile, caro_wins, caro_losses, chess_wins, chess_losses, chess_draws, xiangqi_wins, xiangqi_losses, xiangqi_draws, ludo_wins, ludo_losses, created_at';
 
 function normalizeUserRecord(u) {
   if (!u) return null;
@@ -238,6 +244,9 @@ function normalizeUserRecord(u) {
     chess_wins: Number(u.chess_wins) || 0,
     chess_losses: Number(u.chess_losses) || 0,
     chess_draws: Number(u.chess_draws) || 0,
+    xiangqi_wins: Number(u.xiangqi_wins) || 0,
+    xiangqi_losses: Number(u.xiangqi_losses) || 0,
+    xiangqi_draws: Number(u.xiangqi_draws) || 0,
     ludo_wins: Number(u.ludo_wins) || 0,
     ludo_losses: Number(u.ludo_losses) || 0,
   };
@@ -356,6 +365,9 @@ async function createUser(username, passwordHash) {
     chess_wins: 0,
     chess_losses: 0,
     chess_draws: 0,
+    xiangqi_wins: 0,
+    xiangqi_losses: 0,
+    xiangqi_draws: 0,
     ludo_wins: 0,
     ludo_losses: 0,
     created_at: new Date().toISOString(),
@@ -461,6 +473,9 @@ async function findOrCreateOAuthUser({
     chess_wins: 0,
     chess_losses: 0,
     chess_draws: 0,
+    xiangqi_wins: 0,
+    xiangqi_losses: 0,
+    xiangqi_draws: 0,
     ludo_wins: 0,
     ludo_losses: 0,
     created_at: new Date().toISOString(),
@@ -689,6 +704,51 @@ async function incrementChessDraws(id) {
   const user = data.users.find((u) => u.id === numericId);
   if (user) {
     user.chess_draws = (Number(user.chess_draws) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function incrementXiangqiWins(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (usePostgres) {
+    await pool.query('UPDATE users SET xiangqi_wins = COALESCE(xiangqi_wins, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.xiangqi_wins = (Number(user.xiangqi_wins) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function incrementXiangqiLosses(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (usePostgres) {
+    await pool.query('UPDATE users SET xiangqi_losses = COALESCE(xiangqi_losses, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.xiangqi_losses = (Number(user.xiangqi_losses) || 0) + 1;
+    saveJson(data);
+  }
+}
+
+async function incrementXiangqiDraws(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (usePostgres) {
+    await pool.query('UPDATE users SET xiangqi_draws = COALESCE(xiangqi_draws, 0) + 1 WHERE id = $1', [numericId]);
+    return;
+  }
+  const data = loadJson();
+  const user = data.users.find((u) => u.id === numericId);
+  if (user) {
+    user.xiangqi_draws = (Number(user.xiangqi_draws) || 0) + 1;
     saveJson(data);
   }
 }
@@ -1525,6 +1585,9 @@ module.exports = {
   incrementChessWins,
   incrementChessLosses,
   incrementChessDraws,
+  incrementXiangqiWins,
+  incrementXiangqiLosses,
+  incrementXiangqiDraws,
   incrementLudoWins,
   incrementLudoLosses,
   getLudoLeaderboard,

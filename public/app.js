@@ -31,6 +31,9 @@
     chessWins: 0,
     chessLosses: 0,
     chessDraws: 0,
+    xiangqiWins: 0,
+    xiangqiLosses: 0,
+    xiangqiDraws: 0,
     ludoWins: 0,
     ludoLosses: 0,
     sudokuSummary: null,
@@ -112,10 +115,10 @@
 
     matchup.hidden = true;
     userBox.hidden = !state.username;
-    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess' || screenId === 'screen-sudoku' || screenId === 'screen-ludo';
+    const showLogout = screenId === 'screen-hub' || screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess' || screenId === 'screen-xiangqi' || screenId === 'screen-sudoku' || screenId === 'screen-ludo';
     logoutBtn.hidden = !showLogout;
     if (navHubBtn) {
-      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess' || screenId === 'screen-sudoku' || screenId === 'screen-ludo' || screenId === 'screen-gameover');
+      navHubBtn.hidden = !(screenId === 'screen-lobby' || screenId === 'screen-2048' || screenId === 'screen-caro' || screenId === 'screen-chess' || screenId === 'screen-xiangqi' || screenId === 'screen-sudoku' || screenId === 'screen-ludo' || screenId === 'screen-gameover');
     }
   }
 
@@ -155,6 +158,13 @@
         window.DrakenChess.onEnter();
       } else if (prevScreen === 'screen-chess') {
         window.DrakenChess.onLeave();
+      }
+    }
+    if (window.DrakenXiangqi) {
+      if (id === 'screen-xiangqi') {
+        window.DrakenXiangqi.onEnter();
+      } else if (prevScreen === 'screen-xiangqi') {
+        window.DrakenXiangqi.onLeave();
       }
     }
     if (window.DrakenSudoku) {
@@ -594,6 +604,9 @@
     state.chessWins = 0;
     state.chessLosses = 0;
     state.chessDraws = 0;
+    state.xiangqiWins = 0;
+    state.xiangqiLosses = 0;
+    state.xiangqiDraws = 0;
     state.ludoWins = 0;
     state.ludoLosses = 0;
     state.sudokuSummary = null;
@@ -605,13 +618,15 @@
     if (window.DrakenSudoku) window.DrakenSudoku.syncAccount();
     updateUserViews();
     const resumeLudo = !state.autoJoinRoomCode && window.DrakenLudo && window.DrakenLudo.hasPendingReconnect();
-    showScreen(resumeLudo ? 'screen-ludo' : 'screen-hub');
+    const resumeXiangqi = !state.autoJoinRoomCode && !resumeLudo && window.DrakenXiangqi && window.DrakenXiangqi.hasPendingReconnect();
+    showScreen(resumeLudo ? 'screen-ludo' : (resumeXiangqi ? 'screen-xiangqi' : 'screen-hub'));
   });
 
   $('#btn-logout').addEventListener('click', () => {
     localStorage.removeItem('bs_token');
     localStorage.removeItem('bs_username');
     if (window.DrakenLudo && window.DrakenLudo.clearReconnect) window.DrakenLudo.clearReconnect();
+    if (window.DrakenXiangqi && window.DrakenXiangqi.clearReconnect) window.DrakenXiangqi.clearReconnect();
     if (state.socket) state.socket.disconnect();
     state.token = null;
     state.userId = null;
@@ -629,6 +644,9 @@
     state.chessWins = 0;
     state.chessLosses = 0;
     state.chessDraws = 0;
+    state.xiangqiWins = 0;
+    state.xiangqiLosses = 0;
+    state.xiangqiDraws = 0;
     state.ludoWins = 0;
     state.ludoLosses = 0;
     state.sudokuSummary = null;
@@ -663,6 +681,9 @@
     state.chessWins = data.chessWins || 0;
     state.chessLosses = data.chessLosses || 0;
     state.chessDraws = data.chessDraws || 0;
+    state.xiangqiWins = data.xiangqiWins || 0;
+    state.xiangqiLosses = data.xiangqiLosses || 0;
+    state.xiangqiDraws = data.xiangqiDraws || 0;
     state.ludoWins = data.ludoWins || 0;
     state.ludoLosses = data.ludoLosses || 0;
     state.sudokuSummary = data.sudokuSummary || null;
@@ -697,6 +718,11 @@
     const chessDraws = state.chessDraws || 0;
     const chessTotal = chessWins + chessLosses + chessDraws;
     const chessWinRate = chessTotal > 0 ? `${Math.round((chessWins / chessTotal) * 100)}%` : '—';
+    const xiangqiWins = state.xiangqiWins || 0;
+    const xiangqiLosses = state.xiangqiLosses || 0;
+    const xiangqiDraws = state.xiangqiDraws || 0;
+    const xiangqiTotal = xiangqiWins + xiangqiLosses + xiangqiDraws;
+    const xiangqiWinRate = xiangqiTotal > 0 ? `${Math.round((xiangqiWins / xiangqiTotal) * 100)}%` : '—';
     const ludoWins = state.ludoWins || 0;
     const ludoLosses = state.ludoLosses || 0;
     const ludoTotal = ludoWins + ludoLosses;
@@ -706,7 +732,7 @@
     $('#user-name-display').textContent = name;
     $('#user-stats-display').textContent = isGuest
       ? 'Khách'
-      : `${wins + caroWins + chessWins + ludoWins}T · ${best2048.toLocaleString('vi-VN')}đ · ${wins} Thắng HC · ${losses} Thua HC`;
+      : `${wins + caroWins + chessWins + xiangqiWins + ludoWins}T · ${best2048.toLocaleString('vi-VN')}đ · ${wins} Thắng HC · ${losses} Thua HC`;
     renderAvatarElement($('#topbar-avatar'), state.avatar, name);
     const pill = $('#btn-open-avatar');
     pill.title = isGuest ? 'Đăng nhập để đổi tên & ảnh đại diện' : 'Đổi tên & ảnh đại diện';
@@ -715,6 +741,8 @@
     if ($('#hub-username')) $('#hub-username').textContent = name;
     if ($('#hub-profile-name')) $('#hub-profile-name').textContent = name;
     if ($('#hub-profile-avatar')) renderAvatarElement($('#hub-profile-avatar'), state.avatar, name);
+    if ($('#hub-xiangqi-record')) $('#hub-xiangqi-record').textContent = `${xiangqiWins}T · ${xiangqiDraws}H · ${xiangqiLosses}B`;
+    if ($('#hub-xiangqi-winrate')) $('#hub-xiangqi-winrate').textContent = xiangqiWinRate;
     if ($('#hub-chess-record')) $('#hub-chess-record').textContent = `${chessWins}T · ${chessDraws}H · ${chessLosses}B`;
     if ($('#hub-chess-winrate')) $('#hub-chess-winrate').textContent = chessWinRate;
     if ($('#hub-caro-record')) $('#hub-caro-record').textContent = `${caroWins}T · ${caroLosses}B`;
@@ -1065,7 +1093,8 @@
       (state.activeScreen === 'screen-sudoku' && window.DrakenSudoku && window.DrakenSudoku.isInActiveSoloMatch()) ||
       (state.activeScreen === 'screen-ludo' && window.DrakenLudo && window.DrakenLudo.isInActiveMatch()) ||
       (state.activeScreen === 'screen-caro' && window.DrakenCaro && window.DrakenCaro.isInActiveMatch()) ||
-      (state.activeScreen === 'screen-chess' && window.DrakenChess && window.DrakenChess.isInActiveMatch())
+      (state.activeScreen === 'screen-chess' && window.DrakenChess && window.DrakenChess.isInActiveMatch()) ||
+      (state.activeScreen === 'screen-xiangqi' && window.DrakenXiangqi && window.DrakenXiangqi.isInActiveMatch())
     ) {
       toast('Hãy kết thúc hoặc rời phòng/trận đấu hiện tại trước khi quay về kho game.');
       return;
@@ -1084,6 +1113,11 @@
   if ($('#btn-open-chess')) {
     $('#btn-open-chess').addEventListener('click', () => {
       showScreen('screen-chess');
+    });
+  }
+  if ($('#btn-open-xiangqi')) {
+    $('#btn-open-xiangqi').addEventListener('click', () => {
+      showScreen('screen-xiangqi');
     });
   }
   if ($('#btn-open-caro')) {
@@ -1830,8 +1864,9 @@
     if (window.DrakenLudo) window.DrakenLudo.bindSocket(s);
     if (window.DrakenCaro) window.DrakenCaro.bindSocket(s);
     if (window.DrakenChess) window.DrakenChess.bindSocket(s);
+    if (window.DrakenXiangqi) window.DrakenXiangqi.bindSocket(s);
 
-    s.on('welcome', ({ id, username, avatar, wins, losses, best2048, best2048Tile, caroWins, caroLosses, chessWins, chessLosses, chessDraws, ludoWins, ludoLosses, isGuest }) => {
+    s.on('welcome', ({ id, username, avatar, wins, losses, best2048, best2048Tile, caroWins, caroLosses, chessWins, chessLosses, chessDraws, xiangqiWins, xiangqiLosses, xiangqiDraws, ludoWins, ludoLosses, isGuest }) => {
       state.userId = id || null;
       state.isGuest = Boolean(isGuest);
       if (isGuest) {
@@ -1852,6 +1887,9 @@
         state.chessWins = chessWins || 0;
         state.chessLosses = chessLosses || 0;
         state.chessDraws = chessDraws || 0;
+        state.xiangqiWins = xiangqiWins || 0;
+        state.xiangqiLosses = xiangqiLosses || 0;
+        state.xiangqiDraws = xiangqiDraws || 0;
         state.ludoWins = ludoWins || 0;
         state.ludoLosses = ludoLosses || 0;
       }
@@ -1859,6 +1897,7 @@
       if (window.Draken2048) window.Draken2048.syncAccount();
       if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
       if (window.DrakenChess) window.DrakenChess.updateMyRecordHeader();
+      if (window.DrakenXiangqi) window.DrakenXiangqi.updateMyRecordHeader();
       if (window.DrakenLudo) window.DrakenLudo.updateMyRecordHeader();
       syncFriendsCardVisibility();
       if (!isGuest) fetchFriends();
@@ -3307,6 +3346,28 @@
     });
   }
 
+  if (window.DrakenXiangqi) {
+    window.DrakenXiangqi.init({
+      toast,
+      renderAvatarElement,
+      confirmSurrender: openSurrenderConfirm,
+      getSocket: () => state.socket,
+      getAccount: () => ({
+        username: state.username,
+        isGuest: state.isGuest || !state.token,
+        xiangqiWins: state.xiangqiWins || 0,
+        xiangqiLosses: state.xiangqiLosses || 0,
+        xiangqiDraws: state.xiangqiDraws || 0,
+      }),
+      onStatsUpdated: ({ xiangqiWins, xiangqiLosses, xiangqiDraws }) => {
+        if (typeof xiangqiWins === 'number') state.xiangqiWins = xiangqiWins;
+        if (typeof xiangqiLosses === 'number') state.xiangqiLosses = xiangqiLosses;
+        if (typeof xiangqiDraws === 'number') state.xiangqiDraws = xiangqiDraws;
+        updateUserViews();
+      },
+    });
+  }
+
   if (window.DrakenSudoku) {
     window.DrakenSudoku.init({
       apiBase,
@@ -3409,6 +3470,9 @@
           state.chessWins = data.chessWins || 0;
           state.chessLosses = data.chessLosses || 0;
           state.chessDraws = data.chessDraws || 0;
+          state.xiangqiWins = data.xiangqiWins || 0;
+          state.xiangqiLosses = data.xiangqiLosses || 0;
+          state.xiangqiDraws = data.xiangqiDraws || 0;
           state.ludoWins = data.ludoWins || 0;
           state.ludoLosses = data.ludoLosses || 0;
           state.sudokuSummary = data.sudokuSummary || null;
@@ -3417,13 +3481,15 @@
           if (window.Draken2048) window.Draken2048.syncAccount();
           if (window.DrakenCaro) window.DrakenCaro.updateMyRecordHeader();
           if (window.DrakenChess) window.DrakenChess.updateMyRecordHeader();
+          if (window.DrakenXiangqi) window.DrakenXiangqi.updateMyRecordHeader();
           if (window.DrakenSudoku) window.DrakenSudoku.syncAccount();
           if (window.DrakenLudo) window.DrakenLudo.updateMyRecordHeader();
           syncFriendsCardVisibility();
           fetchFriends();
           connectSocket();
           const resumeLudo = !state.autoJoinRoomCode && window.DrakenLudo && window.DrakenLudo.hasPendingReconnect();
-          showScreen(state.autoJoinRoomCode ? 'screen-lobby' : (resumeLudo ? 'screen-ludo' : 'screen-hub'));
+          const resumeXiangqi = !state.autoJoinRoomCode && !resumeLudo && window.DrakenXiangqi && window.DrakenXiangqi.hasPendingReconnect();
+          showScreen(state.autoJoinRoomCode ? 'screen-lobby' : (resumeLudo ? 'screen-ludo' : (resumeXiangqi ? 'screen-xiangqi' : 'screen-hub')));
 
           if (oauth && oauth.token) {
             toast(oauth.linked ? 'Đã liên kết Google thành công!' : 'Đăng nhập bằng Google thành công!', 4000);
