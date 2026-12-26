@@ -1,9 +1,8 @@
 (() => {
-  const SVG_NS = 'http://www.w3.org/2000/svg';
   const STORAGE_SOUND = 'dg_xiangqi_sound_v1';
   const STORAGE_RECONNECT = 'dg_xiangqi_reconnect_v1';
 
-  // SVG ViewBox Geometry (9x10 grid with generous mahogany frame & honey wood surface)
+  // Logical Canvas Geometry (9x10 grid with mahogany frame & honey wood surface)
   const VB_W = 600;
   const VB_H = 664;
   const FRAME_T = 22;
@@ -11,6 +10,8 @@
   const PAD_Y = 62;
   const STEP = 60;
   const PIECE_R = 26.5;
+  const SLIDE_DURATION_MS = 210;
+  const HANZI_FONT = "700 30px 'KaiTi', 'DFKai-SB', 'STKaiti', 'Noto Serif TC', 'Songti TC', Georgia, serif";
 
   const HANZI = {
     rK: '帥', rA: '仕', rE: '相', rH: '傌', rR: '俥', rC: '炮', rP: '兵',
@@ -38,6 +39,8 @@
   let boundSocket = null;
   let audioCtx = null;
   let soundEnabled = true;
+  let animRafId = null;
+  let slideAnim = null; // { from: [r,c], to: [r,c], startedAt }
   try {
     soundEnabled = localStorage.getItem(STORAGE_SOUND) !== 'off';
   } catch {}
@@ -88,14 +91,6 @@
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => document.querySelectorAll(sel);
-
-  function svgEl(tag, attrs = {}) {
-    const el = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      el.setAttribute(k, String(v));
-    }
-    return el;
-  }
 
   // ---------------- Reconnect Persistence ----------------
   function saveReconnectInfo(matchId, token) {
@@ -400,7 +395,7 @@
     try { window.scrollTo(0, 0); } catch {}
   }
 
-  // ---------------- Classic Wooden SVG Board Construction ----------------
+  // ---------------- Classic Wooden High-DPI Canvas Board ----------------
   function boardToView(r, c) {
     const bottomIsBlack = getBottomColor() === 'b';
     const vr = bottomIsBlack ? 9 - r : r;
@@ -411,137 +406,129 @@
     };
   }
 
-  function addCornerMarks(parent, r, c) {
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function drawCornerMarksCanvas(ctx, r, c) {
     const cx = PAD_X + c * STEP;
     const cy = PAD_Y + r * STEP;
     const gap = 5;
     const len = 10;
-    const parts = [];
-    // Left side corners (skip if col === 0)
+    ctx.beginPath();
     if (c > 0) {
-      parts.push(`M ${cx - gap - len} ${cy - gap} H ${cx - gap} V ${cy - gap - len}`);
-      parts.push(`M ${cx - gap - len} ${cy + gap} H ${cx - gap} V ${cy + gap + len}`);
+      ctx.moveTo(cx - gap - len, cy - gap);
+      ctx.lineTo(cx - gap, cy - gap);
+      ctx.lineTo(cx - gap, cy - gap - len);
+
+      ctx.moveTo(cx - gap - len, cy + gap);
+      ctx.lineTo(cx - gap, cy + gap);
+      ctx.lineTo(cx - gap, cy + gap + len);
     }
-    // Right side corners (skip if col === 8)
     if (c < 8) {
-      parts.push(`M ${cx + gap + len} ${cy - gap} H ${cx + gap} V ${cy - gap - len}`);
-      parts.push(`M ${cx + gap + len} ${cy + gap} H ${cx + gap} V ${cy + gap + len}`);
+      ctx.moveTo(cx + gap + len, cy - gap);
+      ctx.lineTo(cx + gap, cy - gap);
+      ctx.lineTo(cx + gap, cy - gap - len);
+
+      ctx.moveTo(cx + gap + len, cy + gap);
+      ctx.lineTo(cx + gap, cy + gap);
+      ctx.lineTo(cx + gap, cy + gap + len);
     }
-    parent.appendChild(svgEl('path', {
-      d: parts.join(' '),
-      fill: 'none',
-      stroke: '#2B180B',
-      'stroke-width': '1.45',
-      'stroke-linecap': 'square',
-    }));
+    ctx.stroke();
   }
 
-  function buildStaticBoardSvg() {
-    const svg = $('#xq-board-svg');
-    if (!svg || svg.dataset.built) return;
-    svg.dataset.built = 'true';
-    svg.setAttribute('viewBox', `0 0 ${VB_W} ${VB_H}`);
-    svg.innerHTML = '';
+  function drawBracketMarkerCanvas(ctx, x, y, color, radius = 29.5) {
+    const r = radius;
+    const arm = 9;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - r, y - r + arm); ctx.lineTo(x - r, y - r); ctx.lineTo(x - r + arm, y - r);
+    ctx.moveTo(x + r - arm, y - r); ctx.lineTo(x + r, y - r); ctx.lineTo(x + r, y - r + arm);
+    ctx.moveTo(x - r, y + r - arm); ctx.lineTo(x - r, y + r); ctx.lineTo(x - r + arm, y + r);
+    ctx.moveTo(x + r - arm, y + r); ctx.lineTo(x + r, y + r); ctx.lineTo(x + r, y + r - arm);
+    ctx.stroke();
+    ctx.restore();
+  }
 
-    const defs = svgEl('defs');
+  function drawWoodBoardBase(ctx) {
+    // 1. Thick Mahogany Outer Frame (#6B3418 -> #9C522B)
+    const frameGrad = ctx.createLinearGradient(0, 0, VB_W, VB_H);
+    frameGrad.addColorStop(0, '#8E4823');
+    frameGrad.addColorStop(0.35, '#9C522B');
+    frameGrad.addColorStop(0.7, '#6B3418');
+    frameGrad.addColorStop(1, '#52240E');
+    roundRectPath(ctx, 0, 0, VB_W, VB_H, 16);
+    ctx.fillStyle = frameGrad;
+    ctx.fill();
 
-    // Mahogany wooden frame gradient (#6B3418 -> #9C522B)
-    const frameGrad = svgEl('linearGradient', { id: 'xq-mahogany-grad', x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
-    frameGrad.append(
-      svgEl('stop', { offset: '0%', 'stop-color': '#8E4823' }),
-      svgEl('stop', { offset: '35%', 'stop-color': '#9C522B' }),
-      svgEl('stop', { offset: '70%', 'stop-color': '#6B3418' }),
-      svgEl('stop', { offset: '100%', 'stop-color': '#52240E' })
-    );
-    defs.appendChild(frameGrad);
+    // Subtle mahogany wood grain lines on frame
+    ctx.save();
+    roundRectPath(ctx, 0, 0, VB_W, VB_H, 16);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(35, 12, 4, 0.22)';
+    ctx.lineWidth = 1.4;
+    for (let y = 8; y < VB_H; y += 16) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= VB_W; x += 48) {
+        ctx.quadraticCurveTo(x + 24, y + ((y % 32 === 0) ? 3 : -3), x + 48, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
 
-    // Subtle mahogany wood grain pattern
-    const frameGrain = svgEl('pattern', { id: 'xq-mahogany-grain', width: '44', height: '44', patternUnits: 'userSpaceOnUse' });
-    frameGrain.append(
-      svgEl('path', { d: 'M0 8 Q22 4 44 8 M0 20 Q22 25 44 20 M0 34 Q22 30 44 34', fill: 'none', stroke: 'rgba(35,12,4,0.22)', 'stroke-width': '1.4' }),
-      svgEl('path', { d: 'M0 14 Q22 17 44 14 M0 28 Q22 24 44 28', fill: 'none', stroke: 'rgba(220,145,88,0.1)', 'stroke-width': '1' })
-    );
-    defs.appendChild(frameGrain);
+    // Outer highlight & recessed dark inner bevel
+    roundRectPath(ctx, 2, 2, VB_W - 4, VB_H - 4, 14);
+    ctx.strokeStyle = 'rgba(255, 206, 152, 0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-    // Warm golden honey wood surface gradient (#F4BC5E -> #E5A443)
-    const woodGrad = svgEl('linearGradient', { id: 'xq-honey-grad', x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
-    woodGrad.append(
-      svgEl('stop', { offset: '0%', 'stop-color': '#F6C468' }),
-      svgEl('stop', { offset: '38%', 'stop-color': '#F2B958' }),
-      svgEl('stop', { offset: '72%', 'stop-color': '#E8A846' }),
-      svgEl('stop', { offset: '100%', 'stop-color': '#E39F3E' })
-    );
-    defs.appendChild(woodGrad);
+    roundRectPath(ctx, FRAME_T - 2, FRAME_T - 2, VB_W - (FRAME_T - 2) * 2, VB_H - (FRAME_T - 2) * 2, 7);
+    ctx.fillStyle = '#3F1B0A';
+    ctx.fill();
 
-    // Natural vertical wood grain pattern on honey surface
-    const woodGrain = svgEl('pattern', { id: 'xq-wood-grain', width: '80', height: '240', patternUnits: 'userSpaceOnUse' });
-    woodGrain.append(
-      svgEl('path', { d: 'M6 0 C8 70 4 160 7 240 M18 0 C15 90 21 150 17 240 M31 0 C34 80 28 170 32 240 M46 0 C43 60 49 165 45 240 M60 0 C63 95 57 175 61 240 M73 0 C70 75 76 155 72 240', fill: 'none', stroke: 'rgba(130, 68, 16, 0.085)', 'stroke-width': '1.8' }),
-      svgEl('path', { d: 'M12 0 C14 85 10 170 13 240 M39 0 C37 110 42 180 38 240 M66 0 C68 85 64 160 67 240', fill: 'none', stroke: 'rgba(255, 240, 195, 0.16)', 'stroke-width': '1.2' }),
-      svgEl('path', { d: 'M24 0 C29 60 20 140 25 240 M53 0 C48 80 57 160 52 240', fill: 'none', stroke: 'rgba(110, 52, 12, 0.055)', 'stroke-width': '3.5' })
-    );
-    defs.appendChild(woodGrain);
+    // 2. Warm Honey Wood Playfield Surface (#F4BC5E -> #E5A443)
+    const woodGrad = ctx.createLinearGradient(FRAME_T, FRAME_T, VB_W - FRAME_T, VB_H - FRAME_T);
+    woodGrad.addColorStop(0, '#F6C468');
+    woodGrad.addColorStop(0.38, '#F2B958');
+    woodGrad.addColorStop(0.72, '#E8A846');
+    woodGrad.addColorStop(1, '#E39F3E');
+    roundRectPath(ctx, FRAME_T, FRAME_T, VB_W - FRAME_T * 2, VB_H - FRAME_T * 2, 5);
+    ctx.fillStyle = woodGrad;
+    ctx.fill();
 
-    // Cream / ivory wooden piece radial face (#F6E6A8)
-    const pieceGrad = svgEl('radialGradient', { id: 'xq-piece-face', cx: '36%', cy: '30%', r: '72%' });
-    pieceGrad.append(
-      svgEl('stop', { offset: '0%', 'stop-color': '#FDF5D4' }),
-      svgEl('stop', { offset: '55%', 'stop-color': '#F6E6A8' }),
-      svgEl('stop', { offset: '100%', 'stop-color': '#DFC67A' })
-    );
-    defs.appendChild(pieceGrad);
+    // Natural vertical wood grain streaks
+    ctx.save();
+    roundRectPath(ctx, FRAME_T, FRAME_T, VB_W - FRAME_T * 2, VB_H - FRAME_T * 2, 5);
+    ctx.clip();
+    for (let x = FRAME_T + 6; x < VB_W - FRAME_T; x += 13) {
+      ctx.beginPath();
+      const sway = ((x * 7) % 5) - 2;
+      ctx.moveTo(x, FRAME_T);
+      ctx.bezierCurveTo(x + sway, VB_H * 0.33, x - sway, VB_H * 0.66, x + sway * 0.5, VB_H - FRAME_T);
+      ctx.strokeStyle = (x % 2 === 0) ? 'rgba(130, 68, 16, 0.08)' : 'rgba(255, 240, 195, 0.14)';
+      ctx.lineWidth = (x % 3 === 0) ? 2.4 : 1.3;
+      ctx.stroke();
+    }
+    ctx.restore();
 
-    // Soft elevated drop shadow for wooden pieces
-    const pieceShadow = svgEl('filter', { id: 'xq-piece-shadow', x: '-25%', y: '-25%', width: '150%', height: '160%' });
-    pieceShadow.appendChild(svgEl('feDropShadow', {
-      dx: '0',
-      dy: '3',
-      stdDeviation: '2.4',
-      'flood-color': '#261204',
-      'flood-opacity': '0.48',
-    }));
-    defs.appendChild(pieceShadow);
+    roundRectPath(ctx, FRAME_T + 0.75, FRAME_T + 0.75, VB_W - FRAME_T * 2 - 1.5, VB_H - FRAME_T * 2 - 1.5, 4.5);
+    ctx.strokeStyle = 'rgba(80, 36, 10, 0.34)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-    svg.appendChild(defs);
-
-    // 1. Thick Mahogany Wooden Outer Frame
-    const frameGroup = svgEl('g', { id: 'xq-layer-frame' });
-    frameGroup.appendChild(svgEl('rect', {
-      x: 0, y: 0, width: VB_W, height: VB_H, rx: 16,
-      fill: 'url(#xq-mahogany-grad)',
-    }));
-    frameGroup.appendChild(svgEl('rect', {
-      x: 0, y: 0, width: VB_W, height: VB_H, rx: 16,
-      fill: 'url(#xq-mahogany-grain)',
-    }));
-    // Subtle outer highlight & inner recessed bevel
-    frameGroup.appendChild(svgEl('rect', {
-      x: 2, y: 2, width: VB_W - 4, height: VB_H - 4, rx: 14,
-      fill: 'none', stroke: 'rgba(255, 206, 152, 0.22)', 'stroke-width': '1.5',
-    }));
-    frameGroup.appendChild(svgEl('rect', {
-      x: FRAME_T - 2, y: FRAME_T - 2, width: VB_W - (FRAME_T - 2) * 2, height: VB_H - (FRAME_T - 2) * 2, rx: 7,
-      fill: '#3F1B0A',
-    }));
-
-    // 2. Honey Wood Playfield Surface
-    frameGroup.appendChild(svgEl('rect', {
-      x: FRAME_T, y: FRAME_T, width: VB_W - FRAME_T * 2, height: VB_H - FRAME_T * 2, rx: 5,
-      fill: 'url(#xq-honey-grad)',
-    }));
-    frameGroup.appendChild(svgEl('rect', {
-      x: FRAME_T, y: FRAME_T, width: VB_W - FRAME_T * 2, height: VB_H - FRAME_T * 2, rx: 5,
-      fill: 'url(#xq-wood-grain)',
-    }));
-    // Subtle inner bevel shadow along wood rim
-    frameGroup.appendChild(svgEl('rect', {
-      x: FRAME_T + 0.75, y: FRAME_T + 0.75, width: VB_W - FRAME_T * 2 - 1.5, height: VB_H - FRAME_T * 2 - 1.5, rx: 4.5,
-      fill: 'none', stroke: 'rgba(80, 36, 10, 0.34)', 'stroke-width': '1.5',
-    }));
-    svg.appendChild(frameGroup);
-
-    // 3. Crisp Grid Lines (#2B180B)
-    const gridGroup = svgEl('g', { id: 'xq-layer-grid' });
+    // 3. Sharp Grid Lines (#2B180B)
     const leftX = PAD_X;
     const rightX = PAD_X + 8 * STEP;
     const topY = PAD_Y;
@@ -549,124 +536,151 @@
     const riverTopY = PAD_Y + 4 * STEP;
     const riverBotY = PAD_Y + 5 * STEP;
 
-    // Classic double outer border around the 9x10 grid
-    gridGroup.appendChild(svgEl('rect', {
-      x: leftX - 7, y: topY - 7,
-      width: (rightX - leftX) + 14,
-      height: (botY - topY) + 14,
-      fill: 'none', stroke: '#2B180B', 'stroke-width': '2.4',
-    }));
+    ctx.strokeStyle = '#2B180B';
+    ctx.lineCap = 'square';
+
+    // Outer double border
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(leftX - 7, topY - 7, (rightX - leftX) + 14, (botY - topY) + 14);
 
     // 10 horizontal lines
     for (let r = 0; r < 10; r++) {
       const y = PAD_Y + r * STEP;
-      gridGroup.appendChild(svgEl('line', {
-        x1: leftX, y1: y, x2: rightX, y2: y,
-        stroke: '#2B180B',
-        'stroke-width': (r === 0 || r === 9) ? '1.8' : '1.45',
-      }));
+      ctx.lineWidth = (r === 0 || r === 9) ? 1.85 : 1.45;
+      ctx.beginPath();
+      ctx.moveTo(leftX, y);
+      ctx.lineTo(rightX, y);
+      ctx.stroke();
     }
 
-    // 9 vertical lines (outer edges continuous; inner 7 split across clean river strip)
+    // 9 vertical lines (river strip stays clean uninterrupted honey wood)
     for (let c = 0; c < 9; c++) {
       const x = PAD_X + c * STEP;
       if (c === 0 || c === 8) {
-        gridGroup.appendChild(svgEl('line', {
-          x1: x, y1: topY, x2: x, y2: botY,
-          stroke: '#2B180B', 'stroke-width': '1.8',
-        }));
+        ctx.lineWidth = 1.85;
+        ctx.beginPath();
+        ctx.moveTo(x, topY);
+        ctx.lineTo(x, botY);
+        ctx.stroke();
       } else {
-        gridGroup.appendChild(svgEl('line', {
-          x1: x, y1: topY, x2: x, y2: riverTopY,
-          stroke: '#2B180B', 'stroke-width': '1.45',
-        }));
-        gridGroup.appendChild(svgEl('line', {
-          x1: x, y1: riverBotY, x2: x, y2: botY,
-          stroke: '#2B180B', 'stroke-width': '1.45',
-        }));
+        ctx.lineWidth = 1.45;
+        ctx.beginPath();
+        ctx.moveTo(x, topY);
+        ctx.lineTo(x, riverTopY);
+        ctx.moveTo(x, riverBotY);
+        ctx.lineTo(x, botY);
+        ctx.stroke();
       }
     }
 
-    // Top Palace X diagonals (cols 3..5, rows 0..2)
-    gridGroup.appendChild(svgEl('line', {
-      x1: PAD_X + 3 * STEP, y1: PAD_Y,
-      x2: PAD_X + 5 * STEP, y2: PAD_Y + 2 * STEP,
-      stroke: '#2B180B', 'stroke-width': '1.5',
-    }));
-    gridGroup.appendChild(svgEl('line', {
-      x1: PAD_X + 5 * STEP, y1: PAD_Y,
-      x2: PAD_X + 3 * STEP, y2: PAD_Y + 2 * STEP,
-      stroke: '#2B180B', 'stroke-width': '1.5',
-    }));
+    // Palace X diagonals (top & bottom)
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(PAD_X + 3 * STEP, PAD_Y);
+    ctx.lineTo(PAD_X + 5 * STEP, PAD_Y + 2 * STEP);
+    ctx.moveTo(PAD_X + 5 * STEP, PAD_Y);
+    ctx.lineTo(PAD_X + 3 * STEP, PAD_Y + 2 * STEP);
 
-    // Bottom Palace X diagonals (cols 3..5, rows 7..9)
-    gridGroup.appendChild(svgEl('line', {
-      x1: PAD_X + 3 * STEP, y1: PAD_Y + 7 * STEP,
-      x2: PAD_X + 5 * STEP, y2: PAD_Y + 9 * STEP,
-      stroke: '#2B180B', 'stroke-width': '1.5',
-    }));
-    gridGroup.appendChild(svgEl('line', {
-      x1: PAD_X + 5 * STEP, y1: PAD_Y + 7 * STEP,
-      x2: PAD_X + 3 * STEP, y2: PAD_Y + 9 * STEP,
-      stroke: '#2B180B', 'stroke-width': '1.5',
-    }));
+    ctx.moveTo(PAD_X + 3 * STEP, PAD_Y + 7 * STEP);
+    ctx.lineTo(PAD_X + 5 * STEP, PAD_Y + 9 * STEP);
+    ctx.moveTo(PAD_X + 5 * STEP, PAD_Y + 7 * STEP);
+    ctx.lineTo(PAD_X + 3 * STEP, PAD_Y + 9 * STEP);
+    ctx.stroke();
 
-    // Traditional Cannon & Pawn intersection corner L-marks
-    for (const [r, c] of CANNON_MARKS) addCornerMarks(gridGroup, r, c);
-    for (const [r, c] of PAWN_MARKS) addCornerMarks(gridGroup, r, c);
-
-    svg.appendChild(gridGroup);
-
-    // Dynamic Layers
-    svg.appendChild(svgEl('g', { id: 'xq-layer-lastmove' }));
-    svg.appendChild(svgEl('g', { id: 'xq-layer-check' }));
-    svg.appendChild(svgEl('g', { id: 'xq-layer-pieces' }));
-    svg.appendChild(svgEl('g', { id: 'xq-layer-hints' }));
-    svg.appendChild(svgEl('g', { id: 'xq-layer-hits' }));
-
-    // Build 90 hit targets once; their logical (r,c) is resolved dynamically via flip state
-    const hitLayer = svg.querySelector('#xq-layer-hits');
-    for (let vr = 0; vr < 10; vr++) {
-      for (let vc = 0; vc < 9; vc++) {
-        const cx = PAD_X + vc * STEP;
-        const cy = PAD_Y + vr * STEP;
-        const hit = svgEl('rect', {
-          class: 'xq-hit-rect',
-          x: cx - STEP / 2,
-          y: cy - STEP / 2,
-          width: STEP,
-          height: STEP,
-          'data-vr': vr,
-          'data-vc': vc,
-        });
-        hit.addEventListener('click', () => {
-          const bottomIsBlack = getBottomColor() === 'b';
-          const r = bottomIsBlack ? 9 - vr : vr;
-          const c = bottomIsBlack ? 8 - vc : vc;
-          onIntersectionClick(r, c);
-        });
-        hitLayer.appendChild(hit);
-      }
-    }
+    // Cannon & Pawn intersection L-marks
+    ctx.lineWidth = 1.45;
+    for (const [r, c] of CANNON_MARKS) drawCornerMarksCanvas(ctx, r, c);
+    for (const [r, c] of PAWN_MARKS) drawCornerMarksCanvas(ctx, r, c);
   }
 
-  function drawBracketMarker(parent, x, y, color, radius = 28) {
-    const r = radius;
-    const arm = 9;
-    const d = [
-      `M ${x - r} ${y - r + arm} V ${y - r} H ${x - r + arm}`,
-      `M ${x + r - arm} ${y - r} H ${x + r} V ${y - r + arm}`,
-      `M ${x - r} ${y + r - arm} V ${y + r} H ${x - r + arm}`,
-      `M ${x + r - arm} ${y + r} H ${x + r} V ${y + r - arm}`,
-    ].join(' ');
-    parent.appendChild(svgEl('path', {
-      d,
-      fill: 'none',
-      stroke: color,
-      'stroke-width': '3',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    }));
+  function drawPieceCanvas(ctx, x, y, code, isSelected) {
+    const isRed = code[0] === 'r';
+    const inkColor = isRed ? '#C81010' : '#111111';
+    const scale = isSelected ? 1.09 : 1;
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (scale !== 1) ctx.scale(scale, scale);
+
+    // Selected golden/orange halo glow
+    if (isSelected) {
+      ctx.beginPath();
+      ctx.arc(0, 0, PIECE_R + 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 166, 0, 0.28)';
+      ctx.fill();
+      ctx.strokeStyle = '#FF9500';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // Wooden disc 3D edge + soft drop shadow underneath (never tints piece interior!)
+    ctx.save();
+    ctx.shadowColor = 'rgba(28, 12, 3, 0.44)';
+    ctx.shadowBlur = 5.5;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    ctx.arc(0, 1.8, PIECE_R, 0, Math.PI * 2);
+    ctx.fillStyle = '#9E783B';
+    ctx.fill();
+    ctx.restore();
+
+    // Bright, clean cream-ivory piece face (#FDF5D6 -> #F6E6A8 -> #E8D186)
+    const faceGrad = ctx.createRadialGradient(-PIECE_R * 0.25, -PIECE_R * 0.28, PIECE_R * 0.1, 0, 0, PIECE_R);
+    faceGrad.addColorStop(0, '#FFF8DC');
+    faceGrad.addColorStop(0.62, '#F7E7AA');
+    faceGrad.addColorStop(1, '#E6CD82');
+
+    ctx.beginPath();
+    ctx.arc(0, 0, PIECE_R, 0, Math.PI * 2);
+    ctx.fillStyle = faceGrad;
+    ctx.fill();
+
+    // Crisp outer dark border ring (Ring 1)
+    ctx.strokeStyle = '#2B1608';
+    ctx.lineWidth = 2.1;
+    ctx.stroke();
+
+    // Crisp inner thin ring matching piece color (Ring 2 — Double Ring style)
+    ctx.beginPath();
+    ctx.arc(0, 0, PIECE_R - 4.3, 0, Math.PI * 2);
+    ctx.strokeStyle = inkColor;
+    ctx.lineWidth = 1.45;
+    ctx.stroke();
+
+    // Bold calligraphic Hanzi character with high contrast against bright cream face
+    ctx.font = HANZI_FONT;
+    ctx.fillStyle = inkColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(HANZI[code] || code, 0, 1.5);
+
+    ctx.restore();
+  }
+
+  function bindCanvasEvents() {
+    const canvas = $('#xq-board-canvas');
+    if (!canvas || canvas.dataset.bound) return;
+    canvas.dataset.bound = 'true';
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const sx = ((e.clientX - rect.left) / rect.width) * VB_W;
+      const sy = ((e.clientY - rect.top) / rect.height) * VB_H;
+
+      const vc = Math.round((sx - PAD_X) / STEP);
+      const vr = Math.round((sy - PAD_Y) / STEP);
+      if (vr < 0 || vr > 9 || vc < 0 || vc > 8) return;
+
+      const dist = Math.hypot(sx - (PAD_X + vc * STEP), sy - (PAD_Y + vr * STEP));
+      if (dist > STEP * 0.54) return;
+
+      const bottomIsBlack = getBottomColor() === 'b';
+      const r = bottomIsBlack ? 9 - vr : vr;
+      const c = bottomIsBlack ? 8 - vc : vc;
+      onIntersectionClick(r, c);
+    });
   }
 
   function getSelectedTargets() {
@@ -675,158 +689,156 @@
     return state.legalMoves[key] || [];
   }
 
-  function renderBoard() {
-    buildStaticBoardSvg();
-    const svg = $('#xq-board-svg');
-    if (!svg || !state.board) return;
+  function renderBoardFrame(nowTs = performance.now()) {
+    bindCanvasEvents();
+    const canvas = $('#xq-board-canvas');
+    if (!canvas) return;
 
-    const lastLayer = svg.querySelector('#xq-layer-lastmove');
-    const checkLayer = svg.querySelector('#xq-layer-check');
-    const piecesLayer = svg.querySelector('#xq-layer-pieces');
-    const hintsLayer = svg.querySelector('#xq-layer-hints');
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const targetW = Math.round(VB_W * dpr);
+    const targetH = Math.round(VB_H * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
 
-    lastLayer.innerHTML = '';
-    checkLayer.innerHTML = '';
-    piecesLayer.innerHTML = '';
-    hintsLayer.innerHTML = '';
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, VB_W, VB_H);
+
+    // 1. Classic Mahogany & Honey Wood Board + Grid
+    drawWoodBoardBase(ctx);
 
     const wrap = $('#xq-board-wrap');
     if (wrap) {
       wrap.classList.toggle('is-in-check', Boolean(state.inCheck && !state.ended));
     }
 
-    // 1. Last move markers (from & to)
+    if (!state.board) {
+      ctx.restore();
+      return;
+    }
+
+    // 2. Last move markers (from & to)
     if (state.lastMove && state.lastMove.from && state.lastMove.to) {
       const fromPt = boardToView(state.lastMove.from[0], state.lastMove.from[1]);
       const toPt = boardToView(state.lastMove.to[0], state.lastMove.to[1]);
 
-      lastLayer.appendChild(svgEl('circle', {
-        cx: fromPt.x, cy: fromPt.y, r: 9,
-        fill: 'rgba(180, 83, 9, 0.25)',
-        stroke: '#9A3412',
-        'stroke-width': '2',
-        'stroke-dasharray': '3 3',
-      }));
-      drawBracketMarker(lastLayer, toPt.x, toPt.y, '#B45309', 29.5);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(fromPt.x, fromPt.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(180, 83, 9, 0.25)';
+      ctx.fill();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = '#9A3412';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      drawBracketMarkerCanvas(ctx, toPt.x, toPt.y, '#B45309', 29.5);
     }
 
-    // 2. Checked General Halo
+    // 3. Checked General Halo
     if (state.inCheck && state.checkGeneral) {
       const ckPt = boardToView(state.checkGeneral[0], state.checkGeneral[1]);
-      checkLayer.appendChild(svgEl('circle', {
-        class: 'xq-check-ring',
-        cx: ckPt.x, cy: ckPt.y, r: PIECE_R + 5.5,
-        fill: 'rgba(220, 38, 38, 0.24)',
-        stroke: '#DC2626',
-        'stroke-width': '3.5',
-      }));
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ckPt.x, ckPt.y, PIECE_R + 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.24)';
+      ctx.fill();
+      ctx.strokeStyle = '#DC2626';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // 3. Pieces Layer
-    const anim = state.animateMove;
+    // 4. Pieces (draw stationary pieces first, then sliding piece on top!)
+    let slidingEntry = null;
+    let slideProgress = 1;
+    if (slideAnim) {
+      slideProgress = Math.min(1, Math.max(0, (nowTs - slideAnim.startedAt) / SLIDE_DURATION_MS));
+      if (slideProgress >= 1) {
+        slideAnim = null;
+      }
+    }
+
     for (let r = 0; r < 10; r++) {
       for (let c = 0; c < 9; c++) {
         const code = state.board[r][c];
         if (!code) continue;
 
+        if (slideAnim && slideAnim.to[0] === r && slideAnim.to[1] === c) {
+          slidingEntry = { r, c, code };
+          continue;
+        }
+
         const pt = boardToView(r, c);
-        const isRed = code[0] === 'r';
-        const strokeColor = isRed ? '#C81010' : '#111111';
         const isSelected = Boolean(state.selectedSq && state.selectedSq[0] === r && state.selectedSq[1] === c);
-
-        const group = svgEl('g', {
-          class: `xq-piece-group${isSelected ? ' is-selected' : ''}`,
-        });
-
-        if (anim && anim.to[0] === r && anim.to[1] === c) {
-          const fromPt = boardToView(anim.from[0], anim.from[1]);
-          group.classList.add('is-sliding');
-          group.style.setProperty('--from-x', `${fromPt.x}px`);
-          group.style.setProperty('--from-y', `${fromPt.y}px`);
-          group.style.setProperty('--to-x', `${pt.x}px`);
-          group.style.setProperty('--to-y', `${pt.y}px`);
-          group.style.transform = `translate(${pt.x}px, ${pt.y}px)`;
-        } else {
-          group.style.transform = `translate(${pt.x}px, ${pt.y}px)`;
-        }
-
-        const inner = svgEl('g', { class: 'xq-piece-inner' });
-
-        // Selected golden/orange halo glow
-        if (isSelected) {
-          inner.appendChild(svgEl('circle', {
-            cx: 0, cy: 0, r: PIECE_R + 4.5,
-            fill: 'rgba(255, 166, 0, 0.26)',
-            stroke: '#FF9500',
-            'stroke-width': '3',
-          }));
-        }
-
-        // Subtle wooden disc rim underneath
-        inner.appendChild(svgEl('circle', {
-          cx: 0, cy: 2.2, r: PIECE_R,
-          fill: '#8A642C',
-        }));
-
-        // Main cream ivory face with drop-shadow
-        inner.appendChild(svgEl('circle', {
-          cx: 0, cy: 0, r: PIECE_R,
-          fill: 'url(#xq-piece-face)',
-          stroke: '#241206',
-          'stroke-width': '2.3',
-          filter: 'url(#xq-piece-shadow)',
-        }));
-
-        // Inner thin ring matching piece color (Double Ring style)
-        inner.appendChild(svgEl('circle', {
-          cx: 0, cy: 0, r: PIECE_R - 4.2,
-          fill: 'none',
-          stroke: strokeColor,
-          'stroke-width': '1.45',
-        }));
-
-        // Bold calligraphic Hanzi character
-        const txt = svgEl('text', {
-          class: 'xq-piece-hanzi',
-          x: 0,
-          y: 1.2,
-          'text-anchor': 'middle',
-          'dominant-baseline': 'central',
-          'font-size': '30',
-          fill: strokeColor,
-        });
-        txt.textContent = HANZI[code] || code;
-        inner.appendChild(txt);
-
-        group.appendChild(inner);
-        piecesLayer.appendChild(group);
+        drawPieceCanvas(ctx, pt.x, pt.y, code, isSelected);
       }
     }
 
-    // Consume one-shot move animation flag after scheduling
-    state.animateMove = null;
+    if (slidingEntry && slideAnim) {
+      const eased = 1 - Math.pow(1 - slideProgress, 3);
+      const fromPt = boardToView(slideAnim.from[0], slideAnim.from[1]);
+      const toPt = boardToView(slidingEntry.r, slidingEntry.c);
+      const curX = fromPt.x + (toPt.x - fromPt.x) * eased;
+      const curY = fromPt.y + (toPt.y - fromPt.y) * eased;
+      drawPieceCanvas(ctx, curX, curY, slidingEntry.code, false);
+    }
 
-    // 4. Legal move dots & capture target rings
+    // 5. Legal move dots & capture target rings
     const targets = getSelectedTargets();
     for (const t of targets) {
       const pt = boardToView(t.r, t.c);
+      ctx.save();
       if (t.capture) {
-        hintsLayer.appendChild(svgEl('circle', {
-          cx: pt.x, cy: pt.y, r: PIECE_R + 3,
-          fill: 'rgba(220, 38, 38, 0.14)',
-          stroke: '#EF4444',
-          'stroke-width': '3.2',
-          'stroke-dasharray': '7 4',
-        }));
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, PIECE_R + 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.14)';
+        ctx.fill();
+        ctx.setLineDash([7, 4]);
+        ctx.strokeStyle = '#EF4444';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
       } else {
-        hintsLayer.appendChild(svgEl('circle', {
-          cx: pt.x, cy: pt.y, r: 9.5,
-          fill: 'rgba(22, 163, 74, 0.85)',
-          stroke: '#FFFBEB',
-          'stroke-width': '2.2',
-        }));
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 9.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(22, 163, 74, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = '#FFFBEB';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
       }
+      ctx.restore();
     }
+
+    ctx.restore();
+
+    if (slideAnim && slideProgress < 1) {
+      animRafId = requestAnimationFrame(renderBoardFrame);
+    }
+  }
+
+  function renderBoard() {
+    if (animRafId) {
+      cancelAnimationFrame(animRafId);
+      animRafId = null;
+    }
+    if (state.animateMove && state.animateMove.from && state.animateMove.to) {
+      slideAnim = {
+        from: state.animateMove.from,
+        to: state.animateMove.to,
+        startedAt: performance.now(),
+      };
+      state.animateMove = null;
+    } else {
+      slideAnim = null;
+    }
+    renderBoardFrame(performance.now());
   }
 
   // ---------------- Interaction ----------------
@@ -1559,11 +1571,19 @@
     cfg = { ...cfg, ...options };
     if (initialized) return;
     initialized = true;
-    buildStaticBoardSvg();
+    bindCanvasEvents();
     bindControls();
     syncSoundButton();
     syncView();
     updateMyRecordHeader();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (state.view === 'match' && state.board) renderBoard();
+      }).catch(() => {});
+    }
+    window.addEventListener('resize', () => {
+      if (state.view === 'match' && state.board) renderBoard();
+    });
   }
 
   function onEnter() {
